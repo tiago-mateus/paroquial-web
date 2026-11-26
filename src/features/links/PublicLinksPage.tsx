@@ -38,6 +38,7 @@ export function PublicLinksPage() {
       <PublicPageCover
         title="Links | Canais Oficiais"
         titleId="public-links-heading"
+        titleAs="h1"
         description={tenantQuery.data.name}
         cityLabel={[tenantQuery.data.cidade, tenantQuery.data.estado].filter(Boolean).join(" · ")}
         headerConfig={tenantQuery.data.homeHeader}

@@ -22,37 +22,63 @@ describe("admin organization", () => {
     expect(await screen.findByRole('link', { name: 'Destaques', current: 'page' })).toHaveAttribute('href', '/sao-jose/admin/site/destaques');
   });
 
+  it("saves the palette from the appearance page and rejects invalid colors", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
+    await screen.findByRole("button", { name: /Imagem de capa/ });
+    expect(screen.getByRole("heading", { name: "Aparência", level: 1 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tema e cores/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
+    const save = screen.getByRole("button", { name: "Publicar alterações" });
+    expect(save).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Cor principal"), { target: { value: "#FFFFFF" } });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
+    fireEvent.click(save);
+    await screen.findByText("Alterações publicadas");
+    expect(client.getQueryData<{ theme: { primary: string } }>(["parish-theme", "sao-jose"])?.theme.primary).toBe("#264D78");
+  });
+
   it("keeps parish navigation active while managing churches", () => {
-    render(<MemoryRouter initialEntries={["/sao-jose/admin/paroquia/igrejas"]}><Routes><Route path="/:tenantSlug/admin/*" element={<AdminLayout />} /></Routes></MemoryRouter>);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/paroquia/igrejas"]}><Routes><Route path="/:tenantSlug/admin/*" element={<AdminLayout />} /></Routes></MemoryRouter></QueryClientProvider>);
     expect(screen.queryByRole("link", { name: "Mais" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Paróquia/ }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
   });
 
-  it("edits only the cover and links to the owners of contact and schedules", async () => {
+  it("edits contact and schedules inline without hiding the preview", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
-    await screen.findByLabelText("URL da imagem principal");
-    expect(screen.queryByLabelText("Número do WhatsApp")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Dias ou período")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Contato da secretaria/ })).toHaveAttribute("href", "/sao-jose/admin/paroquia/dados");
-    expect(screen.getByRole("link", { name: /Horários de confissão/ })).toHaveAttribute("href", "/sao-jose/admin/calendario/confissoes");
+    await screen.findByRole("button", { name: /Imagem de capa/ });
+    expect(screen.queryByLabelText("Telefone ou WhatsApp")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Botões de ação/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Secretaria.*Editar/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Telefone ou WhatsApp")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Confissões.*Editar/ }));
+    expect(screen.queryByLabelText("Telefone ou WhatsApp")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Sua capa" })).toBeInTheDocument();
   });
   it("allows staying with unsaved cover changes or explicitly discarding", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createMemoryRouter([
       { path: "/:tenantSlug/admin/site/pagina-inicial", element: <AdminHomePage /> },
-      { path: "/:tenantSlug/admin/site", element: <p>Site tasks</p> },
+      { path: "/:tenantSlug/admin/site/destaques", element: <p>Site tasks</p> },
     ], { initialEntries: ["/sao-jose/admin/site/pagina-inicial"] });
     render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
-    const field = await screen.findByLabelText("URL da imagem principal");
+    await screen.findByRole("button", { name: /Imagem de capa/ });
+    fireEvent.click(screen.getByRole("button", { name: /Imagem de capa/ }));
+    fireEvent.click(screen.getByText("Usar link de imagem"));
+    const field = screen.getByLabelText("Link da imagem");
     fireEvent.change(field, { target: { value: "https://example.com/unsaved.jpg" } });
-    fireEvent.click(screen.getByRole("link", { name: "Voltar para Site público" }));
+    fireEvent.click(screen.getByRole("link", { name: "Destaques" }));
     expect(await screen.findByRole("alertdialog", { name: "Descartar alterações?" })).toBeInTheDocument();
     const stay = screen.getByRole("button", { name: "Continuar editando" });
     expect(stay).toHaveFocus();
     fireEvent.click(stay);
-    expect(field).toHaveValue("https://example.com/unsaved.jpg");
-    fireEvent.click(screen.getByRole("link", { name: "Voltar para Site público" }));
+    expect(screen.getByLabelText("Link da imagem")).toHaveValue("https://example.com/unsaved.jpg");
+    fireEvent.click(screen.getByRole("link", { name: "Destaques" }));
     fireEvent.click(await screen.findByRole("button", { name: "Descartar e sair" }));
     expect(await screen.findByText("Site tasks")).toBeInTheDocument();
   });

@@ -10,6 +10,7 @@ if (slug) {
   const routes = parishApiRoutes(slug, {
     churches: process.env.VITE_PAROQUIAL_API_CHURCHES === "true",
     highlights: process.env.VITE_PAROQUIAL_API_HIGHLIGHTS === "true",
+    events: process.env.VITE_PAROQUIAL_API_EVENTS === "true",
   });
   const upstream = apiOrigin && URL.canParse(apiOrigin) ? new URL(apiOrigin) : undefined;
   if (!routes.length || !upstream || upstream.protocol !== "https:" ||

@@ -26,14 +26,14 @@ export type OverviewEvent = {
 export type AgendaOverview = {
   todayKey: string;
   today: OverviewEvent[];
-  /** Eventos de dias seguintes. Só vem preenchido quando hoje não tem mais nada por acontecer. */
+  /** Até cinco ocorrências futuras, mesmo quando ainda há atividades hoje. */
   upcoming: OverviewEvent[];
   /** Há evento em andamento, próximo ou mais tarde hoje. */
   hasPendingToday: boolean;
 };
 
 const HOUR = 60 * 60 * 1000;
-const MAX_UPCOMING = 3;
+const MAX_UPCOMING = 5;
 
 type Draft = Omit<OverviewEvent, "state">;
 
@@ -77,14 +77,10 @@ export function buildAgendaOverview(events: CalendarEvent[], nowMs: number): Age
     return item.startMs === nextStart ? "next" : "later";
   };
   const today = todayDrafts.map((item) => ({ ...item, state: stateOf(item) }));
-  const hasPendingToday = today.some((item) => item.state === "now" || item.state === "next" || item.state === "later");
+  const hasPendingToday = today.some((item) => item.state !== "finished");
 
-  let upcoming: OverviewEvent[] = [];
-  if (!hasPendingToday) {
-    const future = drafts.filter((item) => item.dayKey > todayKey).slice(0, MAX_UPCOMING);
-    const firstStart = future[0]?.startMs;
-    upcoming = future.map((item) => ({ ...item, state: item.startMs === firstStart ? "next" : "later" }));
-  }
+  const upcoming: OverviewEvent[] = drafts.filter((item) => item.dayKey > todayKey).slice(0, MAX_UPCOMING)
+    .map((item) => ({ ...item, state: "later" }));
   return { todayKey, today, upcoming, hasPendingToday };
 }
 

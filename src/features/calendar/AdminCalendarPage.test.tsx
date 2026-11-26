@@ -15,6 +15,23 @@ afterAll(() => server.close());
 afterEach(() => { server.resetHandlers(); vi.restoreAllMocks(); });
 
 describe("AdminCalendarPage", () => {
+  it('opens the dashboard occurrence directly and does not reopen after closing', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([
+      { id: 'series', sourceId: 'series', occurrenceId: 'series-202608031800', tenantSlug: 'sao-jose', title: 'Compromisso do painel', start: '2026-08-03T18:00:00', end: '2026-08-03T19:00:00', type: 'missa', repeat: 'weekly', repeatUntil: '2026-12-31', repeatWeekdays: [1] },
+    ])));
+    renderPage('/sao-jose/admin/calendario?date=2026-08-03&event=series-202608031800');
+    expect(await screen.findByRole('dialog', { name: 'Editar evento' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar formulário' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar evento' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Editar Compromisso do painel' })).toBeInTheDocument();
+  });
+
+  it('explains a stale occurrence link without opening an unrelated event', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([])));
+    renderPage('/sao-jose/admin/calendario?date=2026-08-03&event=deleted-occurrence');
+    expect(await screen.findByText('Este compromisso não está mais disponível. Confira a programação abaixo.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Editar evento' })).not.toBeInTheDocument();
+  });
   it('leva ao dia escolhido sem repetir a rolagem ao buscar eventos', async () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([
       { id: 'monday', sourceId: 'monday', occurrenceId: 'monday', tenantSlug: 'sao-jose', title: 'Evento de segunda', start: '2026-08-03T09:00:00', type: 'missa', repeat: 'none', repeatWeekdays: [] },

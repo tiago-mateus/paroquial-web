@@ -17,6 +17,7 @@ const colors: Record<string, string> = {
 const icons: Record<string, LucideIcon> = {
   site: Globe2,
   whatsapp: Phone,
+  phone: Phone,
   facebook: Facebook,
   instagram: Instagram,
   youtube: Youtube,
@@ -29,6 +30,7 @@ export function normalizeLinkUrl(value: string) {
   const normalized = value.trim();
   if (!normalized) return null;
   if (/^(https?:|mailto:|tel:)/i.test(normalized)) return normalized;
+  if (/^[a-z][a-z\d+.-]*:/i.test(normalized) && !/^[\w.-]+\.\w+:\d/.test(normalized)) return null;
   return `https://${normalized}`;
 }
 

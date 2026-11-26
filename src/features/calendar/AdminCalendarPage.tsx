@@ -10,7 +10,8 @@ import {
   updateEvent,
 } from '../../shared/api/events';
 import { getTenantChurches } from '../../shared/api/churches';
-import { AdminCalendarHeader } from './admin/components/AdminCalendarHeader';
+import { AdminPageHeader } from '../admin/AdminPageHeader';
+import { AdminCreateAction } from '../admin/AdminCreateAction';
 import { AdminCalendarNavigator } from './admin/components/AdminCalendarNavigator';
 import { AdminEventFilters } from './admin/components/AdminEventFilters';
 import { eventTypeOptions, parseCalendarView, type CalendarViewMode } from './admin/calendarAdmin.constants';
@@ -148,6 +149,17 @@ export function AdminCalendarPage() {
   }, [editor, resetCreate, resetUpdate]);
 
   const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
+  const requestedEvent = searchParams.get('event');
+  const [requestedEventMissing, setRequestedEventMissing] = useState(false);
+  useEffect(() => {
+    if (!requestedEvent || !eventsQuery.isSuccess || eventsQuery.isPlaceholderData) return;
+    const match = events.find(event => event.occurrenceId === requestedEvent);
+    setRequestedEventMissing(!match);
+    if (match) setEditor({ kind: 'edit', event: match });
+    const next = new URLSearchParams(searchParams);
+    next.delete('event');
+    setSearchParams(next, { replace: true });
+  }, [requestedEvent, events, eventsQuery.isSuccess, eventsQuery.isPlaceholderData, searchParams, setSearchParams]);
   const weekStartKey = toDateKey(weekDays[0]);
   const weekEndKey = toDateKey(weekDays[6]);
   // Cada modo recorta o mesmo conjunto carregado: semana, mês (só dias do mês) ou grade do mês.
@@ -279,13 +291,10 @@ export function AdminCalendarPage() {
   }
 
   return (
-    <AdminPage className="agenda-page bg-canvas max-w-full overflow-x-clip" header={<AdminCalendarHeader
-      publicHref={`/${tenantSlug}/calendario?date=${toDateKey(selectedDate)}`}
-      onCreate={openMobileCreate}
-      createButtonRef={mobileCreateButtonRef}
-    />}>
+    <AdminPage className="agenda-page bg-canvas max-w-full overflow-x-clip" header={<AdminPageHeader title="Agenda" />}>
       <AdminPageContent width="wide" className="agenda-page-content max-w-none gap-0 px-4 pb-8 pt-3 md:px-6 md:pt-4 xl:px-8">
         <section aria-labelledby="admin-agenda-period" className="agenda-work-area mx-auto w-full max-w-300 min-w-0">
+          {requestedEventMissing ? <p role="status" className="my-3 text-sm text-warning">Este compromisso não está mais disponível. Confira a programação abaixo.</p> : null}
           {offline ? <p role="status" className="agenda-offline-notice mb-6 border-b border-line py-3 text-base leading-6 text-accent-ink">Você está sem conexão. A programação já carregada continua disponível. Reconecte-se para salvar alterações.</p> : null}
           <AdminCalendarNavigator
             view={view}
@@ -295,6 +304,9 @@ export function AdminCalendarPage() {
             onChangePeriod={changePeriod}
             onOpenMonth={() => setMonthSheetOpen(true)}
           />
+          <div className="mt-3 flex justify-end">
+            <AdminCreateAction label="Novo evento" onClick={openMobileCreate} buttonRef={mobileCreateButtonRef} />
+          </div>
           {/* Só a lista tem o minicalendário ao lado; mês e semana usam a largura toda. */}
           <div className={`agenda-content-columns mt-3 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
           <div className="agenda-program-column min-w-0">

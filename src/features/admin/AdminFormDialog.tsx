@@ -14,6 +14,7 @@ type AdminFormDialogProps = {
   submitDisabled?: boolean;
   submitHint?: string;
   wide?: boolean;
+  side?: boolean;
   contentKey?: string;
   initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -23,7 +24,7 @@ type AdminFormDialogProps = {
   onDelete?: () => void;
 };
 
-export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete }: AdminFormDialogProps) {
+export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, side = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete }: AdminFormDialogProps) {
   const titleId = useId();
   const [discardOpen, setDiscardOpen] = useState(false);
   const requestClose = () => {
@@ -71,8 +72,8 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
   if (!open) return null;
 
   return (
-    <><div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/30 md:items-center md:p-5" onMouseDown={requestClose}>
-      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={pending} onSubmit={onSubmit} onMouseDown={(event) => event.stopPropagation()} className={`admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl md:h-auto md:max-h-[94dvh] md:rounded-2xl md:pt-0 ${wide ? "md:max-w-5xl" : "md:max-w-3xl"}`}>
+    <><div className={`fixed inset-0 z-[80] flex items-end justify-center bg-black/30 ${side ? "md:items-stretch md:justify-end" : "md:items-center md:p-5"}`} onMouseDown={requestClose}>
+      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={pending} onSubmit={onSubmit} onMouseDown={(event) => event.stopPropagation()} className={`admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl md:pt-0 ${side ? "md:max-w-lg" : `md:h-auto md:max-h-[94dvh] md:rounded-2xl ${wide ? "md:max-w-5xl" : "md:max-w-3xl"}`}`}>
         <UnsavedChanges dirty={dirty} />
         <header className="flex items-start justify-between gap-4 border-b border-line bg-surface px-4 py-4 md:px-6 md:py-5">
           <div><h2 id={titleId} className="m-0 font-display text-2xl font-medium leading-tight tracking-tight">{title}</h2>{eyebrow ? <p className="m-0 mt-1 text-sm text-muted">{eyebrow}</p> : null}</div>

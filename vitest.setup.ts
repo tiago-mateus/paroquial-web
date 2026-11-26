@@ -4,6 +4,10 @@ import { afterEach } from "vitest";
 
 afterEach(cleanup);
 
+// jsdom has no native dialog implementation; browser checks cover modal focus behavior.
+HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({

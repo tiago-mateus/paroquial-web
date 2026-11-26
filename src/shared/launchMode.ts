@@ -8,4 +8,5 @@ export const integratedTenant = import.meta.env.VITE_PAROQUIAL_API_TENANT?.trim(
 export const integratedParishContent = {
   churches: import.meta.env.VITE_PAROQUIAL_API_CHURCHES === "true",
   highlights: import.meta.env.VITE_PAROQUIAL_API_HIGHLIGHTS === "true",
+  events: import.meta.env.VITE_PAROQUIAL_API_EVENTS === "true",
 };

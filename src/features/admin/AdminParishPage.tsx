@@ -4,8 +4,8 @@ import { updateTenantFields } from "./updateTenantFields";
 import { AdminSaveBar } from "./AdminSaveBar";
 import { UnsavedChanges } from "./UnsavedChanges";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { getTenant, type Tenant, type UpdateTenantRequest } from "../../shared/api/tenants";
 import { ErrorState } from "../../shared/components/PageState";
 import { formatBrazilianPhone, isValidBrazilianPhone } from "../../shared/lib/phone";
@@ -17,8 +17,16 @@ const emptyForm: UpdateTenantRequest = { name: "", contato: "", telefone: "", en
 
 export function AdminParishPage() {
   const { tenantSlug = "" } = useParams();
+  const [params] = useSearchParams();
+  const field = params.get('field');
+  const formRef = useRef<HTMLFormElement>(null);
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["tenant", tenantSlug], queryFn: () => getTenant(tenantSlug), enabled: Boolean(tenantSlug), refetchOnWindowFocus: false });
+  useEffect(() => {
+    if (!query.isSuccess || (field !== 'telefone' && field !== 'endereco')) return;
+    const input = formRef.current?.querySelector<HTMLInputElement>(`[name="${field}"]`);
+    input?.scrollIntoView?.({ block: 'center' }); input?.focus({ preventScroll: true });
+  }, [field, query.isSuccess]);
   const serverForm = useMemo(() => query.data ? parishForm(query.data) : undefined, [query.data]);
   const { value: form, setValue: setForm, dirty, commit } = useAdminDraft(emptyForm, serverForm);
   const [saved, setSaved] = useState(false);
@@ -35,13 +43,13 @@ export function AdminParishPage() {
     <AdminPage header={<AdminPageHeader title="Dados e contato" description="Edite os dados institucionais e os contatos exibidos aos fiéis." />}>
       <UnsavedChanges dirty={dirty} />
       <AdminPageContent className="admin-save-content">
-        <form noValidate onChange={() => setSaved(false)} onSubmit={submit}>
+        <form ref={formRef} noValidate onChange={() => setSaved(false)} onSubmit={submit}>
         <fieldset disabled={mutation.isPending} className="m-0 min-w-0 border-0 p-0">
           <AdminSurface className="divide-y divide-line/60">
           <AdminFormSection title="Dados institucionais" description="Identificação e localização exibidas aos fiéis">
-            <div className="grid gap-4 sm:grid-cols-2"><label className={`${labelClassName} sm:col-span-2`}>Nome oficial<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "parish-name-error" : undefined} className={fieldClassName} />{nameError ? <span id="parish-name-error" className="block text-sm text-danger">{nameError}</span> : null}</label><label className={`${labelClassName} sm:col-span-2`}>Endereço<input value={form.endereco ?? ""} onChange={(event) => setForm({ ...form, endereco: event.target.value })} className={fieldClassName} /></label><label className={labelClassName}>Cidade<input value={form.cidade ?? ""} onChange={(event) => setForm({ ...form, cidade: event.target.value })} className={fieldClassName} /></label><label className={labelClassName}>Estado<input maxLength={2} value={form.estado ?? ""} onChange={(event) => setForm({ ...form, estado: event.target.value.toUpperCase() })} className={fieldClassName} /></label></div>
+            <div className="grid gap-4 sm:grid-cols-2"><label className={`${labelClassName} sm:col-span-2`}>Nome oficial<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "parish-name-error" : undefined} className={fieldClassName} />{nameError ? <span id="parish-name-error" className="block text-sm text-danger">{nameError}</span> : null}</label><label className={`${labelClassName} sm:col-span-2`}>Endereço<input name="endereco" value={form.endereco ?? ""} onChange={(event) => setForm({ ...form, endereco: event.target.value })} className={fieldClassName} /></label><label className={labelClassName}>Cidade<input value={form.cidade ?? ""} onChange={(event) => setForm({ ...form, cidade: event.target.value })} className={fieldClassName} /></label><label className={labelClassName}>Estado<input maxLength={2} value={form.estado ?? ""} onChange={(event) => setForm({ ...form, estado: event.target.value.toUpperCase() })} className={fieldClassName} /></label></div>
           </AdminFormSection>
-          <AdminFormSection title="Contato" description="Canais usados na página pública"><div className="grid gap-4 sm:grid-cols-2"><label className={labelClassName}>Telefone ou WhatsApp<input type="tel" inputMode="tel" autoComplete="tel" value={form.telefone ?? ""} onChange={(event) => setForm({ ...form, telefone: formatBrazilianPhone(event.target.value) })} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "parish-phone-error" : undefined} className={fieldClassName} />{phoneError ? <span id="parish-phone-error" className="mt-1.5 block text-sm font-semibold text-danger">{phoneError}</span> : null}</label><label className={labelClassName}>E-mail<input type="email" inputMode="email" autoComplete="email" value={form.contato ?? ""} onChange={(event) => setForm({ ...form, contato: event.target.value })} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "parish-email-error" : undefined} className={fieldClassName} />{emailError ? <span id="parish-email-error" className="mt-1.5 block text-sm font-semibold text-danger">{emailError}</span> : null}</label></div></AdminFormSection>
+          <AdminFormSection title="Contato" description="Canais usados na página pública"><div className="grid gap-4 sm:grid-cols-2"><label className={labelClassName}>Telefone ou WhatsApp<input name="telefone" type="tel" inputMode="tel" autoComplete="tel" value={form.telefone ?? ""} onChange={(event) => setForm({ ...form, telefone: formatBrazilianPhone(event.target.value) })} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "parish-phone-error" : undefined} className={fieldClassName} />{phoneError ? <span id="parish-phone-error" className="mt-1.5 block text-sm font-semibold text-danger">{phoneError}</span> : null}</label><label className={labelClassName}>E-mail<input type="email" inputMode="email" autoComplete="email" value={form.contato ?? ""} onChange={(event) => setForm({ ...form, contato: event.target.value })} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "parish-email-error" : undefined} className={fieldClassName} />{emailError ? <span id="parish-email-error" className="mt-1.5 block text-sm font-semibold text-danger">{emailError}</span> : null}</label></div></AdminFormSection>
           <AdminSaveBar dirty={dirty} pending={mutation.isPending} invalid={Boolean(phoneError || nameError || emailError)} saved={saved} error={mutation.error} />
           </AdminSurface>
         </fieldset>

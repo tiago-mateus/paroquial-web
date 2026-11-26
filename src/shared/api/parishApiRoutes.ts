@@ -1,4 +1,4 @@
-export function parishApiRoutes(slug: string, { churches = false, highlights = false } = {}) {
+export function parishApiRoutes(slug: string, { churches = false, highlights = false, events = false } = {}) {
   if (slug.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return [];
 
   const publicParish = `/api/v1/tenants/${slug}`;
@@ -22,6 +22,13 @@ export function parishApiRoutes(slug: string, { churches = false, highlights = f
     { method: "put", path: `${adminLinks}/:linkId` },
     { method: "delete", path: `${adminLinks}/:linkId` },
     ...(churches ? contentRoutes("churches", "churchId") : []),
+    ...(events ? [
+      { method: "get", path: `${publicParish}/events` } as const,
+      { method: "get", path: `${adminParish}/events` } as const,
+      { method: "post", path: `${adminParish}/events` } as const,
+      { method: "put", path: `${adminParish}/events/:eventId` } as const,
+      { method: "delete", path: `${adminParish}/events/:eventId` } as const,
+    ] : []),
     ...(highlights ? [
       { method: "put", path: `${adminParish}/banners/order` } as const,
       ...contentRoutes("banners", "bannerId"),

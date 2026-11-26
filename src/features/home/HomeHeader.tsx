@@ -45,6 +45,8 @@ type HomeHeaderProps = {
   compactBadge?: string;
   /** Renderiza a composição pública dentro de uma prévia administrativa não interativa. */
   preview?: boolean;
+  /** Only the admin editor supplies these actions; public behavior stays unchanged. */
+  onPreviewEdit?: (target: 'identity' | 'secretary' | 'confessions') => void;
 };
 
 type HomeAction = {
@@ -73,6 +75,7 @@ export function HomeHeader({
   compactDescription,
   compactBadge,
   preview = false,
+  onPreviewEdit,
 }: HomeHeaderProps) {
   const visual = resolveVisual(headerConfig, fallbackImageUrl);
   const compact = variant === "compact";
@@ -95,10 +98,10 @@ export function HomeHeader({
 
   if (!compact) {
     return (
-      <PublicPageCover title={tenantName} cityLabel={cidade} headerConfig={headerConfig} fallbackImageUrl={fallbackImageUrl} variant="home" preview={preview}>
+      <PublicPageCover title={preview && onPreviewEdit ? <button type="button" onClick={() => onPreviewEdit('identity')} className="min-h-16 text-left text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-surface" aria-label="Editar nome da paróquia">{tenantName}</button> : tenantName} cityLabel={cidade} headerConfig={headerConfig} fallbackImageUrl={fallbackImageUrl} variant="home" preview={preview}>
         <div className="mt-5 grid grid-cols-2 gap-3 md:max-w-xl">
-          <SecretaryAction action={secretariaAction} preview={preview} />
-          <ConfessionAction action={confessionAction} schedule={confessionSchedule} preview={preview} appearance="light" />
+          <SecretaryAction action={secretariaAction} preview={preview} onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('secretary') : undefined} />
+          <ConfessionAction action={confessionAction} schedule={confessionSchedule} preview={preview} appearance="light" onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('confessions') : undefined} />
         </div>
       </PublicPageCover>
     );
@@ -204,9 +207,11 @@ export function HomeHeader({
 function SecretaryAction({
   action,
   preview,
+  onPreviewEdit,
 }: {
   action: HomeAction;
   preview: boolean;
+  onPreviewEdit?: () => void;
 }) {
   const content = (
     <>
@@ -225,6 +230,8 @@ function SecretaryAction({
       </span>
     </>
   );
+
+  if (preview && onPreviewEdit) return <button type="button" onClick={onPreviewEdit} className={`${actionCardBaseClass(preview)} ${action.href ? 'border-transparent bg-accent text-accent-ink hover:bg-accent/90' : 'border-line bg-canvas text-muted'} focus-visible:outline-2 focus-visible:outline-focus`}>{content}</button>;
 
   if (!action.href) {
     return (

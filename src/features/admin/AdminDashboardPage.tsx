@@ -1,79 +1,43 @@
-import { launchMode } from "../../shared/launchMode";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Sparkles } from "lucide-react";
-import { useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getTenantChurches } from "../../shared/api/churches";
-import { getAdminTenantEvents } from "../../shared/api/events";
-import { getTenant } from "../../shared/api/tenants";
-import { shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
-import { buttonClasses } from "../../shared/styles/controls";
-import { useNow } from "../events/useNow";
-import { AdminPage, AdminPageContent } from "./AdminPage";
-import { AdminPageHeader } from "./AdminPageHeader";
-import { buildAgendaOverview } from "./dashboard/agendaOverview";
-import { buildParishStatus } from "./dashboard/parishStatus";
-import { SiteStatusCard } from "./dashboard/SiteStatusCard";
-import { TodayAgenda } from "./dashboard/TodayAgenda";
+import { demoMode, launchMode, localAdminAccess } from '../../shared/launchMode';
+import { useMemo } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { wallClockNow, wallDateKey } from '../../shared/lib/parishTime';
+import { buttonClasses } from '../../shared/styles/controls';
+import { useNow } from '../events/useNow';
+import { AdminPage, AdminPageContent } from './AdminPage';
+import { AdminPageHeader } from './AdminPageHeader';
+import { buildAgendaOverview } from './dashboard/agendaOverview';
+import { buildParishStatus } from './dashboard/parishStatus';
+import { AttentionItem, SiteStatusCard } from './dashboard/SiteStatusCard';
+import { TodayAgenda, UpcomingAgenda } from './dashboard/TodayAgenda';
+import { DASHBOARD_DAYS, useDashboardData } from './dashboard/useDashboardData';
+import { DashboardCommunication } from './dashboard/DashboardCommunication';
 
-/** Janela de consulta de eventos: de ontem (para eventos que atravessam a meia-noite) até hoje + 14 dias. Sempre limitada. */
-const UPCOMING_DAYS = 14;
-
-/**
- * Painel: central operacional da paróquia.
- * Região principal: o que acontece hoje e o próximo compromisso. Região lateral: o que ainda pede ação.
- * Datas e estados dos eventos seguem a hora de parede da paróquia (ver shared/lib/parishTime), não o fuso do navegador.
- */
 export function AdminDashboardPage() {
-  const { tenantSlug = "" } = useParams();
+  const { tenantSlug = '' } = useParams();
   const base = `/${tenantSlug}/admin`;
-  const now = useNow();
-  const wallNowMs = wallClockNow(now);
+  const wallNowMs = wallClockNow(useNow());
   const todayKey = wallDateKey(wallNowMs);
-  const rangeStart = shiftDateKey(todayKey, -1);
-  const rangeEnd = shiftDateKey(todayKey, UPCOMING_DAYS);
-
-  const tenantQuery = useQuery({ queryKey: ["tenant", tenantSlug], queryFn: () => getTenant(tenantSlug), enabled: Boolean(tenantSlug) });
-  const eventsQuery = useQuery({ queryKey: ["admin", "events", tenantSlug, rangeStart, rangeEnd], queryFn: () => getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd), enabled: Boolean(tenantSlug) });
-  const churchesQuery = useQuery({ queryKey: ["churches", tenantSlug], queryFn: () => getTenantChurches(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
-
-  const overview = useMemo(() => buildAgendaOverview(eventsQuery.data ?? [], wallNowMs), [eventsQuery.data, wallNowMs]);
-  const status = useMemo(
-    () => buildParishStatus({ base, todayKey, tenant: tenantQuery.data, churches: churchesQuery.data, events: eventsQuery.data, windowDays: UPCOMING_DAYS }),
-    [base, todayKey, tenantQuery.data, churchesQuery.data, eventsQuery.data],
-  );
-  const statusLoading = tenantQuery.isLoading || eventsQuery.isLoading || churchesQuery.isLoading;
-  const statusError = tenantQuery.isError || eventsQuery.isError || churchesQuery.isError;
+  const data = useDashboardData(tenantSlug, todayKey);
+  const { tenant, events, churches } = data;
+  const overview = useMemo(() => buildAgendaOverview(events.data ?? [], wallNowMs), [events.data, wallNowMs]);
+  const status = useMemo(() => buildParishStatus({ base, nowMs: wallNowMs, tenant: tenant.data, churches: churches.data, events: events.data }), [base, wallNowMs, tenant.data, churches.data, events.data]);
+  const urgent = !events.isError ? status.items.find(item => item.priority === 'urgent') : undefined;
+  const remainingStatus = { items: status.items.filter(item => item.id !== urgent?.id) };
   const agendaHref = `${base}/calendario?date=${todayKey}`;
-  const newEventHref = `${agendaHref}&action=new`;
-  const retryStatus = () => { void tenantQuery.refetch(); void eventsQuery.refetch(); void churchesQuery.refetch(); };
-
   return <AdminPage header={<AdminPageHeader
-    title="Painel"
-    description={tenantQuery.isLoading ? "Carregando paróquia…" : tenantQuery.data?.name ?? "Sua paróquia"}
-    publicHref={`/${tenantSlug}`}
-    primaryAction={{ kind: "create", label: "Novo evento", icon: CalendarPlus, href: newEventHref }}
-    secondaryAction={{ label: "Novo destaque", icon: Sparkles, href: `${base}/site/destaques?action=new` }}
+    title="Visão geral"
   />}>
-    <AdminPageContent width="wide">
-      <div className="grid min-w-0 items-start gap-6 @4xl/admin:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] @4xl/admin:gap-10">
-        <TodayAgenda
-          overview={overview}
-          wallNowMs={wallNowMs}
-          loading={eventsQuery.isLoading}
-          error={eventsQuery.isError}
-          onRetry={() => void eventsQuery.refetch()}
-          agendaHref={agendaHref}
-          base={base}
-          upcomingDays={UPCOMING_DAYS}
-        />
-        <SiteStatusCard status={status} loading={statusLoading} error={statusError} onRetry={retryStatus} base={base} />
+    <AdminPageContent width="wide" className="gap-6 md:gap-8">
+      {urgent ? <section aria-label="Atenção à programação de hoje" className="rounded-xl border border-warning/30 bg-accent/10 px-4"><AttentionItem item={urgent} /></section> : null}
+      <div className="grid min-w-0 items-start gap-6 @4xl/admin:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)] @4xl/admin:gap-x-8 @4xl/admin:gap-y-10">
+        <div className="min-w-0"><TodayAgenda overview={overview} wallNowMs={wallNowMs} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} agendaHref={agendaHref} base={base} /></div>
+        <SiteStatusCard status={remainingStatus} prioritized={Boolean(urgent)} loading={tenant.isLoading || events.isLoading || churches.isLoading} errors={data.errors} onRetry={data.retryAttention} base={base} />
+        <UpcomingAgenda overview={overview} base={base} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} days={DASHBOARD_DAYS} />
+        <DashboardCommunication base={base} banners={data.banners} links={data.links} />
       </div>
-      {/* Em telas pequenas a barra inferior só tem os quatro grupos; estes dois destinos ficam aqui. No desktop estão na sidebar. */}
-      <nav aria-label="Conta e primeiros passos" className="flex flex-wrap gap-x-1 border-t border-line/70 pt-2 lg:hidden">
-        {!launchMode ? <Link to={`${base}/boas-vindas`} className={`${buttonClasses.ghost.md} -ml-4`}>Primeiros passos</Link> : null}
-        {!launchMode ? <Link to={`${base}/assinatura`} className={buttonClasses.ghost.md}>Minha assinatura</Link> : null}
-      </nav>
+      {demoMode || localAdminAccess ? <p className="m-0 text-sm text-muted">Dados de demonstração</p> : null}
+      {!launchMode ? <nav aria-label="Conta e primeiros passos" className="flex flex-wrap gap-1 border-t border-line pt-2 lg:hidden"><Link to={`${base}/boas-vindas`} className={buttonClasses.ghost.md}>Primeiros passos</Link><Link to={`${base}/assinatura`} className={buttonClasses.ghost.md}>Minha assinatura</Link></nav> : null}
     </AdminPageContent>
   </AdminPage>;
 }

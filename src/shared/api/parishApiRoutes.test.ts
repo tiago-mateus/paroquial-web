@@ -72,3 +72,15 @@ it("saves the new highlight order in one request when the area is integrated", a
     body: JSON.stringify({ ids: ["second", "first"] }),
   }));
 });
+
+it('enables persistent calendar routes only behind their own flag', async () => {
+  vi.stubEnv('VITE_PAROQUIAL_API_TENANT', 'sao-jose');
+  vi.stubEnv('PAROQUIAL_API_ORIGIN', 'https://api.example.test');
+  vi.stubEnv('VITE_PAROQUIAL_API_EVENTS', 'true');
+  const { config } = await import('../../../vercel');
+  const paths = config.rewrites.map(route => route.source);
+  expect(paths).toContain('/api/v1/tenants/sao-jose/events');
+  expect(paths).toContain('/api/v1/admin/tenants/sao-jose/events');
+  expect(paths).toContain('/api/v1/admin/tenants/sao-jose/events/:eventId');
+  expect(paths).not.toContain('/api/v1/tenants/outra-paroquia/events');
+});

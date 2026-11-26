@@ -1,39 +1,53 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { setupServer } from "msw/node";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { handlers } from "../../mocks/handlers";
-import { AdminDashboardPage } from "./AdminDashboardPage";
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import { setupServer } from 'msw/node';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { handlers } from '../../mocks/handlers';
+import { AdminDashboardPage } from './AdminDashboardPage';
 
+vi.mock('../events/useNow', () => ({ useNow: () => new Date('2026-11-19T15:00:00Z') }));
+const event = { id: 'one', sourceId: 'one', occurrenceId: 'one-today', tenantSlug: 'sao-jose', title: 'Missa da comunidade', start: '2026-11-19T18:00:00', end: '2026-11-19T19:00:00', type: 'missa', repeat: 'none', repeatWeekdays: [], location: 'Matriz' };
 const server = setupServer(...handlers);
-
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => server.close());
-
-describe("AdminDashboardPage", () => {
-  it("apresenta a programação do dia, a situação da paróquia e as ações principais", async () => {
-    renderPage();
-
-    expect(await screen.findByRole("heading", { level: 1, name: "Painel" })).toBeInTheDocument();
-    expect(await screen.findByText("Paróquia Santo Antônio de Pádua")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { level: 2, name: "Hoje" })).toBeInTheDocument();
-    expect(await screen.findAllByText("Terço dos Homens")).not.toHaveLength(0);
-    expect(await screen.findByRole("heading", { level: 2, name: "Situação da paróquia" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Novo evento" })).toHaveAttribute("href", expect.stringContaining("action=new"));
-    expect(screen.getByRole("link", { name: "Novo destaque" })).toHaveAttribute("href", "/sao-jose/admin/site/destaques?action=new");
-    expect(screen.getByRole("link", { name: "Ver site público" })).toHaveAttribute("href", "/sao-jose");
-    expect(screen.getByRole("link", { name: "Situação do site" })).toHaveAttribute("href", "/sao-jose/admin/site/status");
-  });
-});
+afterEach(() => server.resetHandlers());
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/sao-jose/admin"]}>
-        <Routes><Route path="/:tenantSlug/admin" element={<AdminDashboardPage />} /></Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/sao-jose/admin']}><Routes><Route path="/:tenantSlug/admin" element={<AdminDashboardPage />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
+
+describe('operational dashboard', () => {
+  it('keeps future activities visible alongside today and opens the exact occurrence', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([
+      event, { ...event, occurrenceId: 'one-tomorrow', title: 'Encontro da PASCOM', start: '2026-11-20T18:00:00', end: '2026-11-20T19:00:00' },
+    ])));
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeInTheDocument();
+    expect(await screen.findByText('Missa da comunidade')).toBeInTheDocument();
+    expect(await screen.findByText('Encontro da PASCOM')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Missa da comunidade/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
+    expect(screen.queryByRole('link', { name: 'Novo evento' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Comunicação no site' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Novo destaque' })).toHaveAttribute('href', '/sao-jose/admin/site/destaques?action=new');
+  });
+
+  it('surfaces a missing location today once and links to its occurrence', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([{ ...event, location: '' }])));
+    renderPage();
+    const urgent = await screen.findByRole('region', { name: 'Atenção à programação de hoje' });
+    expect(within(urgent).getByRole('link', { name: /Informar local/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
+    expect(screen.getAllByText('1 atividade hoje sem local')).toHaveLength(1);
+  });
+
+  it('keeps communication and known reviews available after an agenda failure', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json({ message: 'Offline' }, { status: 503 })));
+    renderPage();
+    expect(await screen.findByText('Verificação parcial')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /canai?s? ativos?/ })).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum compromisso cadastrado nesse período.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma pendência nas verificações disponíveis')).not.toBeInTheDocument();
+  });
+});

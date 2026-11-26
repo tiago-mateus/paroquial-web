@@ -1,4 +1,5 @@
 import { apiFetch } from "./http";
+import { integratedTenant, launchMode } from "../launchMode";
 
 export type PublicLink = {
   id: string;
@@ -40,4 +41,19 @@ export function registerTenantLinkClick(tenantSlug: string, linkId: string, payl
     body: JSON.stringify(payload),
     keepalive: true,
   });
+}
+
+export async function reorderTenantLinks(tenantSlug: string, links: PublicLink[]) {
+  if (launchMode && integratedTenant === tenantSlug) {
+    await apiFetch<PublicLink[]>(`/api/v1/admin/tenants/${tenantSlug}/links/order`, {
+      method: "PUT",
+      body: JSON.stringify({ ids: links.map(link => link.id) }),
+    });
+    return;
+  }
+
+  const results = await Promise.allSettled(links.map(({ id, ...link }, order) =>
+    link.order === order ? undefined : updateTenantLink(tenantSlug, id, { ...link, order })));
+  const failed = results.find(result => result.status === "rejected");
+  if (failed) throw failed.reason;
 }

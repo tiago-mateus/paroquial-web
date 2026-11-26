@@ -11,7 +11,7 @@ describe('AdminSectionTabs', () => {
   it.each([
     ['calendario', 'Áreas da agenda', 'Eventos', 2],
     ['calendario/confissoes', 'Áreas da agenda', 'Horários de confissão', 2],
-    ['site/status', 'Áreas do site público', 'Situação', 4],
+    ['site/canais', 'Áreas do site público', 'Canais oficiais', 3],
     ['paroquia/igrejas', 'Áreas da paróquia', 'Igrejas e capelas', 2],
   ])('marks only the current route in %s', (path, label, current, count) => {
     renderTabs(path as string);

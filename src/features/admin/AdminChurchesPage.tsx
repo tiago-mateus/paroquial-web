@@ -82,6 +82,17 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
     setForm(emptyChurch); setRegistrationStep("location"); setDetailsOpen(false); setEditor({ kind: "create" });
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams]);
+  useEffect(() => {
+    const requested = params.get('church');
+    if (!requested || !query.isSuccess) return;
+    const church = query.data.find(item => item.id === requested);
+    if (church) {
+      setSelectedId(church.id); setListOpen(false);
+      setForm({ nome: church.nome, endereco: church.endereco, latitude: church.latitude, longitude: church.longitude, urlImg: church.urlImg, telefone: church.telefone, tipo: church.tipo });
+      setDetailsOpen(true); setEditor({ kind: 'edit', church });
+    } else toast.error('Esta igreja não está mais disponível.');
+    const next = new URLSearchParams(params); next.delete('church'); setParams(next, { replace: true });
+  }, [params, setParams, query.isSuccess, query.data]);
   function resetErrors() { createMutation.reset(); updateMutation.reset(); deleteMutation.reset(); }
   function openCreate() { resetErrors(); setForm(emptyChurch); setRegistrationStep("location"); setDetailsOpen(false); setEditor({ kind: "create" }); }
   function openEdit(church: PublicChurch) { resetErrors(); setSelectedId(church.id); setListOpen(false); setForm({ nome: church.nome, endereco: church.endereco, latitude: church.latitude, longitude: church.longitude, urlImg: church.urlImg, telefone: church.telefone, tipo: church.tipo }); setDetailsOpen(Boolean(church.telefone || church.urlImg)); setEditor({ kind: "edit", church }); }
