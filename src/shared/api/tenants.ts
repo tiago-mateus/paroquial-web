@@ -52,3 +52,7 @@ export function updateTenant(tenantSlug: string, input: UpdateTenantRequest) {
     body: JSON.stringify(input),
   });
 }
+
+export function renameTenant(tenantSlug: string, slug: string) {
+  return apiFetch<Tenant>(`/api/v1/admin/tenants/${tenantSlug}/slug`, { method: "PUT", body: JSON.stringify({ slug }) });
+}

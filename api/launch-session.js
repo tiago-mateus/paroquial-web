@@ -1,4 +1,4 @@
-/* global Response */
+/* global Response, fetch, AbortSignal */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import process from "node:process";
@@ -27,6 +27,18 @@ export default {
       user: { id: "launch-admin", name: "Administrador", email },
       adminTenants: [{ id: tenantSlug, slug: tenantSlug, name: "Paróquia", role: "admin" }],
     };
+    // Keep the signed login scope stable while resolving its current public address.
+    const currentSession = async () => {
+      const apiOrigin = process.env.PAROQUIAL_API_ORIGIN?.trim();
+      if (!apiOrigin) return session;
+      const upstream = new URL(apiOrigin);
+      if (upstream.protocol !== "https:" || ![upstream.origin, upstream.origin + "/"].includes(apiOrigin)) throw new Error("Invalid API origin");
+      const response = await fetch(new URL("/api/v1/tenants/" + tenantSlug, upstream), { signal: AbortSignal.timeout(5000), redirect: "error" });
+      if (!response.ok) throw new Error("Parish unavailable");
+      const parish = await response.json();
+      if (typeof parish.id !== "string" || typeof parish.name !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(parish.slug)) throw new Error("Invalid parish");
+      return { ...session, adminTenants: [{ id: parish.id, slug: parish.slug, name: parish.name, role: "admin" }] };
+    };
     const sign = expiration => createHmac("sha256", secret)
       .update(JSON.stringify([email, password, tenantSlug, expiration])).digest("base64url");
     const cookie = (value, age) => cookieName + "=" + value
@@ -38,7 +50,7 @@ export default {
       const [expiration, signature] = token?.split(".") ?? [];
       if (!signature || !/^\d{10}$/.test(expiration ?? "") || Number(expiration) <= Date.now() / 1000
           || !equal(signature, sign(expiration))) return json({ code: "UNAUTHORIZED" }, 401);
-      return json(session);
+      try { return json(await currentSession()); } catch { return json({ code: "AUTH_UNAVAILABLE" }, 503); }
     }
 
     if (request.method !== "POST" && request.method !== "DELETE") return json({ code: "METHOD_NOT_ALLOWED" }, 405);
@@ -57,7 +69,9 @@ export default {
       return json({ code: "INVALID_CREDENTIALS" }, 401);
     }
     const expiration = String(Math.floor(Date.now() / 1000) + ttl);
-    return Response.json(session, {
+    let resolved;
+    try { resolved = await currentSession(); } catch { return json({ code: "AUTH_UNAVAILABLE" }, 503); }
+    return Response.json(resolved, {
       headers: { ...headers, "Set-Cookie": cookie(expiration + "." + sign(expiration), ttl) },
     });
   },

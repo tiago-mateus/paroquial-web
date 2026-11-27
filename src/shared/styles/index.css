@@ -184,15 +184,9 @@
 
   .church-map-pin[data-marker-type="matriz"] { --marker-fill: var(--color-primary); --marker-ink: #fff; --marker-outline: #fff; }
   .church-map-pin[data-marker-type="comunidade"] { --marker-fill: var(--color-selection); }
-  .church-map-pin:is([data-marker-type="matriz"], [data-marker-type="capela"]) .church-map-marker {
-    width: 24px;
-    height: 24px;
-  }
-
-  .church-map-pin[data-marker-type="matriz"] .church-map-marker > *,
-  .church-map-pin[data-marker-type="capela"] .church-map-marker > * {
+  .church-map-marker > path {
     vector-effect: non-scaling-stroke;
-    stroke-width: 1.5px;
+    stroke-width: 1.8px;
   }
 
   .church-map-pin.church-map-marker--selected {

@@ -272,3 +272,12 @@ Todos conservam ponta no ponto geográfico, contorno branco e sombra suave.
 A seleção usa accent/accent-ink, além de tamanho e ordem de sobreposição.
 As telas pública e administrativa abrem com a Matriz selecionada quando houver;
 links que escolhem outra igreja têm precedência. Visão geral continua disponível.
+
+## Alteração do endereço da paróquia
+
+Em Paróquia → Dados e contato → Endereço do site, o administrador pode revisar e
+confirmar um novo identificador. Exigir perfil sem alterações pendentes, formato
+válido, identificador não reservado e disponibilidade na gravação. A ação é separada
+do formulário institucional. Em conflito ou falha, preservar a entrada e explicar
+como corrigir. No sucesso, manter o tema e a identidade da sessão e navegar com
+replace para o novo painel. Não usar a apresentação destrutiva de exclusão.

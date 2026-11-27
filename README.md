@@ -89,3 +89,21 @@ Por padrão, a preferência é salva neste navegador e separada por paróquia. P
 3. Quando estiver validado, aplique a mesma migração no banco de produção, configure sua `DATABASE_URL` no ambiente **Production** da Vercel e implante a versão que contém esta integração. A migração deve ser executada antes de expor o banco à aplicação.
 
 Se `BLOB_READ_WRITE_TOKEN` estiver configurada, uma paleta publicada anteriormente no Blob ainda é lida até a primeira publicação no banco. Paletas armazenadas apenas no navegador precisam ser reaplicadas. Agenda, igrejas, destaques e canais continuam na demonstração nesta etapa.
+
+### Renomear o identificador da paróquia
+
+O painel oferece a alteração em Paróquia → Dados e contato → Endereço do site.
+A API exige sessão administrativa e origem autorizada no PUT
+`/api/v1/admin/tenants/:tenantSlug/slug`, com `{ "slug": "novo-endereco" }`.
+
+Para disponibilizar em produção, aplicar `010_parish_slug_aliases.sql` com o
+migrador do **paroquial-api** no ambiente aprovado e publicar API e frontend.
+Não é necessário alterar manualmente o identificador original em
+`PAROQUIAL_ADMIN_TENANT` ou `VITE_PAROQUIAL_API_TENANT`: ele permanece como
+referência estável. Com `PAROQUIAL_API_ORIGIN` configurada, a sessão resolve o
+endereço canônico pela API, mantendo a assinatura dos cookies existentes.
+Os encaminhamentos de recursos integrados passam a aceitar o identificador da
+rota; cada escrita continua protegida pelo vínculo administrativo da API.
+As flags de igrejas, destaques e eventos continuam controlando quais recursos
+são encaminhados. O tema compartilhado exige o mesmo banco utilizado pela API.
+O endereço anterior fica reservado à mesma paróquia; divulgue o endereço novo.

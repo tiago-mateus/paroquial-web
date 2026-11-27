@@ -1,3 +1,4 @@
+import { AdminTenantAddress } from "./AdminTenantAddress";
 import { toast } from "sonner";
 import { useAdminDraft } from "./useAdminDraft";
 import { updateTenantFields } from "./updateTenantFields";
@@ -54,6 +55,7 @@ export function AdminParishPage() {
           </AdminSurface>
         </fieldset>
         </form>
+        <AdminTenantAddress key={tenantSlug} tenantSlug={tenantSlug} disabled={dirty || mutation.isPending} />
       </AdminPageContent>
     </AdminPage>
   );

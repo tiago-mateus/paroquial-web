@@ -23,8 +23,8 @@ if (slug) {
     throw new Error("Configure VITE_PAROQUIAL_API_TENANT com um slug válido e PAROQUIAL_API_ORIGIN com a origem HTTPS da API.");
   }
   rewrites = [...new Set(routes.map(route => route.path))].map(source => ({
-    source,
-    destination: upstream.origin + source,
+    source: source.replace(`/tenants/${slug}`, "/tenants/:tenantSlug"),
+    destination: upstream.origin + source.replace(`/tenants/${slug}`, "/tenants/:tenantSlug"),
   }));
 }
 

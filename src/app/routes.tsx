@@ -1,4 +1,5 @@
-import { CalendarDays, Church, Home, Link2 } from 'lucide-react';
+import { CalendarDays, Home, Link2 } from 'lucide-react';
+import { ChurchIcon } from '../features/churches/ChurchIcon';
 import { useEffect, useRef } from 'react';
 import { registerPageView, type PublicPage } from '../shared/api/analytics';
 import { usePublicTenant } from '../shared/hooks/usePublicTenant';
@@ -34,7 +35,7 @@ export function PublicLayout() {
     <BottomNavigation variant="public" label="Navegação principal da paróquia" items={[
       {label:'Início',href:base,icon:Home,end:true},
       {label:'Agenda',href:`${base}/calendario`,icon:CalendarDays},
-      {label:'Igrejas',href:`${base}/igrejas`,icon:Church,onIntent:prepareChurchMap},
+      {label:'Igrejas',href:`${base}/igrejas`,icon:ChurchIcon,onIntent:prepareChurchMap},
       {label:'Links',href:`${base}/links`,icon:Link2},
     ]} />
   </div>;
