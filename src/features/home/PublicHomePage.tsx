@@ -3,7 +3,7 @@ import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
 import { getTenantEvents } from "../../shared/api/events";
-import { getTodayLiturgy } from "../../shared/api/liturgy";
+import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
 import { toDateKey } from "../../shared/lib/date";
@@ -39,8 +39,9 @@ export function PublicHomePage() {
     enabled: Boolean(tenantSlug),
   });
   const liturgyQuery = useQuery({
-    queryKey: ["liturgy", todayKey],
+    queryKey: ["liturgy", getLiturgyDateKey()],
     queryFn: getTodayLiturgy,
+    refetchInterval: 60_000,
   });
   useDocumentTitle("Início", tenantQuery.data?.name);
 

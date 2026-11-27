@@ -18,7 +18,7 @@ describe("PublicHomePage", () => {
 
     expect(await screen.findByRole("heading", { name: "Paróquia Santo Antônio de Pádua", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Agenda de hoje")).toBeInTheDocument();
-    expect(await screen.findByText("Evangelho do Dia")).toBeInTheDocument();
+    expect(await screen.findByText("Liturgia diária")).toBeInTheDocument();
     expect(await screen.findAllByText("Santa Missa")).not.toHaveLength(0);
     expect(screen.getByRole("navigation", { name: "Navegação principal da paróquia" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Secretaria/i })).toHaveAttribute("href", "https://wa.me/5511999999999");

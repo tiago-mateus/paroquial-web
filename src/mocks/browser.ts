@@ -7,4 +7,4 @@ import { dataHandlers, handlers } from "./handlers";
 const apiHandlers = parishApiRoutes(integratedTenant, integratedParishContent)
   .map(({ method, path }) => http[method](path, () => passthrough()));
 
-export const worker = setupWorker(...(launchMode ? [...apiHandlers, ...dataHandlers] : handlers));
+export const worker = setupWorker(...(launchMode ? [http.get("/api/v1/liturgy/today", () => passthrough()), ...apiHandlers, ...dataHandlers] : handlers));

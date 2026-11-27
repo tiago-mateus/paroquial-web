@@ -1,4 +1,4 @@
-import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PublicHomeBanner } from "../../shared/api/banners";
 import type { LiturgicalReading } from "../../shared/api/liturgy";
@@ -6,6 +6,7 @@ import { HighlightContent } from "./HighlightContent";
 import { IconButton } from "../../shared/components/IconButton";
 import { SectionHeading } from "../../shared/components/SectionHeading";
 import { SkeletonShape } from "../../shared/components/PublicSkeleton";
+import { DailyLiturgyCard } from "./DailyLiturgyCard";
 
 const ROTATION_INTERVAL = 6000;
 
@@ -18,10 +19,19 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
   titleId?: string;
   action?: ReactNode;
 }) {
-  const slides = [
-    ...(includeLiturgy ? [{ id: "daily-liturgy", titulo: "Evangelho do Dia", content: <DailyLiturgyContent reading={reading} status={readingStatus} /> }] : []),
-    ...banners.map((banner) => ({ id: `banner-${banner.id}`, titulo: banner.titulo, content: <HighlightContent banner={banner} variant="compact" /> })),
-  ];
+  const hasAnnouncements = banners.length > 0 || bannersLoading;
+  if (!includeLiturgy && !hasAnnouncements) return null;
+  return <section className="min-w-0" aria-labelledby={titleId}>
+    <SectionHeading id={titleId} title="Destaques" className="mb-3 flex-wrap items-center gap-y-1" action={action} />
+    <div className={`grid min-w-0 gap-4 ${includeLiturgy && hasAnnouncements ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      {includeLiturgy ? <DailyLiturgyCard reading={reading} status={readingStatus} className={banners.length > 1 ? "lg:mb-12" : ""} /> : null}
+      {hasAnnouncements ? <AnnouncementCarousel banners={banners} loading={bannersLoading} /> : null}
+    </div>
+  </section>;
+}
+
+function AnnouncementCarousel({ banners, loading }: { banners: PublicHomeBanner[]; loading: boolean }) {
+  const slides = banners.map((banner) => ({ id: `banner-${banner.id}`, titulo: banner.titulo, content: <HighlightContent banner={banner} variant="compact" /> }));
   const trackRef = useRef<HTMLDivElement>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -50,9 +60,7 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
     return () => window.clearInterval(timer);
   }, [activeIndex, goToSlide, hovered, paused, slides.length]);
 
-  if (!slides.length && !bannersLoading) return null;
-  const hasAdjacentSlide = slides.length > 1 || (slides.length > 0 && bannersLoading);
-  const slideLayout = `flex min-h-40 min-w-0 shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl ${hasAdjacentSlide ? "basis-[92%] sm:basis-3/4 lg:basis-3/5" : "basis-full"}`;
+  const slideLayout = "flex min-h-52 min-w-0 basis-full shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl lg:min-h-60";
 
   const selectSlide = (index: number) => {
     setPaused(true);
@@ -61,8 +69,8 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
 
   return (
     <section
-      className="min-w-0"
-      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col"
+      aria-label="Comunicados da comunidade"
       aria-roledescription="carrossel"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -70,12 +78,11 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
         if (!(event.target as HTMLElement).closest("[data-carousel-rotation]")) setPaused(true);
       }}
     >
-      <SectionHeading id={titleId} title="Destaques" className="mb-3 flex-wrap items-center gap-y-1" action={action} />
-      {bannersLoading ? <span className="sr-only" role="status">Carregando avisos da comunidade…</span> : null}
+      {loading ? <span className="sr-only" role="status">Carregando avisos da comunidade…</span> : null}
       <div
         ref={trackRef}
         aria-live={paused ? "polite" : "off"}
-        className={`relative flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${slides.length > 1 ? "after:w-[calc(8%-12px)] after:shrink-0 after:content-[''] sm:after:w-[calc(25%-12px)] lg:after:w-[calc(40%-12px)]" : ""}`}
+        className="relative flex flex-1 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onPointerDown={() => setPaused(true)}
         onScroll={(event) => {
           const track = event.currentTarget;
@@ -98,23 +105,23 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
             {slide.content}
           </article>
         ))}
-        {bannersLoading ? <div aria-hidden="true" className={slideLayout}><HighlightSkeletonCard /></div> : null}
+        {loading ? <div aria-hidden="true" className={slideLayout}><HighlightSkeletonCard /></div> : null}
       </div>
       {slides.length > 1 ? (
         <div className="flex min-h-12 items-center justify-between gap-1">
-          <button type="button" data-carousel-rotation aria-label={paused ? "Retomar destaques automáticos" : "Pausar destaques automáticos"} onClick={() => setPaused((value) => !value)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
+          <button type="button" data-carousel-rotation aria-label={paused ? "Retomar comunicados automáticos" : "Pausar comunicados automáticos"} onClick={() => setPaused((value) => !value)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
             {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
           </button>
-          <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="Escolher destaque">
+          <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="Escolher comunicado">
             {slides.map((slide, index) => (
-              <button key={slide.id} type="button" aria-label={`Exibir destaque ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
+              <button key={slide.id} type="button" aria-label={`Exibir comunicado ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
                 <span aria-hidden="true" className={`h-1.5 rounded-full transition-colors motion-reduce:transition-none ${index === activeIndex ? "w-4 bg-primary" : "w-1.5 bg-muted"}`} />
               </button>
             ))}
           </div>
           <div className="flex shrink-0">
-            <IconButton label="Exibir destaque anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
-            <IconButton label="Exibir próximo destaque" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
+            <IconButton label="Exibir comunicado anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
+            <IconButton label="Exibir próximo comunicado" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
           </div>
         </div>
       ) : null}
@@ -128,22 +135,6 @@ export function HighlightSkeletonCard() {
       <SkeletonShape className="h-6 w-2/3 max-w-60 rounded-md" />
       <SkeletonShape className="h-3.5 w-4/5 max-w-80 rounded" />
       <SkeletonShape className="mb-2 h-3.5 w-2/5 max-w-36 rounded" />
-    </div>
-  );
-}
-
-function DailyLiturgyContent({ reading, status }: { reading?: LiturgicalReading; status: "loading" | "error" | "ready" }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col justify-center bg-selection p-4">
-      <div className="flex items-center gap-2.5">
-        <BookOpen size={21} className="shrink-0 text-primary" aria-hidden="true" />
-        <h3 className="m-0 font-display text-2xl font-medium leading-tight text-ink">Evangelho do Dia</h3>
-      </div>
-      <p role={status === "loading" || status === "error" ? "status" : undefined} className="mb-0 mt-2 text-sm font-semibold leading-5 text-ink">{status === "loading" ? "Consultando a leitura de hoje…" : status === "error" ? "A leitura de hoje está indisponível." : reading?.referencia || "A Palavra de hoje"}</p>
-      {reading?.liturgia ? <p className="m-0 text-sm leading-5 text-muted">{reading.liturgia}</p> : null}
-      <a href="https://liturgiadiaria.edicoescnbb.com.br" target="_blank" rel="noopener noreferrer" aria-label="Ler evangelho no site da CNBB (abre em nova aba)" className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
-        Ler no site da CNBB<ArrowUpRight size={15} aria-hidden="true" />
-      </a>
     </div>
   );
 }

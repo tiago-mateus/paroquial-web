@@ -36,6 +36,7 @@ function localDemoData(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/v1/") || !req.headers.host) return next();
+        if (req.url.split("?")[0] === "/api/v1/liturgy/today") return next();
         try {
           const origin = "http://" + req.headers.host;
           const request = new Request(new URL(req.url, origin), {
@@ -62,6 +63,12 @@ export default defineConfig(({ mode }) => {
       host: "0.0.0.0",
       port: 5173,
       strictPort: true,
+      proxy: {
+        "/api/v1/liturgy/today": {
+          target: process.env.PAROQUIAL_API_ORIGIN?.trim() || "http://localhost:3000",
+          changeOrigin: true,
+        },
+      },
     },
   };
 });

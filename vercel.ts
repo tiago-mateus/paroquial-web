@@ -4,6 +4,11 @@ import { parishApiRoutes } from "./src/shared/api/parishApiRoutes";
 
 const slug = process.env.VITE_PAROQUIAL_API_TENANT?.trim();
 const apiOrigin = process.env.PAROQUIAL_API_ORIGIN?.trim();
+const liturgyOrigin = apiOrigin && URL.canParse(apiOrigin) ? new URL(apiOrigin) : undefined;
+if (apiOrigin && (!liturgyOrigin || liturgyOrigin.protocol !== "https:" ||
+    (apiOrigin !== liturgyOrigin.origin && apiOrigin !== liturgyOrigin.origin + "/"))) {
+  throw new Error("Configure PAROQUIAL_API_ORIGIN com a origem HTTPS da API.");
+}
 let rewrites: { source: string; destination: string }[] = [];
 
 if (slug) {
@@ -24,5 +29,5 @@ if (slug) {
 }
 
 export const config = {
-  rewrites: [...rewrites, { source: "/((?!api/).*)", destination: "/index.html" }],
+  rewrites: [...rewrites, ...(liturgyOrigin ? [{ source: "/api/v1/liturgy/today", destination: liturgyOrigin.origin + "/api/v1/liturgy/today" }] : []), { source: "/((?!api/).*)", destination: "/index.html" }],
 };

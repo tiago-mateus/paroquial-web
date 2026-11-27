@@ -1,81 +1,83 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeHighlights } from "./HomeHighlights";
 
-const banners = [
-  { id: "feast", titulo: "Festa do Padroeiro" },
-  { id: "campaign", titulo: "Campanha do Agasalho" },
-];
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-function renderHighlights() {
-  return render(<HomeHighlights banners={banners} includeLiturgy reading={{ referencia: "Mt 10,16-23", liturgia: "São Bento, abade" }} />);
-}
-
+const banners = [{ id: "feast", titulo: "Festa do Padroeiro", link: "https://example.org/festa" }, { id: "campaign", titulo: "Campanha do Agasalho" }];
+const reading = { data: "2026-11-27", referencia: "Lc 21,29-33", liturgia: "6ª feira da 34ª Semana do Tempo Comum", cor: "Verde", trecho: "O céu e a terra passarão, mas as minhas palavras não hão de passar." };
+beforeEach(() => { vi.useFakeTimers(); vi.spyOn(document, "hidden", "get").mockReturnValue(false); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+function renderHighlights() { return render(<HomeHighlights banners={banners} includeLiturgy reading={reading} />); }
 function expectActive(index: number, title: string) {
-  expect(screen.getByRole("button", { name: `Exibir destaque ${index}: ${title}` })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("button", { name: `Exibir comunicado ${index}: ${title}` })).toHaveAttribute("aria-current", "true");
 }
 
 describe("HomeHighlights", () => {
-  it("começa pelo Evangelho, avança automaticamente e volta ao primeiro item", () => {
+  it("mantém a liturgia fora da rotação e limita os controles aos comunicados", () => {
     renderHighlights();
-    expect(screen.getAllByRole("group", { name: /de 3:/ })[0]).toHaveAccessibleName("1 de 3: Evangelho do Dia");
-    expectActive(1, "Evangelho do Dia");
+    const carousel = screen.getByRole("region", { name: "Comunicados da comunidade" });
+    expect(within(carousel).queryByRole("heading", { name: "Liturgia diária" })).not.toBeInTheDocument();
+    expectActive(1, "Festa do Padroeiro");
     act(() => vi.advanceTimersByTime(6000));
-    expectActive(2, "Festa do Padroeiro");
+    expectActive(2, "Campanha do Agasalho");
+    expect(screen.getByText(`“${reading.trecho}”`)).toBeVisible();
     act(() => vi.advanceTimersByTime(6000));
-    expectActive(3, "Campanha do Agasalho");
-    act(() => vi.advanceTimersByTime(6000));
-    expectActive(1, "Evangelho do Dia");
+    expectActive(1, "Festa do Padroeiro");
   });
-
   it("permite pausar e retomar a rotação", () => {
     renderHighlights();
-    fireEvent.click(screen.getByRole("button", { name: "Pausar destaques automáticos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pausar comunicados automáticos" }));
     act(() => vi.advanceTimersByTime(12000));
-    expectActive(1, "Evangelho do Dia");
-    fireEvent.click(screen.getByRole("button", { name: "Retomar destaques automáticos" }));
+    expectActive(1, "Festa do Padroeiro");
+    fireEvent.click(screen.getByRole("button", { name: "Retomar comunicados automáticos" }));
     act(() => vi.advanceTimersByTime(6000));
-    expectActive(2, "Festa do Padroeiro");
+    expectActive(2, "Campanha do Agasalho");
   });
-
-  it("interrompe a rotação ao navegar manualmente ou focar o conteúdo", () => {
+  it("interrompe a rotação ao navegar manualmente ou focar um comunicado", () => {
     renderHighlights();
-    fireEvent.click(screen.getByRole("button", { name: "Exibir próximo destaque" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exibir próximo comunicado" }));
     act(() => vi.advanceTimersByTime(12000));
-    expectActive(2, "Festa do Padroeiro");
-    fireEvent.click(screen.getByRole("button", { name: "Retomar destaques automáticos" }));
-    fireEvent.focus(screen.getByRole("link", { name: /Ler evangelho/ }));
+    expectActive(2, "Campanha do Agasalho");
+    fireEvent.click(screen.getByRole("button", { name: "Retomar comunicados automáticos" }));
+    fireEvent.focus(screen.getByRole("link", { name: /Saiba mais sobre Festa/ }));
     act(() => vi.advanceTimersByTime(12000));
-    expectActive(1, "Evangelho do Dia");
-    expect(screen.getByRole("button", { name: "Retomar destaques automáticos" })).toBeInTheDocument();
+    expectActive(1, "Festa do Padroeiro");
+    expect(screen.getByRole("button", { name: "Retomar comunicados automáticos" })).toBeInTheDocument();
   });
-
   it("respeita movimento reduzido e páginas em segundo plano", () => {
     const matchMedia = window.matchMedia;
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ ...matchMedia(query), matches: query.includes("prefers-reduced-motion") }));
+    vi.spyOn(window, "matchMedia").mockImplementation(query => ({ ...matchMedia(query), matches: query.includes("prefers-reduced-motion") }));
     renderHighlights();
     act(() => vi.advanceTimersByTime(12000));
-    expectActive(1, "Evangelho do Dia");
+    expectActive(1, "Festa do Padroeiro");
     vi.mocked(window.matchMedia).mockImplementation(matchMedia);
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     act(() => vi.advanceTimersByTime(12000));
-    expectActive(1, "Evangelho do Dia");
+    expectActive(1, "Festa do Padroeiro");
   });
-
-  it("mantém o Evangelho sem controles quando não há avisos", () => {
-    render(<HomeHighlights banners={[]} includeLiturgy readingStatus="error" />);
-    expect(screen.getByRole("heading", { name: "Evangelho do Dia" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("A leitura de hoje está indisponível.");
-    expect(screen.queryByRole("button", { name: /destaques automáticos/ })).not.toBeInTheDocument();
+  it("usa uma única superfície interativa, data, trecho e referência compreensível", () => {
+    render(<HomeHighlights banners={[]} includeLiturgy reading={reading} />);
+    const link = screen.getByRole("link", { name: /Acompanhar liturgia/ });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(within(link).getByText("27 NOV")).toHaveAttribute("datetime", "2026-11-27");
+    expect(within(link).getByText("Lucas 21,29-33")).toBeInTheDocument();
+    expect(within(link).queryByText(reading.liturgia)).not.toBeInTheDocument();
+    expect(within(link).queryByText("Leitura completa na CNBB")).not.toBeInTheDocument();
+    expect(within(link).getByText(`“${reading.trecho}”`)).toBeInTheDocument();
+    expect(screen.queryByText(/Cor litúrgica/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Comunicados da comunidade" })).not.toBeInTheDocument();
+  });
+  it("destaca apenas a referência quando não há trecho e usa a cor da celebração", () => {
+    const { container } = render(<HomeHighlights banners={[]} includeLiturgy reading={{ ...reading, trecho: undefined, cor: "Branco" }} />);
+    expect(screen.getByText("Lucas 21,29-33")).toBeInTheDocument();
+    expect(container.querySelector("blockquote")).toBeNull();
+    expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "branco");
+  });
+  it.each(["loading", "error", "ready"] as const)("trata %s sem leitura e preserva acesso à CNBB", status => {
+    const { container } = render(<HomeHighlights banners={[]} includeLiturgy readingStatus={status} />);
+    expect(screen.getByRole("status")).toHaveTextContent(status === "loading" ? "Carregando" : status === "error" ? "Liturgia indisponível" : "ainda não disponível");
+    expect(screen.getByRole("link", { name: /Acompanhar liturgia/ })).toBeInTheDocument();
+    expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "neutro");
   });
 });
