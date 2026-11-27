@@ -23,8 +23,8 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
   if (!includeLiturgy && !hasAnnouncements) return null;
   return <section className="min-w-0" aria-labelledby={titleId}>
     <SectionHeading id={titleId} title="Destaques" className="mb-3 flex-wrap items-center gap-y-1" action={action} />
-    <div className={`grid min-w-0 gap-4 ${includeLiturgy && hasAnnouncements ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
-      {includeLiturgy ? <DailyLiturgyCard reading={reading} status={readingStatus} className={banners.length > 1 ? "lg:mb-12" : ""} /> : null}
+    <div className="grid min-w-0 gap-3">
+      {includeLiturgy ? <DailyLiturgyCard reading={reading} status={readingStatus} /> : null}
       {hasAnnouncements ? <AnnouncementCarousel banners={banners} loading={bannersLoading} /> : null}
     </div>
   </section>;

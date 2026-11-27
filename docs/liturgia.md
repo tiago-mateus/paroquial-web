@@ -10,11 +10,11 @@ A cor vem diretamente de `cor`, da celebração efetiva retornada pelo provedor;
 
 ## Componente e organização
 
-`DailyLiturgyCard.tsx` concentra data em São Paulo, referência por extenso (Mateus, Marcos, Lucas e João), trecho em Fraunces, estados de carregamento/erro/indisponibilidade e uma única âncora cobrindo todo o card. O destino externo, o foco e a preferência por movimento reduzido são preservados. A versão compacta conserva apenas o ícone BookOpen do cabeçalho, a data, o trecho e a referência. Celebração, dia da semana e identificação extra da fonte foram retirados da apresentação. O rodapé tem contraste tonal, referência e CTA “Ler liturgia”, sem elementos interativos aninhados.
+`DailyLiturgyCard.tsx` apresenta a referência por extenso e a semana ou celebração informada pela API. O ícone de Bíblia e a seta enquadram o conteúdo em uma faixa compacta. O card inteiro leva à CNBB e mostra mensagens durante o carregamento ou quando a leitura está indisponível.
 
-`daily-liturgy.css` define tokens locais para fundo, texto principal/secundário, ilustração, borda, hover, active e foco. As variantes são verde, roxo, branco, vermelho, rosa e preto; cores desconhecidas e estados sem dados usam superfície neutra. O conteúdo essencial não depende só da cor.
+`daily-liturgy.css` aplica a cor litúrgica ao fundo, com texto adequado a cada variante. Estados sem leitura usam uma superfície neutra.
 
-`HomeHighlights.tsx` mantém a liturgia permanente e o carrossel restrito aos comunicados. A partir de 1024px, a divisão é 60/40; abaixo disso, a liturgia ocupa uma linha e os comunicados ficam abaixo. Os controles pertencem apenas ao carrossel e pausam na interação/foco, respeitando movimento reduzido.
+`HomeHighlights.tsx` mantém a faixa de liturgia acima do carrossel de comunicados em todos os tamanhos. Os controles pertencem ao carrossel, que pausa na interação ou no foco e respeita a preferência por movimento reduzido.
 
 No web, o modo de lançamento passa essa rota para a API real, inclusive com MSW ativo. Os mocks continuam disponíveis para testes e modo de demonstração. O card atualiza a consulta a cada minuto enquanto a página está aberta e mostra indisponibilidade quando a consulta falha.
 

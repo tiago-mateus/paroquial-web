@@ -17,6 +17,7 @@ import { SkeletonShape, SkeletonStatus } from "../../shared/components/PublicSke
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getEventsForDate } from "../calendar/calendar.utils";
 import { HighlightSkeletonCard, HomeHighlights } from "./HomeHighlights";
+import { DailyLiturgyPlaceholder } from "./DailyLiturgyCard";
 import { HomeHeader } from "./HomeHeader";
 import { TodayEventsList } from "./TodayEventsList";
 
@@ -134,10 +135,8 @@ function HomeSkeleton() {
         <div className="mx-auto grid max-w-6xl gap-4 px-5 pb-12 pt-5 sm:gap-8 sm:px-6 sm:pt-8">
           <div className="grid gap-3">
             <SkeletonShape className="h-7 w-32 rounded-md sm:h-8" />
-            <div className="flex min-w-0 gap-3 overflow-hidden">
-              <div className="flex basis-[92%] shrink-0 sm:basis-3/4 lg:basis-3/5"><HighlightSkeletonCard /></div>
-              <div className="flex basis-[92%] shrink-0 sm:basis-3/4 lg:basis-3/5"><HighlightSkeletonCard /></div>
-            </div>
+            <DailyLiturgyPlaceholder />
+            <div className="flex"><HighlightSkeletonCard /></div>
           </div>
           <div className="grid gap-3">
             <SkeletonShape className="h-7 w-40 rounded-md sm:h-8" />

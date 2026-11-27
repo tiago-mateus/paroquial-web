@@ -15,11 +15,11 @@ describe("HomeHighlights", () => {
   it("mantém a liturgia fora da rotação e limita os controles aos comunicados", () => {
     renderHighlights();
     const carousel = screen.getByRole("region", { name: "Comunicados da comunidade" });
-    expect(within(carousel).queryByRole("heading", { name: "Liturgia diária" })).not.toBeInTheDocument();
+    expect(within(carousel).queryByRole("link", { name: /Acompanhar liturgia/ })).not.toBeInTheDocument();
     expectActive(1, "Festa do Padroeiro");
     act(() => vi.advanceTimersByTime(6000));
     expectActive(2, "Campanha do Agasalho");
-    expect(screen.getByText(`“${reading.trecho}”`)).toBeVisible();
+    expect(screen.getByRole("link", { name: /Acompanhar liturgia, Lucas 21,29-33/ })).toBeVisible();
     act(() => vi.advanceTimersByTime(6000));
     expectActive(1, "Festa do Padroeiro");
   });
@@ -54,17 +54,16 @@ describe("HomeHighlights", () => {
     act(() => vi.advanceTimersByTime(12000));
     expectActive(1, "Festa do Padroeiro");
   });
-  it("usa uma única superfície interativa, data, trecho e referência compreensível", () => {
+  it("usa um único link com referência e semana litúrgica", () => {
     render(<HomeHighlights banners={[]} includeLiturgy reading={reading} />);
     const link = screen.getByRole("link", { name: /Acompanhar liturgia/ });
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(link).toHaveAttribute("target", "_blank");
-    expect(within(link).getByText("27 NOV")).toHaveAttribute("datetime", "2026-11-27");
     expect(within(link).getByText("Lucas 21,29-33")).toBeInTheDocument();
-    expect(within(link).queryByText(reading.liturgia)).not.toBeInTheDocument();
+    expect(within(link).getByText("34ª Semana do Tempo Comum")).toBeInTheDocument();
     expect(within(link).queryByText("Leitura completa na CNBB")).not.toBeInTheDocument();
-    expect(within(link).getByText(`“${reading.trecho}”`)).toBeInTheDocument();
+    expect(within(link).queryByText(reading.trecho, { exact: false })).not.toBeInTheDocument();
     expect(screen.queryByText(/Cor litúrgica/)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Comunicados da comunidade" })).not.toBeInTheDocument();
   });
@@ -73,6 +72,11 @@ describe("HomeHighlights", () => {
     expect(screen.getByText("Lucas 21,29-33")).toBeInTheDocument();
     expect(container.querySelector("blockquote")).toBeNull();
     expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "branco");
+  });
+  it("preserva o nome de uma solenidade sem deduzir uma semana pela cor", () => {
+    render(<HomeHighlights banners={[]} includeLiturgy reading={{ ...reading, liturgia: "Nosso Senhor Jesus Cristo, Rei do Universo", cor: "Branco" }} />);
+    expect(screen.getByText("Nosso Senhor Jesus Cristo, Rei do Universo")).toBeInTheDocument();
+    expect(screen.queryByText("34ª Semana do Tempo Comum")).not.toBeInTheDocument();
   });
   it.each(["loading", "error", "ready"] as const)("trata %s sem leitura e preserva acesso à CNBB", status => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy readingStatus={status} />);

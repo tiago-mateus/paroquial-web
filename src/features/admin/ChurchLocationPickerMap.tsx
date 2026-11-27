@@ -4,6 +4,7 @@ import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { ChurchLightMapLayer } from "../churches/ChurchLightMapLayer";
 import type { ChurchLocation, LocationSource } from "./ChurchLocationPicker";
+import { churchPinAnchor, churchPinPopupAnchor } from "../churches/churchMarkerIcons";
 import { pinHeight, pinHtml, pinSize } from "./churchLocationPin";
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28,7 +29,7 @@ type Props = {
 export default function ChurchLocationPickerMap({ location, center, centerZoom = 13, focusKey, mode = "pin", interactive = true, onPick, onCenterChange }: Props) {
   const hasLocation = location.latitude !== 0 || location.longitude !== 0;
   const initial = hasLocation ? location : center;
-  const icon = useMemo(() => divIcon({ className: "church-map-div-icon", html: pinHtml, iconSize: [pinSize, pinHeight], iconAnchor: [pinSize / 2, pinHeight - 1] }), []);
+  const icon = useMemo(() => divIcon({ className: "church-map-div-icon", html: pinHtml, iconSize: [pinSize, pinHeight], iconAnchor: churchPinAnchor, popupAnchor: churchPinPopupAnchor }), []);
 
   return (
     <div className="churches-map h-full w-full">

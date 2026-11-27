@@ -137,52 +137,76 @@
   }
 
   .church-map-pin {
-    --marker-fill: var(--color-primary);
-    --marker-ink: #ffffff;
+    --marker-fill: var(--color-surface);
+    --marker-ink: var(--color-primary);
+    --marker-outline: var(--color-line);
     position: relative;
     width: 100%;
     height: 100%;
     display: block;
-    filter: drop-shadow(0 3px 5px rgb(15 23 42 / 0.22));
   }
 
-  .church-map-pin::before {
-    content: "";
+  .church-map-pin-visual {
     position: absolute;
-    bottom: 4px;
     left: 50%;
-    width: 14px;
-    height: 14px;
-    transform: translateX(-50%) rotate(45deg);
-    background: var(--marker-fill);
-    border-right: 2px solid #ffffff;
-    border-bottom: 2px solid #ffffff;
+    bottom: 0;
+    width: 34px;
+    height: 40px;
+    transform: translateX(-50%);
+    transform-origin: center bottom;
+    transition: transform 180ms ease;
   }
+
+  .church-map-pin-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--marker-fill);
+    stroke: var(--marker-outline);
+    stroke-width: 1.7;
+    filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.14));
+    transition: fill 180ms ease, stroke 180ms ease;
+  }
+
+  .church-map-pin-shape path { vector-effect: non-scaling-stroke; }
 
   .church-map-marker {
-    @apply relative grid w-full place-items-center rounded-xl border-2 border-white text-sm;
-    height: calc(100% - 10px);
-    background: var(--marker-fill);
+    position: absolute;
+    left: 50%;
+    top: 17px;
+    width: 23px;
+    height: 23px;
+    transform: translate(-50%, -50%);
     color: var(--marker-ink);
+    transition: color 180ms ease;
   }
 
-  .church-map-marker svg {
-    @apply h-[64%] w-[64%];
+  .church-map-pin[data-marker-type="matriz"] { --marker-fill: var(--color-primary); --marker-ink: #fff; --marker-outline: #fff; }
+  .church-map-pin[data-marker-type="comunidade"] { --marker-fill: var(--color-selection); }
+  .church-map-pin:is([data-marker-type="matriz"], [data-marker-type="capela"]) .church-map-marker {
+    width: 24px;
+    height: 24px;
   }
 
-  .church-map-marker--matriz { --marker-fill: var(--color-primary); --marker-ink: #ffffff; }
-  .church-map-marker--capela { --marker-fill: var(--color-surface); --marker-ink: var(--color-primary); }
-  .church-map-marker--comunidade { --marker-fill: var(--color-selection); --marker-ink: var(--color-primary); }
-  .church-map-marker--comunidade .church-map-marker { border-radius: 50%; }
-  .church-map-marker--matrix .church-map-marker { border-radius: 14px; }
+  .church-map-pin[data-marker-type="matriz"] .church-map-marker > *,
+  .church-map-pin[data-marker-type="capela"] .church-map-marker > * {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5px;
+  }
 
-  .church-map-marker--selected {
+  .church-map-pin.church-map-marker--selected {
     --marker-fill: var(--color-accent);
     --marker-ink: var(--color-accent-ink);
+    --marker-outline: #fff;
   }
 
-  .church-map-marker--selected .church-map-marker {
-    @apply ring-2 ring-accent/40;
+  .church-map-marker--selected .church-map-pin-visual {
+    transform: translateX(-50%) scale(1.15);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .church-map-pin-visual, .church-map-pin-shape, .church-map-marker { transition: none; }
   }
 
   .church-map-cluster {
@@ -205,6 +229,9 @@
 }
 
 /* Leaflet loads unlayered styles; keep its scoped control sizing in that cascade. */
+.church-map-pin-visual > .church-map-pin-shape { z-index: 0; }
+.church-map-pin-visual > .church-map-marker { z-index: 1; }
+
 .churches-map,
 .churches-map .leaflet-container {
   /* Match parish-light.json, including before the first tiles arrive. */
