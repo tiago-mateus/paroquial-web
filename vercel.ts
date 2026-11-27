@@ -29,5 +29,5 @@ if (slug) {
 }
 
 export const config = {
-  rewrites: [...rewrites, ...(liturgyOrigin ? [{ source: "/api/v1/liturgy/today", destination: liturgyOrigin.origin + "/api/v1/liturgy/today" }] : []), { source: "/((?!api/).*)", destination: "/index.html" }],
+  rewrites: [...rewrites, ...(liturgyOrigin ? [{ source: "/api/v1/liturgy/today", destination: liturgyOrigin.origin + "/api/v1/liturgy/today" }] : []), { source: "/((?!api/|assets/).*)", destination: "/index.html" }],
 };

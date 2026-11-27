@@ -1,3 +1,4 @@
+import { MapLoadBoundary } from "./MapLoadBoundary";
 import { lazy, Suspense } from "react";
 import type { PublicChurch } from "../../shared/api/churches";
 import type { ChurchMapStyle } from "./ChurchMapStylePicker";
@@ -11,9 +12,9 @@ export function ChurchesMap(props: { churches: PublicChurch[]; mapStyle?: Church
   }
 
   return (
-    <Suspense fallback={<MapFallback />}>
+    <MapLoadBoundary><Suspense fallback={<MapFallback />}>
       <ChurchesMapInner {...props} />
-    </Suspense>
+    </Suspense></MapLoadBoundary>
   );
 }
 

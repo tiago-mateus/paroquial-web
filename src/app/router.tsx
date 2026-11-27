@@ -1,3 +1,4 @@
+import { RouteErrorPage } from "./RouteErrorPage";
 import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AdminLayout } from "../features/admin/AdminLayout";
@@ -25,7 +26,7 @@ import { LaunchSignupPage } from "../features/subscription/LaunchSignupPage";
 
 const publicPages = { home: <PublicHomePage />, calendar: <PublicCalendarPage />, churches: <PublicChurchesPage />, links: <PublicLinksPage /> };
 
-export const router = createBrowserRouter([
+const routes = [
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
   { path: "/assinar", element: launchMode ? <LaunchSignupPage /> : <SignupPage /> },
@@ -67,4 +68,6 @@ export const router = createBrowserRouter([
     children: publicParishPages.map(page => ({ path: publicParishPattern(page), element: publicPages[page] })),
   },
   ...publicParishPages.map(page => ({ path: legacyParishPattern(page), element: <LegacyPublicParishRedirect page={page} /> })),
-]);
+];
+
+export const router = createBrowserRouter(routes.map(route => ({ ...route, errorElement: <RouteErrorPage /> })));

@@ -1,3 +1,4 @@
+import { installChunkRecovery } from "./shared/lib/chunkRecovery";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
@@ -7,6 +8,8 @@ import { parishThemeOptions } from "./shared/theme/parishTheme";
 import { router } from "./app/router";
 import "./shared/styles/index.css";
 import { demoMode, launchMode, localAdminAccess } from "./shared/launchMode";
+
+installChunkRecovery();
 
 const publicMatch = router.state.matches.find(match => match.route.id === "public-parish");
 const publicTenant = publicMatch?.params.tenantSlug;

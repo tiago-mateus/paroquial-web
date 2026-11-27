@@ -10,7 +10,7 @@ it("preserves the SPA rewrite when no parish is enabled", async () => {
   vi.stubEnv("VITE_PAROQUIAL_API_TENANT", "");
   const { config } = await import("../../../vercel");
   expect(config.rewrites).toEqual([
-    { source: "/((?!api/).*)", destination: "/index.html" },
+    { source: "/((?!api/|assets/).*)", destination: "/index.html" },
   ]);
 });
 
