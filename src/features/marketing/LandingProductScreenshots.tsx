@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import {
   createContext,
   useContext,
@@ -209,7 +210,7 @@ export function LandingScreenshotShowcase() {
             <div className="max-w-[42ch]">
               <h3 className="m-0 font-sans text-xl font-bold leading-tight md:text-2xl">{title}</h3>
               <p className="mb-0 mt-2 text-base leading-7 text-muted">{description}</p>
-              {index === 1 ? <Link to="/sao-jose/calendario" className="mt-2 inline-flex min-h-11 items-center gap-2 font-bold text-primary underline-offset-4 hover:underline">Abrir agenda de demonstração <ArrowRight size={17} aria-hidden="true" className="shrink-0" /></Link> : null}
+              {index === 1 ? <Link to={publicParishPath("calendar", "sao-jose")} className="mt-2 inline-flex min-h-11 items-center gap-2 font-bold text-primary underline-offset-4 hover:underline">Abrir agenda de demonstração <ArrowRight size={17} aria-hidden="true" className="shrink-0" /></Link> : null}
             </div>
             <ScreenshotButton screenshot={screenshot} className={index === 2 ? "max-w-[13rem]" : ""} />
           </li>

@@ -14,7 +14,7 @@ afterAll(() => server.close());
 
 describe("PublicHomePage", () => {
   it("apresenta a paróquia, agenda, destaques e navegação pública", async () => {
-    renderHome("/sao-jose");
+    renderHome("/inicio/sao-jose");
 
     expect(await screen.findByRole("heading", { name: "Paróquia Santo Antônio de Pádua", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Agenda de hoje")).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe("PublicHomePage", () => {
   });
 
   it("abre os horários de confissão a partir do hero", async () => {
-    renderHome("/sao-jose");
+    renderHome("/inicio/sao-jose");
 
     fireEvent.click(await screen.findByRole("button", { name: /Confissões/i }));
 
@@ -39,7 +39,7 @@ describe("PublicHomePage", () => {
   });
 
   it("mantém os textos das ações fixos mesmo com valores legados", async () => {
-    renderHome("/nossa-senhora");
+    renderHome("/inicio/nossa-senhora");
 
     expect(await screen.findByRole("link", { name: /Secretaria/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Confissões/i })).toBeInTheDocument();
@@ -50,13 +50,13 @@ describe("PublicHomePage", () => {
   });
 
   it("informa quando não há horários de confissão publicados", async () => {
-    renderHome("/erro-links");
+    renderHome("/inicio/erro-links");
     fireEvent.click(await screen.findByRole("button", { name: /Confissões/i }));
     expect(screen.getByText("Nenhum horário publicado")).toBeInTheDocument();
   });
 
   it("mostra um estado claro quando a paróquia não existe", async () => {
-    renderHome("/paroquia-inexistente");
+    renderHome("/inicio/paroquia-inexistente");
 
     expect(await screen.findByText("Paróquia não encontrada")).toBeInTheDocument();
   });
@@ -69,8 +69,8 @@ function renderHome(path: string) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/:tenantSlug" element={<PublicLayout />}>
-            <Route index element={<PublicHomePage />} />
+          <Route element={<PublicLayout />}>
+            <Route path="/inicio/:tenantSlug" element={<PublicHomePage />} />
           </Route>
         </Routes>
       </MemoryRouter>

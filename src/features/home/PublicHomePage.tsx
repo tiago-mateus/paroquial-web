@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
@@ -60,8 +61,8 @@ export function PublicHomePage() {
   const cityLabel = [tenant.cidade, tenant.estado].filter(Boolean).join(" · ");
   const contactValue = tenant.telefone;
   const contactHref = getBrazilianWhatsappHref(contactValue);
-  const linksHref = `/${tenantSlug}/links`;
-  const agendaHref = `/${tenantSlug}/calendario`;
+  const linksHref = publicParishPath("links", tenantSlug);
+  const agendaHref = publicParishPath("calendar", tenantSlug);
   const sortedEvents = [...(eventsQuery.data ?? [])].sort(
     (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
   );

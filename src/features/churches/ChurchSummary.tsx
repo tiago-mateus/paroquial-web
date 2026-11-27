@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { ArrowLeft, CalendarDays, Phone, Share2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -36,7 +37,7 @@ export function ChurchSummary({ church, distanceKm, nextEvent, tenantSlug, onBac
         </div>
       </div>
       {shareFeedback?.id === church.id ? <p role="status" className="mb-0 mt-2 text-sm leading-5 text-muted">{shareFeedback.text}</p> : null}
-      {nextEvent ? <Link to={`/${tenantSlug}/calendario?date=${nextEvent.start.slice(0, 10)}`} className="mt-3 flex min-h-11 items-start gap-2 border-t border-line pt-4 text-base leading-6 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={18} aria-hidden="true" className="mt-1 shrink-0 text-primary" /><span className="min-w-0"><span className="block text-[13px] font-semibold text-primary">Próximo evento</span><strong className="block font-semibold text-ink">{nextEvent.title}</strong><span className="block text-sm text-muted">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.start))}</span></span></Link> : null}
+      {nextEvent ? <Link to={`${publicParishPath("calendar", tenantSlug)}?date=${nextEvent.start.slice(0, 10)}`} className="mt-3 flex min-h-11 items-start gap-2 border-t border-line pt-4 text-base leading-6 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={18} aria-hidden="true" className="mt-1 shrink-0 text-primary" /><span className="min-w-0"><span className="block text-[13px] font-semibold text-primary">Próximo evento</span><strong className="block font-semibold text-ink">{nextEvent.title}</strong><span className="block text-sm text-muted">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.start))}</span></span></Link> : null}
     </section>
   );
 }

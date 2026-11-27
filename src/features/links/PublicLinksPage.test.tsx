@@ -72,8 +72,8 @@ function renderPage(tenantSlug: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`/${tenantSlug}/links`]}>
-        <Routes><Route path="/:tenantSlug/links" element={<PublicLinksPage />} /></Routes>
+      <MemoryRouter initialEntries={[`/links/${tenantSlug}`]}>
+        <Routes><Route path="/links/:tenantSlug" element={<PublicLinksPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );

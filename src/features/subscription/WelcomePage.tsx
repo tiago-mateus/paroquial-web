@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarDays, Check, ChevronRight, Church, Clock3, ContactRound, Copy, Globe, Image as ImageIcon, MessageCircleMore, PartyPopper, RefreshCw, type LucideIcon } from "lucide-react";
 import { useState } from "react";
@@ -90,7 +91,7 @@ export function WelcomePage() {
       description: "Confira como as informações aparecem para a comunidade.",
       doneDescription: "Site visitado. Volte sempre que mudar algo.",
       action: "Abrir site público",
-      href: `/${tenantSlug}`,
+      href: publicParishPath("home", tenantSlug),
       icon: Globe,
       minutes: 1,
       done: siteVisited,
@@ -281,7 +282,7 @@ function StatusMarker({ done, number, loading }: { done?: boolean; number: numbe
 /** Finishing the checklist is the moment to spread the page; WhatsApp is where parish communities talk. */
 function ShareParishLink({ tenantSlug, tenantName }: { tenantSlug: string; tenantName?: string }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
-  const url = `${window.location.origin}/${tenantSlug}`;
+  const url = `${window.location.origin}${publicParishPath("home", tenantSlug)}`;
   const message = `${tenantName ? `${tenantName}: h` : "H"}orários, agenda e contatos da paróquia em um só lugar. ${url}`;
   async function copy() {
     try { await navigator.clipboard.writeText(url); setCopied("done"); }

@@ -8,7 +8,8 @@ import { PublicChurchesPage } from "../features/churches/PublicChurchesPage";
 import { PublicHomePage } from "../features/home/PublicHomePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { PublicLinksPage } from "../features/links/PublicLinksPage";
-import { PublicLayout } from "./routes";
+import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
+import { legacyParishPattern, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
 import { LandingPage } from "../features/marketing/LandingPage";
 import { SignupPage } from "../features/subscription/SignupPage";
 import { PaymentStatusPage } from "../features/subscription/PaymentStatusPage";
@@ -22,6 +23,8 @@ import { RequireAdmin } from "../features/auth/RequireAdmin";
 import { demoMode, launchMode } from "../shared/launchMode";
 import { LaunchSignupPage } from "../features/subscription/LaunchSignupPage";
 
+const publicPages = { home: <PublicHomePage />, calendar: <PublicCalendarPage />, churches: <PublicChurchesPage />, links: <PublicLinksPage /> };
+
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
@@ -33,17 +36,6 @@ export const router = createBrowserRouter([
   { path: "/redefinir-senha", element: launchMode ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),
   ...(demoMode ? [{ path: "/__demo/pagamento", element: <DemoCheckoutPage /> }] : []),
-  {
-    path: "/:tenantSlug",
-    id: "public-parish",
-    element: <PublicLayout />,
-    children: [
-      { index: true, element: <PublicHomePage /> },
-      { path: "calendario", element: <PublicCalendarPage /> },
-      { path: "igrejas", element: <PublicChurchesPage /> },
-      { path: "links", element: <PublicLinksPage /> },
-    ],
-  },
   {
     path: "/:tenantSlug/admin",
     element: <RequireAdmin><AdminLayout /></RequireAdmin>,
@@ -69,4 +61,10 @@ export const router = createBrowserRouter([
       { path: "site/status", element: <AdminSettingsPage /> },
     ],
   },
+  {
+    id: "public-parish",
+    element: <PublicLayout />,
+    children: publicParishPages.map(page => ({ path: publicParishPattern(page), element: publicPages[page] })),
+  },
+  ...publicParishPages.map(page => ({ path: legacyParishPattern(page), element: <LegacyPublicParishRedirect page={page} /> })),
 ]);

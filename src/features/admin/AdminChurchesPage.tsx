@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -117,7 +118,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   async function remove() { if (editor?.kind !== "edit") return; await deleteMutation.mutateAsync(editor.church.id); setDeleteOpen(false); setEditor(null); toast.success("Igreja excluída"); }
 
   return (
-    <AdminPage header={<div ref={headerRef} style={{ "--admin-create-bottom": !listOpen && !editor && !mapStyleOpen && filtered.length ? `calc(var(--admin-nav-offset) + ${carouselHeight}px + 3rem)` : undefined } as CSSProperties}><AdminPageHeader title="Igrejas e capelas" density="compact" compactActions  publicHref={`/${tenantSlug}/igrejas`} publicLabel="Ver mapa público" primaryAction={{ kind: "create", label: "Nova Igreja", showMobileLabel: true, icon: Plus, onClick: openCreate, buttonRef: createRef, accessibleLabel: "Cadastrar nova igreja", mobileHidden: listOpen }} /></div>}>
+    <AdminPage header={<div ref={headerRef} style={{ "--admin-create-bottom": !listOpen && !editor && !mapStyleOpen && filtered.length ? `calc(var(--admin-nav-offset) + ${carouselHeight}px + 3rem)` : undefined } as CSSProperties}><AdminPageHeader title="Igrejas e capelas" density="compact" compactActions  publicHref={publicParishPath("churches", tenantSlug)} publicLabel="Ver mapa público" primaryAction={{ kind: "create", label: "Nova Igreja", showMobileLabel: true, icon: Plus, onClick: openCreate, buttonRef: createRef, accessibleLabel: "Cadastrar nova igreja", mobileHidden: listOpen }} /></div>}>
       <div ref={mapFrameRef} className="admin-church-map relative isolate mt-3 min-h-80 overflow-hidden border-y border-line bg-map-background" style={{ height: "calc(100dvh - var(--church-map-top, 12rem) - var(--admin-nav-offset, 4.5rem))" }}>
         <h2 className="sr-only">Mapa das igrejas e capelas</h2>
         <AdminChurchesMap churches={filtered} selectedId={selectedId} overviewKey={overviewKey} carouselHeight={listOpen || editor || mapStyleOpen ? 0 : carouselHeight} mapStyle={mapStyle} onSelect={(church) => { setSelectedId(church.id); setListOpen(false); }} onSelectGroup={() => setListOpen(true)} />

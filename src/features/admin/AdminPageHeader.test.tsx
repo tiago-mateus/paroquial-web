@@ -7,7 +7,7 @@ describe("shared admin header", () => {
   it("keeps the accessible heading and navigation without a visible header", () => {
     render(<MemoryRouter initialEntries={["/sao-jose/admin/site/canais"]}><Routes>
       <Route path="/:tenantSlug/admin">
-        <Route path="site/canais" element={<AdminPageHeader showBack title="Canais oficiais" publicHref="/sao-jose/links" />} />
+        <Route path="site/canais" element={<AdminPageHeader showBack title="Canais oficiais" publicHref="/links/sao-jose" />} />
       </Route>
     </Routes></MemoryRouter>);
     expect(document.querySelectorAll("header")).toHaveLength(0);

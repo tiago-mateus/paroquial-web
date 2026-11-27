@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -79,7 +80,7 @@ export function LaunchSignupPage() {
     ["Paróquia", review.name],
     ["Cidade", review.city],
     ["Estado", review.state],
-    ["Endereço desejado", "/" + review.slug],
+    ["Endereço desejado", publicParishPath("home", review.slug)],
   ] : [];
   const message = ["Olá! Quero solicitar uma assinatura do Paroquial.", "", ...details.map(([label, value]) => label + ": " + value)].join("\n");
   const whatsapp = "https://wa.me/5585992180534?text=" + encodeURIComponent(message);

@@ -61,13 +61,13 @@ describe("PublicCalendarPage", () => {
 
 function renderCalendar() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const path = `/sao-jose/calendario?date=${toDateKey(new Date())}`;
+  const path = `/calendario/sao-jose?date=${toDateKey(new Date())}`;
 
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/:tenantSlug/calendario" element={<PublicCalendarPage />} />
+          <Route path="/calendario/:tenantSlug" element={<PublicCalendarPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

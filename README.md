@@ -92,6 +92,11 @@ Se `BLOB_READ_WRITE_TOKEN` estiver configurada, uma paleta publicada anteriormen
 
 ### Renomear o identificador da paróquia
 
+As rotas públicas seguem o formato `/{tela}/{identificador}`: `/inicio/sao-jose`,
+`/calendario/sao-jose`, `/igrejas/sao-jose` e `/links/sao-jose`. Os endereços
+antigos redirecionam para as novas rotas, preservando parâmetros de consulta e
+fragmentos. A rota administrativa continua em `/{identificador}/admin`.
+
 O painel oferece a alteração em Paróquia → Dados e contato → Endereço do site.
 A API exige sessão administrativa e origem autorizada no PUT
 `/api/v1/admin/tenants/:tenantSlug/slug`, com `{ "slug": "novo-endereco" }`.

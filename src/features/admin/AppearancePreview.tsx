@@ -1,3 +1,4 @@
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { Expand, ImageIcon } from 'lucide-react';
 import { useRef, useState, type CSSProperties } from 'react';
 import type { HomeHeaderConfig, Tenant } from '../../shared/api/tenants';
@@ -21,7 +22,7 @@ export function AppearancePreview({ tenantSlug, tenant, header, source, previewS
   const schedule = tenant.confessionSchedule ?? [];
   const preview = (wide = false) => <HomeHeader preview={!wide} tenantName={tenant.name}
     cidade={[tenant.cidade, tenant.estado].filter(Boolean).join(' · ')} headerConfig={{ ...header, imageUrl: source }}
-    linksHref={`/${tenantSlug}/links`} agendaHref={`/${tenantSlug}/calendario`}
+    linksHref={publicParishPath("links", tenantSlug)} agendaHref={publicParishPath("calendar", tenantSlug)}
     contactHref={getBrazilianWhatsappHref(tenant.telefone)} confessionSchedule={schedule}
     onPreviewEdit={wide ? undefined : edit} />;
 
