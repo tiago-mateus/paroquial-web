@@ -24,6 +24,8 @@ async function openEditor(openImage = true) {
 describe('cover editor', () => {
   it('edits the photo inline and retains the selection when returning to the central view', async () => {
     await openEditor();
+    const publish = screen.getByRole('button', { name: 'Publicar alterações' });
+    expect(publish).toBeDisabled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('slider', { name: 'Escurecer imagem' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fotos da paróquia' }));
@@ -33,7 +35,7 @@ describe('cover editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência' }));
     fireEvent.click(screen.getByRole('button', { name: /Imagem de capa/ }));
     expect(screen.getByRole('button', { name: /Capela Nossa Senhora de Fátima/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeEnabled();
+    expect(publish).toBeEnabled();
   });
 
   it('saves a darkness preset together with the selected photo', async () => {

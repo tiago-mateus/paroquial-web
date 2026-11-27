@@ -50,7 +50,7 @@
     position: fixed;
     z-index: 30;
     right: max(var(--admin-fab-gap), env(safe-area-inset-right, 0px));
-    bottom: calc(var(--admin-nav-offset) + var(--admin-fab-gap));
+    bottom: var(--admin-create-bottom, calc(var(--admin-nav-offset) + var(--admin-fab-gap)));
     width: var(--admin-fab-size);
     height: var(--admin-fab-size);
     min-height: var(--admin-fab-size);
@@ -58,7 +58,13 @@
     border-radius: 50%;
     box-shadow: 0 4px 12px rgb(22 59 49 / 20%);
   }
-  .admin-create-label {
+  .admin-create-action[data-mobile-label] {
+    width: auto;
+    max-width: calc(100% - 2 * var(--admin-fab-gap));
+    padding-inline: 1rem;
+    border-radius: 1rem;
+  }
+  .admin-create-action:not([data-mobile-label]) .admin-create-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -82,4 +88,23 @@
   body:has([aria-modal="true"]) .admin-create-action {
     visibility: hidden;
   }
+}
+/* Reserve the creation action below the church summary on small screens. */
+.admin-church-map .admin-church-carousel {
+  bottom: var(--admin-carousel-offset);
+}
+@media (min-width: 64rem) {
+  .admin-church-map .admin-church-carousel {
+    bottom: 2rem;
+    left: auto;
+    right: 1rem;
+    max-width: calc(100% - 23rem);
+  }
+}
+
+.admin-church-map { --admin-carousel-offset: 2rem; }
+@media (min-width: 64rem) { .admin-church-map { --admin-carousel-offset: 2rem; } }
+
+@media (width < 64rem) {
+  .admin-church-map .admin-church-map-actions { left: 0.75rem; right: auto; }
 }

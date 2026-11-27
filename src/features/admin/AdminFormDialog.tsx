@@ -22,9 +22,10 @@ type AdminFormDialogProps = {
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDelete?: () => void;
+  onBack?: () => void;
 };
 
-export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, side = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete }: AdminFormDialogProps) {
+export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, side = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete, onBack }: AdminFormDialogProps) {
   const titleId = useId();
   const [discardOpen, setDiscardOpen] = useState(false);
   const requestClose = () => {
@@ -81,6 +82,7 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
         </header>
         <div key={contentKey} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 md:px-6 md:py-6"><fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">{children}</fieldset></div>
         <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 md:pb-3">
+          {onBack ? <button type="button" disabled={pending} onClick={onBack} className={buttonClasses.ghost.md}>Voltar</button> : null}
           {onDelete ? <button type="button" onClick={onDelete} disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger/10" aria-label="Excluir"><Trash2 size={17} />Excluir</button> : null}
           {submitHint && submitDisabled ? <p className="m-0 w-full text-center text-sm font-semibold text-warning md:text-left">{submitHint}</p> : null}
           <button type="button" onClick={requestClose} disabled={pending} className={`${buttonClasses.secondary.md} ml-auto`}>Cancelar</button>

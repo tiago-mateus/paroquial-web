@@ -14,6 +14,8 @@ export function parishApiRoutes(slug: string, { churches = false, highlights = f
 
   return [
     { method: "get", path: publicParish },
+    { method: "post", path: `${publicParish}/analytics/views` },
+    { method: "get", path: `${adminParish}/analytics` },
     { method: "put", path: adminParish },
     { method: "get", path: publicLinks },
     { method: "post", path: `${publicLinks}/:linkId/click` },

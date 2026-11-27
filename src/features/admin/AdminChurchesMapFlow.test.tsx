@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
@@ -30,140 +30,99 @@ function renderPage() {
 }
 
 describe("cadastro de igrejas pelo mapa", () => {
-  it("reinicia o cadastro e a busca quando muda a paróquia", async () => {
-    renderPage();
-    fillCoordinates();
-    fireEvent.change(screen.getByLabelText("Buscar localização"), { target: { value: "Rua da primeira paróquia" } });
-    fireEvent.click(screen.getByRole("link", { name: "Trocar paróquia" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova igreja" }));
-    expect(screen.getByLabelText("Buscar localização")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
-  });
-
-  it("envia a localização escolhida no mapa com os dados do formulário", async () => {
-    let submitted: UpsertChurchRequest | undefined;
-    server.use(http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/churches`, async ({ request }) => {
-      submitted = await request.json() as UpsertChurchRequest;
-      return HttpResponse.json({ ...submitted, id: "new-church", tenantId: "sao-jose" });
-    }));
-    startWithCoordinates();
-    expect(screen.getByRole("dialog", { name: "Nova igreja" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Latitude")).toHaveValue(-23.56);
-    expect(screen.getByLabelText("Longitude")).toHaveValue(-46.64);
+  it("começa pelo nome e tipo sem pedir foto ou telefone", () => {
+    renderPage(); openCreate();
     expect(screen.getByLabelText("Nome")).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela do mapa" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Comunidade" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cadastrar igreja" }));
-    await waitFor(() => expect(submitted).toMatchObject({ nome: "Capela do mapa", tipo: "comunidade", latitude: -23.56, longitude: -46.64 }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nova igreja" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.queryByLabelText("Telefone")).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Buscar localização" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Capela" })).toBeChecked();
   });
-
-  it("abre um único formulário e restaura o foco ao fechar", async () => {
-    renderPage();
-    const action = screen.getByRole("button", { name: "Cadastrar nova igreja" });
-    expect(screen.queryByRole("button", { name: "Cadastrar no mapa" })).not.toBeInTheDocument();
-    action.focus();
-    fireEvent.click(action);
-    expect(screen.getByRole("dialog", { name: "Nova igreja" })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(action).toHaveFocus();
-  });
-
-  it("abre a edição da igreja selecionada no mapa", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Selecionar marcador" }));
-    expect(screen.getByRole("dialog", { name: "Editar igreja" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Nome")).not.toHaveValue("");
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-  });
-
-  it("permite escolher a primeira localização sem igrejas cadastradas", async () => {
-    server.use(http.get(`${baseUrl}/api/v1/tenants/:tenantSlug/churches`, () => HttpResponse.json([])));
-    renderPage();
-    expect(await screen.findByText("Nenhum local cadastrado")).toBeInTheDocument();
-    fillCoordinates();
-    expect(screen.getByRole("dialog", { name: "Nova igreja" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Latitude")).toHaveValue(-23.56);
-  });
-
-  it("preserva os dados ao voltar para alterar a localização", async () => {
-    startWithCoordinates();
+  it("preserva nome, tipo e localização ao voltar entre etapas", () => {
+    renderPage(); openCreate();
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela São Lucas" } });
-    fireEvent.change(screen.getByLabelText("Endereço exibido no site"), { target: { value: "Rua do bairro, 15" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Matriz" }));
-    fireEvent.click(screen.getByRole("button", { name: "Alterar localização" }));
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
-    expect(screen.getByRole("searchbox", { name: "Buscar localização" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("radio", { name: "Comunidade" }));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(screen.getByLabelText("Nome")).toHaveValue("Capela São Lucas");
-    expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Rua do bairro, 15");
-    expect(screen.getByRole("radio", { name: "Matriz" })).toBeChecked();
-  });
-
-  it("permite cadastro manual quando a busca falha", async () => {
-    server.use(http.get("https://nominatim.openstreetmap.org/search", () => new HttpResponse(null, { status: 503 })));
-    renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova igreja" }));
-    const search = screen.getByRole("searchbox", { name: "Buscar localização" });
-    fireEvent.change(search, { target: { value: "Rua indisponível" } });
-    fireEvent.keyDown(search, { key: "Enter" });
-    expect(await screen.findByRole("alert")).toHaveTextContent(/marque direto no mapa/);
-    fillCoordinates(false);
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
-  });
-
-  it("avisa sobre nome repetido e permite corrigir um link de foto inválido", async () => {
-    startWithCoordinates();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Igreja Matriz São José" } });
-    expect(await screen.findByText(/Já existe um local chamado/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Foto e contato"));
-    fireEvent.change(screen.getByLabelText("URL da imagem"), { target: { value: "javascript:alert(1)" } });
-    expect(screen.getByLabelText("URL da imagem")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("searchbox", { name: "Buscar localização" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("URL da imagem"), { target: { value: "https://example.com/igreja.jpg" } });
+    fillCoordinates();
+    fireEvent.change(screen.getByLabelText("Endereço exibido no site"), { target: { value: "Rua do bairro, 15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.getByLabelText("Nome")).toHaveValue("Capela São Lucas");
+    expect(screen.getByRole("radio", { name: "Comunidade" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByLabelText("Latitude")).toHaveValue(-23.56);
+    expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Rua do bairro, 15");
     expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeEnabled();
   });
-
-  it("mantém os dados se o salvamento falhar e permite tentar novamente", async () => {
-    let attempts = 0;
+  it("envia os dados e preserva o rascunho após falha", async () => {
+    let attempts = 0; let submitted: UpsertChurchRequest | undefined;
     server.use(http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/churches`, async ({ request }) => {
-      attempts += 1;
-      if (attempts === 1) return HttpResponse.json({ message: "Falha temporária" }, { status: 500 });
-      return HttpResponse.json({ ...await request.json() as UpsertChurchRequest, id: "saved-after-retry", tenantId: "sao-jose" });
+      submitted = await request.json() as UpsertChurchRequest;
+      if (++attempts === 1) return HttpResponse.json({ message: "Falha" }, { status: 500 });
+      return HttpResponse.json({ ...submitted, id: "saved", tenantId: "sao-jose" });
     }));
-    startWithCoordinates();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela preservada" } });
+    renderPage(); openLocation(); fillCoordinates();
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar igreja" }));
     expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Nome")).toHaveValue("Capela preservada");
+    expect(submitted).toMatchObject({ nome: "Capela do bairro", tipo: "capela", latitude: -23.56, longitude: -46.64, urlImg: "", telefone: null });
     expect(screen.getByLabelText("Latitude")).toHaveValue(-23.56);
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar igreja" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nova igreja" })).not.toBeInTheDocument());
     expect(attempts).toBe(2);
   });
-
-  it("impede salvar se as coordenadas forem alteradas para um ponto inválido", async () => {
-    startWithCoordinates();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela com localização a revisar" } });
-    fireEvent.click(screen.getByText("Informar coordenadas manualmente"));
+  it("restaura o foco ao cancelar e mantém a edição direta", async () => {
+    renderPage(); const action = screen.getByRole("button", { name: "Cadastrar nova igreja" });
+    action.focus(); fireEvent.click(action); fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(action).toHaveFocus();
+    fireEvent.click(await screen.findByRole("button", { name: "Selecionar marcador" }));
+    expect(screen.queryByRole("dialog", { name: "Editar igreja" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Editar igreja" }));
+    expect(screen.getByRole("dialog", { name: "Editar igreja" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+  });
+  it("permite o primeiro cadastro e bloqueia coordenadas inválidas", async () => {
+    server.use(http.get(`${baseUrl}/api/v1/tenants/:tenantSlug/churches`, () => HttpResponse.json([])));
+    renderPage(); expect(await screen.findByText("Nenhum local cadastrado")).toBeInTheDocument();
+    openLocation(); fillCoordinates();
     fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "99" } });
-    expect(screen.getByText("Revise a localização")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
   });
+  it("avisa sobre nome repetido antes de avançar", async () => {
+    renderPage(); openCreate();
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Igreja Matriz São José" } });
+    expect(await screen.findByText(/Já existe um local chamado/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+  it("limpa o cadastro quando muda a paróquia", () => {
+    renderPage(); openLocation();
+    fireEvent.click(screen.getByRole("link", { name: "Trocar paróquia" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); openCreate();
+    expect(screen.getByLabelText("Nome")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  });
 });
-
-function startWithCoordinates() {
-  renderPage();
-  fillCoordinates();
-  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-}
-
-function fillCoordinates(open = true) {
-  if (open) fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova igreja" }));
+function openCreate() { fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova igreja" })); }
+function openLocation() { openCreate(); fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela do bairro" } }); fireEvent.click(screen.getByRole("button", { name: "Continuar" })); }
+function fillCoordinates() {
   fireEvent.click(screen.getByText("Informar coordenadas manualmente"));
   fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "-23.56" } });
   fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "-46.64" } });
 }
+
+it("exibe o rótulo do FAB e permite navegar e editar pelo card", async () => {
+  renderPage();
+  expect(screen.getByRole("button", { name: "Cadastrar nova igreja" })).toHaveAttribute("data-mobile-label", "true");
+  expect(screen.getByRole("button", { name: "Cadastrar nova igreja" })).toHaveTextContent("Nova Igreja");
+  const next = await screen.findByRole("button", { name: "Próxima igreja" });
+  fireEvent.click(next);
+  expect(screen.getByRole("button", { name: "Igreja anterior" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Editar igreja" }));
+  expect(screen.getByRole("dialog", { name: "Editar igreja" })).toBeInTheDocument();
+});
+
+it("abre o card da Matriz ao entrar no administrativo", async () => {
+  renderPage();
+  const carousel = await screen.findByRole("region", { name: "Igrejas cadastradas" });
+  expect(within(carousel).getByRole("heading", { name: "Igreja Matriz São José" })).toBeInTheDocument();
+});

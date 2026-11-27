@@ -11,6 +11,8 @@ import { buildParishStatus } from './dashboard/parishStatus';
 import { AttentionItem, SiteStatusCard } from './dashboard/SiteStatusCard';
 import { TodayAgenda, UpcomingAgenda } from './dashboard/TodayAgenda';
 import { DASHBOARD_DAYS, useDashboardData } from './dashboard/useDashboardData';
+import { DashboardAnalytics } from './dashboard/DashboardAnalytics';
+import { DashboardSummary } from './dashboard/DashboardSummary';
 import { DashboardCommunication } from './dashboard/DashboardCommunication';
 
 export function AdminDashboardPage() {
@@ -30,12 +32,14 @@ export function AdminDashboardPage() {
   />}>
     <AdminPageContent width="wide" className="gap-6 md:gap-8">
       {urgent ? <section aria-label="Atenção à programação de hoje" className="rounded-xl border border-warning/30 bg-accent/10 px-4"><AttentionItem item={urgent} /></section> : null}
+      <DashboardSummary base={base} overview={overview} data={data} />
       <div className="grid min-w-0 items-start gap-6 @4xl/admin:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)] @4xl/admin:gap-x-8 @4xl/admin:gap-y-10">
         <div className="min-w-0"><TodayAgenda overview={overview} wallNowMs={wallNowMs} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} agendaHref={agendaHref} base={base} /></div>
         <SiteStatusCard status={remainingStatus} prioritized={Boolean(urgent)} loading={tenant.isLoading || events.isLoading || churches.isLoading} errors={data.errors} onRetry={data.retryAttention} base={base} />
         <UpcomingAgenda overview={overview} base={base} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} days={DASHBOARD_DAYS} />
-        <DashboardCommunication base={base} banners={data.banners} links={data.links} />
+        <DashboardCommunication base={base} banners={data.banners} />
       </div>
+      <DashboardAnalytics tenant={tenantSlug} base={base} />
       {demoMode || localAdminAccess ? <p className="m-0 text-sm text-muted">Dados de demonstração</p> : null}
       {!launchMode ? <nav aria-label="Conta e primeiros passos" className="flex flex-wrap gap-1 border-t border-line pt-2 lg:hidden"><Link to={`${base}/boas-vindas`} className={buttonClasses.ghost.md}>Primeiros passos</Link><Link to={`${base}/assinatura`} className={buttonClasses.ghost.md}>Minha assinatura</Link></nav> : null}
     </AdminPageContent>

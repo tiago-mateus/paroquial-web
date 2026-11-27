@@ -28,10 +28,26 @@ describe('operational dashboard', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeInTheDocument();
     expect(await screen.findByText('Missa da comunidade')).toBeInTheDocument();
     expect(await screen.findByText('Encontro da PASCOM')).toBeInTheDocument();
+    const summary = within(screen.getByRole('list', { name: 'Resumo da paróquia' }));
+    expect(summary.getByRole('link', { name: 'Atividades hoje 1' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19');
+    expect(summary.getByRole('link', { name: 'Próximos 7 dias 1' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-20');
     expect(screen.getByRole('link', { name: /Missa da comunidade/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
     expect(screen.queryByRole('link', { name: 'Novo evento' })).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Comunicação no site' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Novo destaque' })).toHaveAttribute('href', '/sao-jose/admin/site/destaques?action=new');
+  });
+
+  it('shows the measured reach and the most clicked links', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/analytics', () => HttpResponse.json({
+      periodDays: 30, pageViews: 32, linkClicks: 5, viewsByPage: { home: 20, links: 12 },
+      topLinks: [{ id: 'parish-contact', title: 'WhatsApp da secretaria', clicks: 5 }],
+    })));
+    renderPage();
+    const analytics = within(await screen.findByRole('region', { name: 'Acessos do site' }));
+    expect(analytics.getByText('Últimos 30 dias')).toBeInTheDocument();
+    expect(await analytics.findByText('32')).toBeInTheDocument();
+    expect(analytics.getByText('12')).toBeInTheDocument();
+    expect(analytics.getByRole('list', { name: '' })).toHaveTextContent('WhatsApp da secretaria');
   });
 
   it('surfaces a missing location today once and links to its occurrence', async () => {
@@ -46,7 +62,8 @@ describe('operational dashboard', () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json({ message: 'Offline' }, { status: 503 })));
     renderPage();
     expect(await screen.findByText('Verificação parcial')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /canai?s? ativos?/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Atividades hoje Indisponível' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Canais ativos/ })).toBeInTheDocument();
     expect(screen.queryByText('Nenhum compromisso cadastrado nesse período.')).not.toBeInTheDocument();
     expect(screen.queryByText('Nenhuma pendência nas verificações disponíveis')).not.toBeInTheDocument();
   });

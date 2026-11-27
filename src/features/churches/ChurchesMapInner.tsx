@@ -34,7 +34,7 @@ export default function ChurchesMapInner({ churches, mapStyle = "light", selecte
             />}
         {userLocation ? <CircleMarker center={[userLocation.latitude, userLocation.longitude]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "var(--color-primary)", fillOpacity: 1 }} /> : null}
 
-        <ChurchMapMarkers churches={validChurches} selectedId={selectedId} onSelect={onSelect} onSelectGroup={onSelectGroup} />
+        <ChurchMapMarkers cluster={false} churches={validChurches} selectedId={selectedId} onSelect={onSelect} onSelectGroup={onSelectGroup} />
 
         <MapViewport churches={validChurches} selectedId={selectedId} focusSelection={focusSelection} carouselHeight={carouselHeight} userLocation={userLocation} panelExpanded={panelExpanded} overviewKey={overviewKey} />
       </MapContainer>

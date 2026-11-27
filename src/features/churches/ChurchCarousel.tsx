@@ -9,15 +9,17 @@ type Props = {
   churches: PublicChurch[];
   selectedId: string;
   hidden?: boolean;
-  locating: boolean;
+  locating?: boolean;
+  detailsLabel?: string;
+  className?: string;
   onSelect: (church: PublicChurch) => void;
   onDetails: () => void;
   onOverview: () => void;
-  onLocate: () => void;
+  onLocate?: () => void;
   onHeightChange: (height: number) => void;
 };
 
-export function ChurchCarousel({ churches, selectedId, hidden = false, locating, onSelect, onDetails, onOverview, onLocate, onHeightChange }: Props) {
+export function ChurchCarousel({ churches, selectedId, hidden = false, locating = false, detailsLabel = "Ver detalhes", className = "", onSelect, onDetails, onOverview, onLocate, onHeightChange }: Props) {
   const rootRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef<number | undefined>(undefined);
@@ -32,6 +34,7 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating,
     if (!rail || !card || hidden) return;
     const resize = () => { if (card.offsetHeight) rail.style.height = `${card.offsetHeight}px`; };
     resize();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(resize);
     observer.observe(card);
     return () => observer.disconnect();
@@ -39,6 +42,8 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating,
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    if (root.offsetHeight) onHeightChange(root.offsetHeight);
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       if (root.offsetHeight) onHeightChange(root.offsetHeight);
     });
@@ -55,6 +60,7 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating,
     };
     align(alignedRef.current);
     alignedRef.current = true;
+    if (typeof ResizeObserver === "undefined") return () => window.clearTimeout(settleRef.current);
     let lastWidth = rail.clientWidth;
     const observer = new ResizeObserver(() => {
       if (rail.clientWidth !== lastWidth) { lastWidth = rail.clientWidth; align(false); }
@@ -68,7 +74,7 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating,
     if (church) onSelect(church);
   }
 
-  return <section ref={rootRef} hidden={hidden} aria-label="Igrejas cadastradas" aria-roledescription="carrossel" className="absolute bottom-7 left-3 right-3 z-10 overflow-hidden rounded-xl border border-line bg-surface sm:left-5 sm:right-auto sm:w-96">
+  return <section ref={rootRef} hidden={hidden} aria-label="Igrejas cadastradas" aria-roledescription="carrossel" className={`absolute bottom-7 left-3 right-3 z-10 overflow-hidden rounded-xl border border-line bg-surface sm:left-5 sm:right-auto sm:w-96 ${className}`}>
     <div ref={railRef} data-church-carousel tabIndex={0} aria-label="Passe os cards ou use as setas para explorar as igrejas" className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" onKeyDown={(event) => {
       if (event.target !== event.currentTarget) return;
       if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
@@ -95,14 +101,14 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating,
           {!coordinates ? <p className="mb-0 mt-1 text-[13px] leading-5 text-muted">Sem localização no mapa.</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <DirectionsLink href={getChurchDirectionsHref(church)} destination={church.nome} />
-            <button type="button" data-church-details onClick={onDetails} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">Ver detalhes</button>
+            <button type="button" data-church-details onClick={onDetails} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">{detailsLabel}</button>
           </div>
         </article>;
       })}
     </div>
     <div className="mx-3 flex items-center gap-1 border-t border-line py-1">
       <button type="button" onClick={onOverview} className="mr-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><Expand size={16} aria-hidden="true" />Visão geral</button>
-      <IconButton onClick={onLocate} disabled={locating} label={locating ? "Localizando…" : "Perto de mim"} title="Perto de mim" icon={LocateFixed} tone="primary" />
+      {onLocate ? <IconButton onClick={onLocate} disabled={locating} label={locating ? "Localizando…" : "Perto de mim"} title="Perto de mim" icon={LocateFixed} tone="primary" /> : null}
       <IconButton onClick={() => moveTo(index - 1)} disabled={index === 0} label="Igreja anterior" icon={ChevronLeft} iconSize={20} tone="primary" className="disabled:opacity-30 disabled:hover:bg-transparent" />
       <span aria-hidden="true" className="min-w-8 text-center text-[13px] font-medium tabular-nums text-muted">{index + 1}/{churches.length}</span>
       <IconButton onClick={() => moveTo(index + 1)} disabled={index === churches.length - 1} label="Próxima igreja" icon={ChevronRight} iconSize={20} tone="primary" className="disabled:opacity-30 disabled:hover:bg-transparent" />

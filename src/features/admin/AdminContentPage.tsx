@@ -95,7 +95,7 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
       ...(JSON.stringify(draft.confessionSchedule) !== JSON.stringify(serverDraft?.confessionSchedule) ? { confessionSchedule: draft.confessionSchedule } : {}),
     });
     },
-    onSuccess: async (tenant) => { commit(coverDraft(tenant)); queryClient.setQueryData(["tenant", tenantSlug], tenant); setSaved(true); toast.success("Aparência atualizada"); await queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] }); },
+    onSuccess: async (tenant) => { commit(coverDraft(tenant)); queryClient.setQueryData(["tenant", tenantSlug], tenant); setSaved(true); toast.success("Aparência publicada"); await queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] }); },
   });
   const updateHeader = (value: HomeHeaderConfig) => { setDraft({ ...draft, homeHeader: value }); setSaved(false); mutation.reset(); };
   return <AdminPage header={<AdminSectionTabs compact />}>
@@ -106,6 +106,8 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
           event.preventDefault();
           if ((dirty || themeDirty) && !invalid && !mutation.isPending) mutation.mutate();
         }}>
+          <AdminSaveBar placement="inline" dirty={dirty || themeDirty} pending={mutation.isPending} invalid={invalid && (dirty || themeDirty)} saved={saved}
+            error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
           <HomeCoverEditor
             tenantSlug={tenantSlug}
             tenant={{ ...query.data, telefone: draft.telefone, confessionSchedule: draft.confessionSchedule }}
@@ -126,8 +128,6 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
               mutation.reset();
             }} pending={mutation.isPending} shared={theme.data.storage === "shared"} />}
           />
-          <AdminSaveBar dirty={dirty || themeDirty} pending={mutation.isPending} invalid={invalid} saved={saved}
-            error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
           {confirmDiscard ? <DiscardChangesDialog confirmLabel="Descartar alterações" description="Seu rascunho será substituído pelas configurações salvas." onStay={() => setConfirmDiscard(false)} onLeave={() => {
             if (serverDraft) commit(serverDraft);
             if (theme.data) commitTheme(theme.data.theme);
@@ -169,7 +169,6 @@ export function AdminHighlightsPage() {
     onSettled: refresh,
   });
   const pending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
-  const mutationError = createMutation.error || updateMutation.error || deleteMutation.error || reorderMutation.error;
   function openEditor(item?: PublicHomeBanner) { setOrderDraft(null); const next = item ? bannerRequest(item, item.order ?? 0) : { ...emptyBanner, order: Math.max(-1, ...banners.map(banner => banner.order ?? 0)) + 1 }; createMutation.reset(); updateMutation.reset(); deleteMutation.reset(); reorderMutation.reset(); setForm(next); setInitialForm(next); setEditor(item ?? "new"); }
   useEffect(() => {
     const highlight = params.get("highlight");
@@ -220,7 +219,7 @@ export function AdminHighlightsPage() {
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
         {organizing && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
-        <MutationNotice className="mb-3" error={editor === null && !deleteItem ? mutationError : null} />
+        {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar a ordem dos destaques. Confira a lista e tente novamente.</AdminNotice> : null}
         {query.isLoading ? <HighlightCardsSkeleton /> : query.isError ? (
           <QueryError title="Não foi possível carregar os destaques" onRetry={() => query.refetch()} compact />
         ) : banners.length ? (
@@ -231,7 +230,7 @@ export function AdminHighlightsPage() {
         <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p>
       </section>
     </AdminPageContent>
-    <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><MutationNotice error={mutationError} /><BannerFields form={form} onChange={setForm} /></AdminFormDialog>
+    <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields form={form} onChange={setForm} /></AdminFormDialog>
     <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir destaque?" description={deleteItem ? `“${deleteItem.titulo}” deixará de aparecer na página inicial.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
   </AdminPage>;
 }
@@ -305,41 +304,28 @@ export function AdminChannelsPage() {
       toast.success("Ordem dos canais salva");
     } });
   }
-  function toggleVisibility(link: PublicLink) {
-    if (busy) return;
-    const isActive = link.isActive === false;
-    updateMutation.mutate({ id: link.id, input: { ...linkRequest(link, link.order), isActive } }, {
-      onSuccess: () => toast.success(isActive ? "Canal visível no site" : "Canal oculto no site"),
-    });
-  }
-
-  const listProps = { disabled: busy, onEdit: openEditor, onDelete: setDeleteItem, onToggleVisibility: toggleVisibility };
+  const savedLink = editor && editor !== "new" ? editor : null;
+  const destinationHref = savedLink && isValidDestination(savedLink.url) ? normalizeLinkUrl(savedLink.url) : null;
+  const webDestination = Boolean(destinationHref && /^https?:/i.test(destinationHref));
   return <AdminPage header={<AdminSectionTabs compact />}>
     <AdminPageContent width="wide">
       <section className="w-full max-w-2xl" aria-labelledby="channels-title">
         <h1 id="channels-title" className="sr-only">Canais oficiais</h1>
         <SiteCollectionToolbar
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando canais…" : query.isError ? "Canais" : visibleCount + (visibleCount === 1 ? " canal visível" : " canais visíveis")}
-          createLabel="Novo canal" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
+          createLabel="Novo link" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={visibleCount > 1} reordering={orderDraft !== null} orderChanged={orderChanged}
           onCreate={() => openEditor()} onReorder={() => setOrderDraft(visibleLinks)}
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
         {orderDraft && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar toda a ordem. Confira a lista e tente novamente.</AdminNotice> : null}
-        {editor === null && updateMutation.isError ? <AdminNotice className="mb-3">Não foi possível atualizar a visibilidade. Tente novamente.</AdminNotice> : null}
         {query.isLoading ? <div role="status" aria-label="Carregando canais" className="grid gap-3">{[0, 1, 2].map(index => <PublicLinkCardSkeleton key={index} />)}</div> : query.isError ? (
           <QueryError title="Não foi possível carregar os canais" onRetry={() => query.refetch()} />
         ) : <>
-          {visibleCount ? <ChannelList {...listProps} links={orderDraft ?? visibleLinks} onReorder={orderDraft ? reorder : undefined} /> :
-            <p className="my-4 text-sm text-muted">{links.length ? "Nenhum canal visível no site." : "Adicione o primeiro canal da paróquia."}</p>}
-          {!orderDraft ? <>
-            {hiddenLinks.length ? <details className="mt-4 border-t border-line">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Canais ocultos ({hiddenLinks.length})</summary>
-              <p className="mb-3 mt-0 text-sm text-muted">Estes canais não aparecem no site.</p>
-              <ChannelList {...listProps} links={hiddenLinks} label="Canais ocultos" />
-            </details> : null}
-          </> : null}
+          {!visibleCount ? <p className="my-4 text-sm text-muted">{links.length ? "Nenhum canal visível no site." : "Adicione o primeiro canal da paróquia."}</p> : null}
+          {links.length && !orderDraft ? <p className="mb-3 mt-0 text-sm text-muted sm:hidden">Toque em um canal para editar.</p> : null}
+          {links.length ? <ChannelList disabled={busy} onEdit={openEditor} links={orderDraft ?? [...visibleLinks, ...hiddenLinks]} onReorder={orderDraft ? reorder : undefined} /> : null}
         </>}
       </section>
     </AdminPageContent>
@@ -347,7 +333,7 @@ export function AdminChannelsPage() {
       submitLabel={appearance ? "Concluir aparência" : editor === "new" ? "Criar canal" : "Salvar alterações"} pending={pending} dirty={dirty}
       submitDisabled={(editor === "new" && !channelType) || (!appearance && editor !== "new" && !dirty)} onClose={() => { setEditor(null); setAppearance(false); }}
       onSubmit={event => { if (appearance) { event.preventDefault(); setAppearance(false); } else void submit(event).catch(() => undefined); }}>
-      {saveError ? <AdminNotice className="mb-4">Não foi possível salvar o canal. Tente novamente.</AdminNotice> : null}
+      <SaveNotice resource="canal" error={saveError} />
       {editor === "new" && !channelType ? <ChannelTypeSelector onSelect={type => {
         const config = channelTypes[type];
         setChannelType(type);
@@ -356,6 +342,19 @@ export function AdminChannelsPage() {
         if (next.url !== form.url) setValidationError(undefined);
         setForm(next);
       }} validationError={validationError} />}
+      {savedLink && !appearance ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+        {destinationHref ? (
+          <a href={destinationHref} target={webDestination ? "_blank" : undefined} rel={webDestination ? "noopener noreferrer" : undefined}
+            aria-label={webDestination ? "Abrir destino (nova aba)" : undefined}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection">
+            <ExternalLink size={16} aria-hidden="true" />Abrir destino
+          </a>
+        ) : null}
+        <button type="button" onClick={() => { deleteMutation.reset(); setDeleteItem(savedLink); }}
+          className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-danger hover:bg-danger/10">
+          <Trash2 size={16} aria-hidden="true" />Excluir canal
+        </button>
+      </div> : null}
     </AdminFormDialog>
     <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir canal?" description={deleteItem ? `“${deleteItem.title}” será removido definitivamente da gestão e do site público.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
   </AdminPage>;
@@ -396,43 +395,41 @@ function HighlightCardsSkeleton() {
   return <div role="status" aria-label="Carregando destaques" className="grid gap-6 pt-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1].map(item => <div key={item} className="overflow-hidden rounded-2xl border border-line p-5" aria-hidden="true"><div className="animate-pulse motion-reduce:animate-none"><span className="block h-5 w-2/3 rounded bg-selection" /><span className="mt-4 block h-4 w-full rounded bg-selection" /><span className="mt-2 block h-4 w-4/5 rounded bg-selection" /></div><div className="mt-5 h-11 w-24 rounded-xl bg-selection/40" /></div>)}<span className="sr-only">Carregando destaques…</span></div>;
 }
 
-function ChannelList({ links, label = "Canais visíveis", disabled, onEdit, onDelete, onToggleVisibility, onReorder }: {
+function ChannelList({ links, disabled, onEdit, onReorder }: {
   links: PublicLink[];
-  label?: string;
   disabled: boolean;
   onEdit: (item: PublicLink) => void;
-  onDelete: (item: PublicLink) => void;
-  onToggleVisibility: (item: PublicLink) => void;
   onReorder?: (from: number, to: number) => void;
 }) {
   const { handleProps, draggingIndex, overIndex } = useDragReorder(links.length, (from, to) => onReorder?.(from, to));
-  return <ul aria-label={label} className="m-0 list-none space-y-3 p-0">
+  return <ul aria-label="Canais oficiais" className="m-0 list-none space-y-3 p-0">
     {links.map((link, index) => {
       const hidden = link.isActive === false;
-      const href = isValidDestination(link.url) ? normalizeLinkUrl(link.url) : null;
       const dragging = draggingIndex === index;
       const dropTarget = draggingIndex !== null && !dragging && overIndex === index;
       const dropLine = dropTarget ? (index < draggingIndex ? "before:top-0" : "before:bottom-0") : "";
-      return <li key={link.id} data-drag-item className={`relative grid min-w-0 items-center gap-2 ${onReorder ? "grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]" : "grid-cols-[minmax(0,1fr)_2.75rem]"} ${dragging ? "bg-selection" : ""} ${dropTarget ? "bg-selection/30 before:absolute before:inset-x-0 before:h-0.5 before:bg-primary" : ""} ${dropLine}`}>
+      return <li key={link.id} data-drag-item className={`relative grid min-w-0 items-center gap-2 ${onReorder ? "grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]" : "grid-cols-1"} ${dragging ? "bg-selection" : ""} ${dropTarget ? "bg-selection/30 before:absolute before:inset-x-0 before:h-0.5 before:bg-primary" : ""} ${dropLine}`}>
         {onReorder ? <DragHandle disabled={disabled || links.length < 2} label={`canal ${link.title}`} handleProps={handleProps(index)} onKeyDown={event => {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
           onReorder(index, index + (event.key === "ArrowUp" ? -1 : 1));
         }} /> : null}
-        <PublicLinkPreview link={link} disabled={disabled} onEdit={onReorder ? undefined : () => onEdit(link)} />
-        {onReorder ? <AdminActionMenu mobileSheet quiet label={link.title} disabled={disabled} actions={[
-          { label: "Mover para cima", icon: ArrowUp, disabled: index === 0, onClick: () => onReorder(index, index - 1) },
-          { label: "Mover para baixo", icon: ArrowDown, disabled: index === links.length - 1, onClick: () => onReorder(index, index + 1) },
-        ]} /> :
-        <AdminActionMenu mobileSheet quiet label={link.title} disabled={disabled} actions={[
-          { label: "Editar canal", icon: Pencil, onClick: () => onEdit(link) },
-          ...(href ? [{ label: "Abrir destino", icon: ExternalLink, onClick: () => {
-            if (/^https?:/i.test(href)) window.open(href, "_blank", "noopener,noreferrer");
-            else window.location.assign(href);
-          } }] : []),
-          { label: hidden ? "Mostrar no site" : "Ocultar no site", icon: hidden ? Eye : EyeOff, onClick: () => onToggleVisibility(link) },
-          { label: "Excluir canal", icon: Trash2, danger: true, onClick: () => onDelete(link) },
-        ]} />}
+        <div className="min-w-0">
+          {hidden ? <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted"><EyeOff size={14} aria-hidden="true" />Oculto no site</span> : null}
+          <div className={hidden ? "opacity-90 grayscale" : undefined}>
+            <PublicLinkPreview link={link} disabled={disabled} onEdit={onReorder ? undefined : () => onEdit(link)} />
+          </div>
+        </div>
+        {onReorder ? <div className="grid">
+          <button type="button" aria-label={`Mover ${link.title} para cima`} disabled={disabled || index === 0}
+            onClick={() => onReorder(index, index - 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
+            <ArrowUp size={17} aria-hidden="true" />
+          </button>
+          <button type="button" aria-label={`Mover ${link.title} para baixo`} disabled={disabled || index === links.length - 1}
+            onClick={() => onReorder(index, index + 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
+            <ArrowDown size={17} aria-hidden="true" />
+          </button>
+        </div> : null}
       </li>;
     })}
   </ul>;
@@ -500,7 +497,9 @@ const DeleteDialog = AdminConfirmDialog;
 function QueryError({ title, onRetry, compact = false }: { title: string; onRetry: () => void; compact?: boolean }) { return <div className={`${compact ? "border-t border-line" : "border-y border-line bg-surface md:rounded-2xl md:border"} px-4 py-10 text-center`}><p className="m-0 text-sm font-bold text-ink">{title}</p><p className="m-0 mt-1 text-sm text-muted">Tente novamente em instantes.</p><button type="button" onClick={onRetry} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"><RefreshCw size={14} /> Tentar novamente</button></div>; }
 function EmptyResource({ icon, title, description }: { icon: ReactNode; title: string; description: string }) { return <div className="border-t border-line px-5 py-10 text-center"><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-selection/40 text-muted">{icon}</span><p className="m-0 mt-3 text-sm font-bold">{title}</p><p className="mx-auto mb-0 mt-1 max-w-md text-sm leading-5 text-muted">{description}</p></div>; }
 function HomeSkeleton() { return <div className="h-[38rem] animate-pulse rounded-2xl border border-line bg-surface" />; }
-function MutationNotice({ error, className }: { error?: Error | null; className?: string }) { return error ? <AdminNotice className={className}>Não foi possível concluir a alteração. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null; }
+function SaveNotice({ error, resource }: { error: Error | null; resource: "canal" | "destaque" }) {
+  return error ? <AdminNotice className="mb-4">Não foi possível salvar o {resource}. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null;
+}
 function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, order }; }
 function getBannerUrlError(value?: string | null) { if (!value?.trim()) return undefined; try { return ["http:", "https:"].includes(new URL(value.trim()).protocol) ? undefined : "Use um endereço que comece com https:// ou http://."; } catch { return "Use um endereço completo, começando com https:// ou http://."; } }
 function linkRequest(item: PublicLink, order: number): UpsertLinkRequest { return { title: item.title, url: item.url, iconKey: item.iconKey, colorKey: item.colorKey, color: item.color, variant: item.variant, order, isActive: item.isActive }; }

@@ -61,8 +61,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), localLaunchSession(), localDemoData()],
     server: {
       host: "0.0.0.0",
-      port: 5173,
-      strictPort: true,
+      port: 5190,
       proxy: {
         "/api/v1/liturgy/today": {
           target: process.env.PAROQUIAL_API_ORIGIN?.trim() || "http://localhost:3000",

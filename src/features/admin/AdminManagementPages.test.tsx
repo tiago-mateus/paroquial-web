@@ -41,18 +41,17 @@ describe("áreas administrativas públicas", () => {
 
   it("gerencia canais ativos e inativos", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByText(/Canais ocultos/));
     fireEvent.click(await screen.findByRole("button", { name: "Editar canal Canal desativado" }));
     expect(screen.getByLabelText("Mostrar no site")).not.toBeChecked();
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Canal arquivado" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByRole("button", { name: "Editar canal Canal arquivado" })).toBeInTheDocument();
-    expect(screen.getByText(/Canais ocultos/)).toBeInTheDocument();
+    expect(screen.getByText("Oculto no site")).toBeInTheDocument();
   });
 
   it("protege a edição de canais até que o descarte seja confirmado", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Rascunho do canal" } });
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
@@ -79,26 +78,30 @@ describe("áreas administrativas públicas", () => {
 
   it("cria WhatsApp pelo número e permite ocultar, reexibir e excluir o canal", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "WhatsApp pastoral" } });
     fireEvent.change(screen.getByLabelText("Número com DDI e DDD"), { target: { value: "+55 (11) 98888-7777" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar canal" }));
     const edit = { name: "Editar canal WhatsApp pastoral" };
     await screen.findByRole("button", edit);
-    const menu = { name: "Mais ações: WhatsApp pastoral" };
-    fireEvent.click(screen.getByRole("button", menu));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Ocultar no site" }));
-    const visible = within(screen.getByRole("list", { name: "Canais visíveis" }));
-    await waitFor(() => expect(visible.queryByRole("button", edit)).not.toBeInTheDocument());
-    fireEvent.click(screen.getByText(/Canais ocultos/));
-    fireEvent.click(screen.getByRole("button", menu));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Mostrar no site" }));
-    await visible.findByRole("button", edit);
-    fireEvent.click(screen.getByRole("button", menu));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir canal" }));
+    const row = () => screen.getByRole("button", edit).closest("li")!;
+    async function setVisibility() {
+      fireEvent.click(await screen.findByRole("button", edit));
+      fireEvent.click(screen.getByRole("switch", { name: "Mostrar no site" }));
+      fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar canal" })).not.toBeInTheDocument());
+    }
+    await setVisibility();
+    expect(row()).toHaveTextContent("Oculto no site");
+    expect(row()).toBe(row().parentElement?.lastElementChild);
+    await setVisibility();
+    expect(row()).not.toHaveTextContent("Oculto no site");
+    fireEvent.click(screen.getByRole("button", edit));
+    expect(screen.getByRole("link", { name: /Abrir destino/ })).toHaveAttribute("href", "https://wa.me/5511988887777");
+    fireEvent.click(screen.getByRole("button", { name: "Excluir canal" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Excluir canal?" })).getByRole("button", { name: "Excluir" }));
-    await waitFor(() => expect(visible.queryByRole("button", edit)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", edit)).not.toBeInTheDocument());
   });
 
   it("edita a capa sem alterar telefone ou horários", async () => {
@@ -145,7 +148,7 @@ describe("áreas administrativas públicas", () => {
 
   it("valida o destino do canal e mantém as escolhas locais na prévia", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Canal inválido" } });
     fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "javascript:alert(1)" } });
@@ -167,7 +170,7 @@ describe("áreas administrativas públicas", () => {
     );
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
     expect(await screen.findByText("Adicione o primeiro canal da paróquia.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     const dialog = screen.getByRole("dialog", { name: "Novo canal personalizado" });
     fireEvent.change(within(dialog).getByLabelText("Nome do canal"), { target: { value: "Contato" } });
@@ -228,16 +231,14 @@ describe("áreas administrativas públicas", () => {
   it("abre cadastro de igreja pelo atalho sem outra seleção", async () => {
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/paroquia/igrejas?action=new", "paroquia/igrejas");
     expect(await screen.findByRole("dialog", { name: "Nova igreja" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela do bairro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
     fireEvent.click(screen.getByText("Informar coordenadas manualmente"));
     fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "-23.55" } });
     fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "-46.63" } });
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(screen.getByLabelText("Nome")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Capela do bairro" } });
     expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeEnabled();
   });
 
@@ -248,6 +249,8 @@ describe("áreas administrativas públicas", () => {
       return HttpResponse.json([{ place_id: 42, lat: "-22.9056", lon: "-47.0608", name: "Catedral Metropolitana", display_name: "Catedral Metropolitana, Campinas, SP, Brasil", address: { road: "Praça José Bonifácio", house_number: "100", suburb: "Centro", city: "Campinas", "ISO3166-2-lvl4": "BR-SP" } }]);
     }));
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/paroquia/igrejas?action=new", "paroquia/igrejas");
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Capela do bairro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     const search = await screen.findByLabelText("Buscar localização");
     expect(screen.getByText(/Nenhum local selecionado/)).toBeInTheDocument();
     fireEvent.change(search, { target: { value: "Catedral Campinas" } });
@@ -260,13 +263,12 @@ describe("áreas administrativas públicas", () => {
     expect(within(map).getByLabelText("Buscar localização")).toHaveValue("Catedral Campinas");
     expect(within(map).getByText("Praça José Bonifácio, 100 - Centro, Campinas - SP")).toBeInTheDocument();
     fireEvent.click(within(map).getByRole("button", { name: "Voltar ao formulário sem alterar" }));
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Retomar marcação no mapa" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar local" }));
     expect(screen.getByText("Local marcado no mapa")).toBeInTheDocument();
     expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Praça José Bonifácio, 100 - Centro, Campinas - SP");
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Catedral" } });
+
     expect(screen.getByRole("button", { name: "Cadastrar igreja" })).toBeEnabled();
   });
 
@@ -274,6 +276,8 @@ describe("áreas administrativas públicas", () => {
     server.use(http.get("https://nominatim.openstreetmap.org/search", () =>
       HttpResponse.json([{ place_id: 7, lat: "-22.9", lon: "-47.06", name: "Capela do Bairro", display_name: "Capela do Bairro, Campinas", address: { road: "Rua das Flores", house_number: "10", city: "Campinas", "ISO3166-2-lvl4": "BR-SP" } }])));
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/paroquia/igrejas?action=new", "paroquia/igrejas");
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Capela do bairro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     const open = await screen.findByRole("button", { name: "Marcar no mapa" });
     fireEvent.click(open);
     const expanded = screen.getByRole("dialog", { name: "Marcar local da igreja" });
@@ -294,6 +298,8 @@ describe("áreas administrativas públicas", () => {
 
   it("cancela o mapa ampliado com Escape sem fechar o formulário", async () => {
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/paroquia/igrejas?action=new", "paroquia/igrejas");
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Capela do bairro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Marcar no mapa" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Marcar local da igreja" })).not.toBeInTheDocument();
@@ -304,6 +310,8 @@ describe("áreas administrativas públicas", () => {
   it("explica quando a busca de localização não encontra nada", async () => {
     server.use(http.get("https://nominatim.openstreetmap.org/search", () => HttpResponse.json([])));
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/paroquia/igrejas?action=new", "paroquia/igrejas");
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Capela do bairro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     const search = await screen.findByLabelText("Buscar localização");
     fireEvent.change(search, { target: { value: "lugar inexistente" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar endereço" }));

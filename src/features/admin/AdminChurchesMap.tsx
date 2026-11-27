@@ -6,6 +6,7 @@ export type AdminChurchesMapProps = {
   churches: PublicChurch[];
   selectedId?: string;
   overviewKey: number;
+  carouselHeight?: number;
   mapStyle: ChurchMapStyle;
   onSelect: (church: PublicChurch) => void;
   onSelectGroup: (churches: PublicChurch[]) => void;

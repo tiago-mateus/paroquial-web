@@ -1,14 +1,11 @@
+import "./landing.css";
 import { launchMode } from "../../shared/launchMode";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
-  CalendarDays,
-  Check,
   Church,
-  Clock3,
   ExternalLink,
-  Link2,
   MessageCircle,
   Plus,
 } from "lucide-react";
@@ -16,15 +13,12 @@ import { Link } from "react-router-dom";
 import {
   LandingHeroScreenshots,
   LandingScreenshotShowcase,
-  LandingDesktopScreenshots,
   PublicScreenshotsProvider,
 } from "./LandingProductScreenshots";
 import { money, plans, subscriptionHref, type PlanId } from "./offer";
 import { PlanPricing } from "./PlanPricing";
+import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
 
-const container = "mx-auto w-full max-w-[1280px] px-5 md:px-10";
-const primaryButton =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-white transition-colors hover:bg-primary-hover";
 const questions = [
   [
     "Os fiéis precisam instalar um aplicativo?",
@@ -48,7 +42,7 @@ const questions = [
   ],
   [
     "Como conhecer o Paroquial antes de escolher?",
-    "Veja as capturas das telas públicas nesta página e converse pelo WhatsApp para solicitar uma apresentação. A mensagem já identifica o plano de seu interesse; você pode editá-la antes de enviar.",
+    "Veja o fluxo de demonstração nesta página e converse pelo WhatsApp para solicitar uma apresentação. A mensagem já identifica o plano de seu interesse; você pode editá-la antes de enviar.",
   ],
   [
     "A assinatura inclui recebimento de doações?",
@@ -62,7 +56,7 @@ export function LandingPage() {
   const contactHref = subscriptionHref("monthly", selectedPlanId, "demo");
   useEffect(() => {
     const previous = document.title;
-    document.title = "Paroquial — Sua paróquia, mais perto de todos";
+    document.title = "Paroquial — Agenda e site para paróquias";
     return () => {
       document.title = previous;
     };
@@ -76,9 +70,9 @@ export function LandingPage() {
         >
           Pular para o conteúdo
         </a>
-        <header className="absolute top-0 z-30 w-full">
+        <header className="landing-header border-b border-line bg-canvas">
           <div
-            className={`${container} flex h-20 items-center justify-between gap-3 md:h-24`}
+            className={`${LANDING_CONTAINER} flex min-h-18 items-center justify-between gap-3 md:min-h-20`}
           >
             <Brand />
             <nav
@@ -89,7 +83,7 @@ export function LandingPage() {
                 className="hidden min-h-11 items-center hover:text-primary md:inline-flex"
                 href="#demonstracao"
               >
-                Telas do app
+                Demonstração
               </a>
               <a
                 className="hidden min-h-11 items-center hover:text-primary md:inline-flex"
@@ -104,7 +98,7 @@ export function LandingPage() {
                 Entrar
               </Link>
               <a
-                className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 py-3 text-white hover:bg-primary-hover"
+                className="landing-nav-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-white hover:bg-primary-hover"
                 href="#planos"
               >
                 Ver planos
@@ -117,84 +111,31 @@ export function LandingPage() {
           tabIndex={-1}
           className="m-0 max-w-none p-0 focus:outline-none"
         >
-          <section
-            aria-labelledby="apresentacao"
-            className="relative isolate overflow-hidden pb-12 pt-28 lg:pb-24 lg:pt-40"
-          >
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 -z-10 w-full bg-selection lg:w-1/2 lg:rounded-bl-[80px]"
-            />
-            <div
-              className={`${container} grid items-center gap-8 lg:grid-cols-2 lg:gap-14`}
-            >
-              <div className="motion-safe:animate-landing-enter">
-                <h1
-                  id="apresentacao"
-                  className="m-0 max-w-[13ch] font-display text-[44px] font-medium leading-[1.06] tracking-tight sm:text-6xl lg:text-[80px]"
-                >
-                  Sua paróquia.
-                  <br />
-                  Mais perto de todos.
+          <section aria-labelledby="apresentacao" className="landing-hero border-b border-line bg-canvas">
+            <div className={`${LANDING_CONTAINER} landing-hero-layout grid min-w-0 gap-12`}>
+              <div className="landing-hero-copy motion-safe:animate-landing-enter">
+                <h1 id="apresentacao" className="m-0 max-w-[21ch] text-balance font-sans text-[clamp(2.5rem,5.3vw,4.75rem)] font-extrabold leading-[1.08] tracking-[-0.04em]">
+                  A programação da paróquia, da secretaria ao celular
                 </h1>
-                <p className="mb-5 mt-5 max-w-[41ch] text-base leading-7 text-muted md:text-lg md:leading-8">
-                  Agenda, igrejas e canais em um só lugar. Para quem organiza e
-                  para quem participa.
+                <p className="mx-auto mb-7 mt-6 max-w-[58ch] text-base leading-7 text-muted md:text-lg md:leading-8">
+                  Publique missas, confissões e avisos em um só lugar. Os fiéis consultam os horários e os locais pelo navegador, sem instalar aplicativo.
                 </p>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <a
-                    className={`${primaryButton} max-sm:w-full`}
-                    href="#planos"
-                  >
-                    Conhecer os planos
-                    <ArrowRight size={18} aria-hidden="true" />
+                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                  <a className={LANDING_PRIMARY + " max-sm:w-full"} href="#planos">
+                    Ver planos <ArrowRight size={18} aria-hidden="true" />
                   </a>
-                  <a
-                    className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-ink hover:text-primary"
-                    href="#demonstracao"
-                  >
-                    Ver telas do app
-                    <ArrowDown size={16} aria-hidden="true" />
+                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#demonstracao">
+                    Ver demonstração <ArrowDown size={16} aria-hidden="true" />
                   </a>
                 </div>
-                <p className="mb-0 mt-4 hidden text-sm text-muted lg:block">
-                  No navegador do celular, tablet ou computador.
-                </p>
               </div>
               <LandingHeroScreenshots />
             </div>
           </section>
-          <section
-            aria-label="Recursos do Paroquial"
-            className="border-y border-line bg-surface py-6 md:py-8"
-          >
-            <div
-              className={`${container} grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4`}
-            >
-              {[
-                { label: "Agenda paroquial", Icon: CalendarDays },
-                { label: "Igrejas e comunidades", Icon: Church },
-                { label: "Horários de confissão", Icon: Clock3 },
-                { label: "Canais oficiais", Icon: Link2 },
-              ].map(({ label, Icon }) => (
-                <p
-                  key={label}
-                  className="flex items-center justify-center gap-2 text-sm font-bold md:text-base"
-                >
-                  <Icon
-                    size={18}
-                    className="shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  {label}
-                </p>
-              ))}
-            </div>
-          </section>
-          <div id="recursos" className="scroll-mt-8">
+          <div className="landing-capabilities"><div className={LANDING_CONTAINER}><span>Programação e celebrações</span><span>Horários de confissão</span><span>Igrejas e capelas</span><span>Canais oficiais</span></div></div>
+          <div id="recursos">
             <LandingScreenshotShowcase />
           </div>
-          <CommunitySection />
           <PlanPricing onSelect={setSelectedPlanId} />
           <section
             id="duvidas"
@@ -202,18 +143,15 @@ export function LandingPage() {
             className="scroll-mt-8 border-y border-line bg-surface py-16 md:py-24"
           >
             <div
-              className={`${container} grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}
+              className={`${LANDING_CONTAINER} grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}
             >
               <div>
                 <h2
                   id="titulo-duvidas"
-                  className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl"
+                  className={LANDING_TITLE}
                 >
-                  Vamos tirar suas dúvidas.
+                  Dúvidas sobre o Paroquial
                 </h2>
-                <p className="mt-5 text-lg leading-8 text-muted">
-                  Conheça o produto e converse sobre o que sua paróquia precisa.
-                </p>
               </div>
               <div className="divide-y divide-line border-y border-line">
                 {questions.map(([question, answer]) => (
@@ -237,21 +175,20 @@ export function LandingPage() {
           <section
             id="assinatura"
             aria-labelledby="titulo-assinatura"
-            className="scroll-mt-8 bg-accent py-16 md:py-24"
+            className="landing-contact scroll-mt-8 border-t border-line bg-selection py-14 md:py-20"
           >
             <div
-              className={`${container} grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-20`}
+              className={`${LANDING_CONTAINER} grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-20`}
             >
               <div>
                 <h2
                   id="titulo-assinatura"
-                  className="max-w-[16ch] text-4xl font-extrabold leading-tight tracking-tight md:text-6xl"
+                  className={LANDING_TITLE + " max-w-[18ch]"}
                 >
-                  Sua paróquia pode começar por aqui.
+                  Escolha um plano para a sua paróquia
                 </h2>
                 <p className="mt-5 max-w-[48ch] text-lg leading-8 text-muted">
-                  Escolha o plano e faça seu cadastro. Se precisar de ajuda,
-                  nossa conversa continua disponível pelo WhatsApp.
+                  Comece pelo cadastro ou fale com a gente para decidir qual plano atende à sua secretaria.
                 </p>
               </div>
               <div className="min-w-0">
@@ -267,7 +204,7 @@ export function LandingPage() {
                   onChange={(event) =>
                     setSelectedPlanId(event.target.value as PlanId)
                   }
-                  className="min-h-12 w-full rounded-xl border border-ink/20 bg-surface px-4 py-3 text-base font-semibold text-ink"
+                  className="min-h-12 w-full rounded-lg border border-control-border bg-surface px-4 py-3 text-base font-semibold text-ink"
                 >
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
@@ -275,12 +212,12 @@ export function LandingPage() {
                     </option>
                   ))}
                 </select>
-                <Link to={`/assinar?plano=${selectedPlanId}`} className={`${primaryButton} mt-4 w-full`}>Assinar {selectedPlan.name}<ArrowRight size={18} aria-hidden="true" /></Link>
+                <Link to={`/assinar?plano=${selectedPlanId}`} className={`${LANDING_PRIMARY} mt-4 w-full`}>Assinar {selectedPlan.name}<ArrowRight size={18} aria-hidden="true" /></Link>
                 {contactHref ? (
                   <>
                     <a
                       href={contactHref}
-                      className="mt-4 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-ink px-4 py-4 text-base font-bold text-white hover:bg-primary-hover"
+                      className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-control-border bg-surface px-4 py-3 text-center text-sm font-bold text-ink hover:bg-canvas"
                     >
                       <MessageCircle
                         size={20}
@@ -318,11 +255,11 @@ export function LandingPage() {
         </main>
         <footer className="border-t border-line bg-canvas py-8">
           <div
-            className={`${container} flex flex-wrap items-center gap-x-8 gap-y-4`}
+            className={`${LANDING_CONTAINER} flex flex-wrap items-center gap-x-8 gap-y-4`}
           >
             <Brand />
             <p className="text-sm text-muted md:flex-1">
-              Informação que aproxima a comunidade.
+              Agenda e site para paróquias.
             </p>
             <Link
               className="inline-flex min-h-11 items-center text-sm font-bold hover:text-primary"
@@ -336,6 +273,8 @@ export function LandingPage() {
             >
               Planos
             </a>
+            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to="/termos">Termos</Link>
+            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to="/privacidade">Privacidade</Link>
           </div>
         </footer>
       </div>
@@ -353,49 +292,5 @@ function Brand() {
       <Church size={27} className="text-primary" aria-hidden="true" />
       paroquial.
     </Link>
-  );
-}
-
-function CommunitySection() {
-  return (
-    <section
-      id="comunidade"
-      aria-labelledby="titulo-comunidade"
-      className="mx-3 scroll-mt-8 overflow-hidden rounded-[32px] bg-ink py-12 text-white md:mx-8 md:rounded-[56px] md:py-20"
-    >
-      <div
-        className={`${container} grid items-center gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:gap-12`}
-      >
-        <div>
-          <h2
-            id="titulo-comunidade"
-            className="max-w-[17ch] text-4xl font-extrabold leading-tight tracking-tight md:text-5xl"
-          >
-            Perto da comunidade. Em qualquer tela.
-          </h2>
-          <p className="mt-5 max-w-[43ch] text-lg leading-8 text-white/85">
-            No celular ou no computador, a paróquia tem seu espaço. A
-            programação e os canais continuam fáceis de encontrar.
-          </p>
-          <ul className="mt-7 grid list-none gap-4 p-0">
-            <Benefit>Programação com horário e local.</Benefit>
-            <Benefit>Igrejas, comunidades e canais oficiais.</Benefit>
-            <Benefit>Acesso pelo navegador, sem instalar nada.</Benefit>
-          </ul>
-        </div>
-        <LandingDesktopScreenshots />
-      </div>
-    </section>
-  );
-}
-
-function Benefit({ children }: { children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3 text-base leading-7">
-      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink">
-        <Check size={17} aria-hidden="true" />
-      </span>
-      {children}
-    </li>
   );
 }

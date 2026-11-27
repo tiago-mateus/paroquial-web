@@ -15,25 +15,24 @@ describe("PublicChurchesPage", () => {
   it("mostra os mocks, permite buscar e selecionar uma capela", async () => {
     renderPage("sao-jose");
 
-    expect(await screen.findByText("4 igrejas cadastradas")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Ver igrejas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Buscar entre 4 igrejas" }));
 
-    const sheet = screen.getByRole("region", { name: "Lista de igrejas" });
-    const search = within(sheet).getByPlaceholderText("Buscar igreja ou endereço");
+    const sheet = screen.getByRole("region", { name: "Buscar igrejas" });
+    const search = within(sheet).getByRole("searchbox", { name: "Buscar igreja ou endereço" });
     expect(search).toHaveFocus();
     fireEvent.change(search, { target: { value: "Fátima" } });
 
     expect(within(sheet).getByText("1 de 4 igrejas")).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole("button", { name: /Capela Nossa Senhora de Fátima/i }));
 
-    expect(screen.queryByRole("region", { name: "Lista de igrejas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Buscar igrejas" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Capela Nossa Senhora de Fátima")).not.toHaveLength(0);
   });
 
   it("gera um link externo para o local selecionado", async () => {
     renderPage("sao-jose");
 
-    const links = await screen.findAllByRole("link", { name: "Como chegar" });
+    const links = await screen.findAllByRole("link", { name: /Como chegar/ });
     expect(links[0]).toHaveAttribute("target", "_blank");
     expect(links[0].getAttribute("href")).toContain("google.com/maps/search");
   });
@@ -60,3 +59,9 @@ function renderPage(tenantSlug: string) {
     </QueryClientProvider>,
   );
 }
+
+it("abre o card da Matriz ao entrar no mapa público", async () => {
+  renderPage("sao-jose");
+  const carousel = await screen.findByRole("region", { name: "Igrejas cadastradas" });
+  expect(within(carousel).getByRole("heading", { name: "Igreja Matriz São José" })).toBeInTheDocument();
+});

@@ -49,7 +49,8 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   const [googleFailed, setGoogleFailed] = useState(false);
   const [selectionError, setSelectionError] = useState("");
   const [mapDraft, setMapDraft] = useState<MapDraft>();
-  const search = useLocationSearch(searchNear);
+  const searchOrigin = validLocation(location) ? location : searchNear;
+  const search = useLocationSearch(searchOrigin);
   const [suggestion, setSuggestion] = useState<{ address: string; status: "loading" | "ready" } | null>(null);
   const [autoFilled, setAutoFilled] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<"idle" | "loading">("idle");
@@ -130,7 +131,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
       <h3 id="church-location-title" className="m-0 flex items-center gap-2 text-base font-semibold text-ink"><MapPin size={18} className="text-primary" aria-hidden="true" />Onde fica a igreja?</h3>
       {!hasLocation ? <p role="status" className="mb-3 mt-1 text-sm text-muted">Nenhum local selecionado. Busque um endereço ou marque a localização no mapa.</p> : null}
       {!expanded ? <div className="mt-3">
-        {useGoogle ? <GoogleLocationMap location={location} center={center} onLocationChange={onLocationChange} onAddressChange={onAddressChange} onError={(message) => { setGoogleFailed(true); setSelectionError(message); }} onSelectionError={setSelectionError} />
+        {useGoogle ? <GoogleLocationMap location={location} center={center} searchNear={searchOrigin} onLocationChange={onLocationChange} onAddressChange={onAddressChange} onError={(message) => { setGoogleFailed(true); setSelectionError(message); }} onSelectionError={setSelectionError} />
           : <LocationSearch search={search} onSelect={selectSearchResult} />}
         {hasLocation && !useGoogle ? (
           <div className={classNames(mapFrameClass, "mt-3 h-28")} aria-label="Prévia da localização escolhida">
@@ -162,6 +163,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
 
       {hasLocation ? <p role="status" className="mb-0 mt-3 flex items-start gap-2 text-sm font-semibold text-success"><CheckCircle2 size={17} aria-hidden="true" />Local marcado no mapa</p> : null}
 
+      <div hidden={!hasLocation && !address.trim()}>
       <label className={`${labelClassName} mt-4`}>Endereço exibido no site
         <input value={address} onChange={(event) => { setAutoFilled(false); onAddressChange(event.target.value); }} placeholder="Rua, número, bairro e cidade" autoComplete="street-address" className={fieldClassName} />
       </label>
@@ -178,6 +180,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
       ) : (
         <p className="mb-0 mt-1.5 text-sm leading-5 text-muted">{autoFilled ? "Preenchido automaticamente. Confira o número e o bairro." : "É o texto que os fiéis veem. O pino indica o ponto exato."}</p>
       )}
+      </div>
     </section>
   );
 }
@@ -248,18 +251,18 @@ function LocationSearch({ search, onSelect, compact = false }: { search: Locatio
             value={query}
             onChange={event => change(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Nome da igreja, rua ou endereço"
+            placeholder="Igreja ou endereço, cidade"
             autoComplete="off"
             enterKeyHint="search"
             aria-describedby={hintId}
             className={`${fieldClassName} mt-0 pl-10`}
           />
         </div>
-        <button type="button" aria-label="Buscar endereço" onClick={() => void run()} disabled={tooShort || status === "loading"} className="grid min-h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
-          {status === "loading" ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
+        <button type="button" aria-label="Buscar endereço" onClick={() => void run()} disabled={tooShort || status === "loading"} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+          {status === "loading" ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}<span className={compact ? "sr-only" : ""}>Buscar</span>
         </button>
       </div>
-      <p id={hintId} className={compact ? "sr-only" : "m-0 mt-1.5 text-xs text-muted"}>Inclua a cidade para resultados mais precisos. Busca com dados do OpenStreetMap.</p>
+      <p id={hintId} className={compact ? "sr-only" : "m-0 mt-1.5 text-xs text-muted"}>Inclua a cidade e toque em Buscar ou pressione Enter. Dados do OpenStreetMap.</p>
 
       {/* No mapa ampliado os resultados flutuam sobre o mapa em vez de empurrá-lo. */}
       <div ref={resultsRef} aria-live="polite" className={compact ? "absolute inset-x-0 top-full z-[1100] max-h-[50dvh] overflow-y-auto rounded-xl border border-line bg-surface empty:hidden" : undefined}>
@@ -273,11 +276,18 @@ function LocationSearch({ search, onSelect, compact = false }: { search: Locatio
                 <button
                   type="button"
                   onClick={() => { change(query); onSelect(place); }}
+                  onKeyDown={event => {
+                    const buttons = Array.from(resultsRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+                    const current = buttons.indexOf(event.currentTarget);
+                    if (event.key === "ArrowDown") { event.preventDefault(); buttons[Math.min(current + 1, buttons.length - 1)]?.focus(); }
+                    if (event.key === "ArrowUp") { event.preventDefault(); if (current === 0) document.getElementById(inputId)?.focus(); else buttons[current - 1]?.focus(); }
+                    if (event.key === "Escape") { event.stopPropagation(); change(query); document.getElementById(inputId)?.focus(); }
+                  }}
                   className="flex min-h-14 w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-selection/50 focus-visible:-outline-offset-2"
                 >
                   <MapPin size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                   <span className="min-w-0">
-                    <strong className="block truncate text-sm font-semibold text-ink">{place.name}</strong>
+                    <strong className="block break-words text-sm font-semibold text-ink">{place.name}</strong>
                     <span className="block text-xs leading-5 text-muted">{place.address}</span>
                   </span>
                 </button>
@@ -465,9 +475,10 @@ function ExpandedLocationPicker({ location, center, centerZoom, initialDraft, ad
   );
 }
 
-function GoogleLocationMap({ location, center, onLocationChange, onAddressChange, onError, onSelectionError }: {
+function GoogleLocationMap({ location, center, searchNear, onLocationChange, onAddressChange, onError, onSelectionError }: {
   location: ChurchLocation;
   center: ChurchLocation;
+  searchNear?: ChurchLocation;
   onLocationChange: (location: ChurchLocation) => void;
   onAddressChange: (address: string) => void;
   onError: (message: string) => void;
@@ -498,7 +509,10 @@ function GoogleLocationMap({ location, center, onLocationChange, onAddressChange
         const map = new Map(mapElement.current, { center: { lat: initial.latitude, lng: initial.longitude }, zoom: validLocation(location) ? 16 : 12, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: "cooperative" });
         mapRef.current = map;
         if (validLocation(location)) markerRef.current = new google.maps.Marker({ map, position: { lat: location.latitude, lng: location.longitude }, title: "Local selecionado" });
-        autocomplete = new PlaceAutocompleteElement();
+        autocomplete = new PlaceAutocompleteElement({
+          includedRegionCodes: ["br"],
+          ...(searchNear && validLocation(searchNear) ? { locationBias: { center: { lat: searchNear.latitude, lng: searchNear.longitude }, radius: 30_000 } } : {}),
+        });
         autocomplete.placeholder = "Buscar igreja, rua ou endereço";
         autocomplete.style.width = "100%";
         searchElement.current.appendChild(autocomplete);

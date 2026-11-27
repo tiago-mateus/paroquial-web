@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Building2, MapPin, Pencil, Plus, Scan, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { createChurch, deleteChurch, getTenantChurches, hasValidChurchCoordinates, updateChurch, type PublicChurch, type UpsertChurchRequest } from "../../shared/api/churches";
 import { ErrorState } from "../../shared/components/PageState";
@@ -13,6 +13,7 @@ import { AdminPage } from "./AdminPage";
 import { ChurchLocationPicker } from "./ChurchLocationPicker";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import { normalizeChurchSearch } from "../churches/churches.utils";
+import { ChurchCarousel } from "../churches/ChurchCarousel";
 import { ChurchMapStylePicker, type ChurchMapStyle } from "../churches/ChurchMapStylePicker";
 import { AdminChurchesMap } from "./AdminChurchesMap";
 import { ChurchRegistrationForm, type ChurchRegistrationStep } from "./ChurchRegistrationForm";
@@ -37,17 +38,19 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectionId, setSelectedId] = useState<string | null>();
   const [overviewKey, setOverviewKey] = useState(0);
   const [mapStyle, setMapStyle] = useState<ChurchMapStyle>("light");
   const [mapStyleOpen, setMapStyleOpen] = useState(false);
-  const [registrationStep, setRegistrationStep] = useState<ChurchRegistrationStep>("location");
+  const [carouselHeight, setCarouselHeight] = useState(0);
+  const [registrationStep, setRegistrationStep] = useState<ChurchRegistrationStep>("details");
   const nameRef = useRef<HTMLInputElement>(null);
   const createRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const query = useQuery({ queryKey: ["churches", tenantSlug], queryFn: () => getTenantChurches(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
+  const selectedId = selectionId === undefined ? (query.data?.find(church => church.tipo === "matriz") ?? query.data?.[0])?.id : selectionId ?? undefined;
   const refresh = async () => queryClient.invalidateQueries({ queryKey: ["churches", tenantSlug] });
   const createMutation = useMutation({ mutationFn: (input: UpsertChurchRequest) => createChurch(tenantSlug, input), onSuccess: refresh });
   const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertChurchRequest }) => updateChurch(tenantSlug, id, input), onSuccess: refresh });
@@ -58,7 +61,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const viewport = useMemo(() => churchViewport((query.data ?? []).filter(hasValidChurchCoordinates)), [query.data]);
   const initialForm = editor?.kind === "edit" ? { nome: editor.church.nome, endereco: editor.church.endereco, latitude: editor.church.latitude, longitude: editor.church.longitude, urlImg: editor.church.urlImg, telefone: editor.church.telefone, tipo: editor.church.tipo } : emptyChurch;
   const formDirty = Boolean(editor) && JSON.stringify(form) !== JSON.stringify(initialForm);
-  const registrationError = editor?.kind === "create" && registrationStep === "details" ? churchRegistrationError(form) : undefined;
+  const registrationError = editor?.kind === "create" && registrationStep === "location" ? churchRegistrationError(form) : undefined;
   const locationMissing = !hasValidChurchCoordinates(form);
 
   useEffect(() => {
@@ -79,7 +82,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   useEffect(() => {
     if (params.get("action") !== "new") return;
 
-    setForm(emptyChurch); setRegistrationStep("location"); setDetailsOpen(false); setEditor({ kind: "create" });
+    setForm(emptyChurch); setRegistrationStep("details"); setDetailsOpen(false); setEditor({ kind: "create" });
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams]);
   useEffect(() => {
@@ -94,13 +97,17 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
     const next = new URLSearchParams(params); next.delete('church'); setParams(next, { replace: true });
   }, [params, setParams, query.isSuccess, query.data]);
   function resetErrors() { createMutation.reset(); updateMutation.reset(); deleteMutation.reset(); }
-  function openCreate() { resetErrors(); setForm(emptyChurch); setRegistrationStep("location"); setDetailsOpen(false); setEditor({ kind: "create" }); }
+  function openCreate() { resetErrors(); setForm(emptyChurch); setRegistrationStep("details"); setDetailsOpen(false); setEditor({ kind: "create" }); }
   function openEdit(church: PublicChurch) { resetErrors(); setSelectedId(church.id); setListOpen(false); setForm({ nome: church.nome, endereco: church.endereco, latitude: church.latitude, longitude: church.longitude, urlImg: church.urlImg, telefone: church.telefone, tipo: church.tipo }); setDetailsOpen(Boolean(church.telefone || church.urlImg)); setEditor({ kind: "edit", church }); }
   function closeEditor() { setEditor(null); }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || locationMissing) return;
-    if (editor?.kind === "create" && registrationStep === "location") { setRegistrationStep("details"); return; }
+    if (pending) return;
+    if (editor?.kind === "create" && registrationStep === "details") {
+      if (!form.nome.trim()) { nameRef.current?.focus(); return; }
+      setRegistrationStep("location"); return;
+    }
+    if (locationMissing) return;
     if (!form.nome.trim() || registrationError) return;
     const input = { ...form, nome: form.nome.trim(), endereco: form.endereco.trim(), urlImg: form.urlImg.trim(), telefone: form.telefone?.trim() || null };
     const saved = editor?.kind === "edit" ? await updateMutation.mutateAsync({ id: editor.church.id, input }) : await createMutation.mutateAsync(input);
@@ -110,16 +117,16 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   async function remove() { if (editor?.kind !== "edit") return; await deleteMutation.mutateAsync(editor.church.id); setDeleteOpen(false); setEditor(null); toast.success("Igreja excluída"); }
 
   return (
-    <AdminPage header={<div ref={headerRef}><AdminPageHeader title="Igrejas e capelas" density="compact" compactActions  publicHref={`/${tenantSlug}/igrejas`} publicLabel="Ver mapa público" primaryAction={{ kind: "create", label: "Nova igreja", icon: Plus, onClick: openCreate, buttonRef: createRef, accessibleLabel: "Cadastrar nova igreja", mobileHidden: listOpen }} /></div>}>
+    <AdminPage header={<div ref={headerRef} style={{ "--admin-create-bottom": !listOpen && !editor && !mapStyleOpen && filtered.length ? `calc(var(--admin-nav-offset) + ${carouselHeight}px + 3rem)` : undefined } as CSSProperties}><AdminPageHeader title="Igrejas e capelas" density="compact" compactActions  publicHref={`/${tenantSlug}/igrejas`} publicLabel="Ver mapa público" primaryAction={{ kind: "create", label: "Nova Igreja", showMobileLabel: true, icon: Plus, onClick: openCreate, buttonRef: createRef, accessibleLabel: "Cadastrar nova igreja", mobileHidden: listOpen }} /></div>}>
       <div ref={mapFrameRef} className="admin-church-map relative isolate mt-3 min-h-80 overflow-hidden border-y border-line bg-map-background" style={{ height: "calc(100dvh - var(--church-map-top, 12rem) - var(--admin-nav-offset, 4.5rem))" }}>
         <h2 className="sr-only">Mapa das igrejas e capelas</h2>
-        <AdminChurchesMap churches={filtered} selectedId={selectedId} overviewKey={overviewKey} mapStyle={mapStyle} onSelect={openEdit} onSelectGroup={() => setListOpen(true)} />
+        <AdminChurchesMap churches={filtered} selectedId={selectedId} overviewKey={overviewKey} carouselHeight={listOpen || editor || mapStyleOpen ? 0 : carouselHeight} mapStyle={mapStyle} onSelect={(church) => { setSelectedId(church.id); setListOpen(false); }} onSelectGroup={() => setListOpen(true)} />
         {!listOpen ? <button type="button" onClick={() => setListOpen(true)} aria-expanded={false} aria-controls="admin-church-search-panel" className="absolute left-3 right-16 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus xl:hidden"><Search size={17} aria-hidden="true" />Buscar igrejas</button> : null}
         <div className={listOpen ? "hidden xl:block" : ""}><ChurchMapStylePicker value={mapStyle} open={mapStyleOpen} onChange={setMapStyle} onOpenChange={setMapStyleOpen} /></div>
         <section id="admin-church-search-panel" aria-labelledby="churches-list-title" className={`absolute left-3 top-3 z-20 max-h-[calc(100%-6rem)] w-[calc(100%-1.5rem)] max-w-80 flex-col overflow-hidden rounded-2xl border border-line bg-surface ${listOpen || query.isError || query.isLoading || query.data?.length === 0 ? "flex" : "hidden xl:flex"}`}>
         <div className="border-b border-line px-4 pb-4 pt-3">
           <div className="mb-2 flex min-h-11 items-center justify-between gap-2"><h2 id="churches-list-title" className="m-0 text-base font-bold">Locais cadastrados</h2><button type="button" aria-label="Fechar busca de igrejas" onClick={() => setListOpen(false)} className={`h-11 w-11 place-items-center rounded-lg text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus ${query.isLoading || query.isError || query.data?.length === 0 ? "hidden" : "grid xl:hidden"}`}><X size={18} aria-hidden="true" /></button></div>
-          <label className="relative block min-w-0"><span className="sr-only">Buscar igreja ou endereço</span><Search size={17} className="absolute left-3 top-4 text-muted" aria-hidden="true" /><input ref={searchRef} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedId(undefined); }} placeholder="Nome ou endereço" className={`${fieldClassName} mt-0 pl-10`} /></label>
+          <label className="relative block min-w-0"><span className="sr-only">Buscar igreja ou endereço</span><Search size={17} className="absolute left-3 top-4 text-muted" aria-hidden="true" /><input ref={searchRef} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedId(null); }} placeholder="Nome ou endereço" className={`${fieldClassName} mt-0 pl-10`} /></label>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
         {query.isLoading ? <ChurchListSkeleton /> : query.isError ? <div className="px-4 py-8"><ErrorState title="Não foi possível carregar os locais" description="Tente novamente em instantes." /><button type="button" onClick={() => void query.refetch()} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-white">Tentar novamente</button></div> : (
@@ -131,11 +138,12 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
         )}
         </div>
         </section>
-        <div className="admin-church-map-actions absolute bottom-8 right-3 z-20 flex flex-col items-end gap-2">
-          <button type="button" aria-label="Ver todas as igrejas no mapa" onClick={() => { setSearch(""); setSelectedId(undefined); setOverviewKey((key) => key + 1); setListOpen(false); }} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><Scan size={20} aria-hidden="true" /></button>
+        {filtered.length ? <ChurchCarousel churches={filtered} selectedId={filtered.find(church => church.id === selectedId)?.id ?? filtered[0].id} hidden={listOpen || Boolean(editor) || mapStyleOpen || query.isError} detailsLabel="Editar igreja" className="admin-church-carousel" onSelect={church => { setSelectedId(church.id); setListOpen(false); }} onDetails={() => openEdit(filtered.find(church => church.id === selectedId) ?? filtered[0])} onOverview={() => { setSelectedId(null); setOverviewKey(key => key + 1); }} onHeightChange={setCarouselHeight} /> : null}
+        <div className="admin-church-map-actions absolute right-3 z-20 flex flex-col items-end gap-2" style={{ bottom: !listOpen && filtered.length ? `calc(${carouselHeight}px + var(--admin-carousel-offset) + 0.75rem)` : "2rem" }}>
+          <button type="button" aria-label="Ver todas as igrejas no mapa" onClick={() => { setSearch(""); setSelectedId(null); setOverviewKey((key) => key + 1); setListOpen(false); }} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><Scan size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <AdminFormDialog open={Boolean(editor)} eyebrow={editor?.kind === "create" ? registrationStep === "location" ? "Etapa 1 de 2 · Localização" : "Etapa 2 de 2 · Dados da igreja" : ""} title={editor?.kind === "edit" ? "Editar igreja" : "Nova igreja"} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "location" ? "Continuar" : "Cadastrar igreja"} initialFocusRef={editor?.kind === "create" ? nameRef : undefined} returnFocusRef={editor?.kind === "create" ? createRef : undefined} pending={pending} dirty={formDirty} submitDisabled={locationMissing || Boolean(registrationError) || (editor?.kind === "edit" && !formDirty)} submitHint={registrationError} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
+      <AdminFormDialog open={Boolean(editor)} eyebrow="" title={editor?.kind === "edit" ? "Editar igreja" : "Nova igreja"} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "details" ? "Continuar" : "Cadastrar igreja"} initialFocusRef={editor?.kind === "create" ? nameRef : undefined} returnFocusRef={editor?.kind === "create" ? createRef : undefined} pending={pending} dirty={formDirty} onBack={editor?.kind === "create" && registrationStep === "location" ? () => setRegistrationStep("details") : undefined} submitDisabled={editor?.kind === "create" ? registrationStep === "details" ? !form.nome.trim() : locationMissing || Boolean(registrationError) : locationMissing || !formDirty} submitHint={registrationError} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
         {createMutation.error || updateMutation.error ? <AdminNotice className="mb-4">Não foi possível salvar. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null}
         {editor?.kind === "create" ? <ChurchRegistrationForm step={registrationStep} onStepChange={setRegistrationStep} form={form} setForm={setForm} center={viewport.center} centerZoom={viewport.zoom} searchNear={knownChurch} churches={query.data ?? []} nameRef={nameRef} onLocationChange={(location) => setForm((current) => ({ ...current, ...location }))} /> : <div className="grid gap-4 sm:grid-cols-2">
           <h3 className="m-0 text-lg font-semibold sm:col-span-2">Identificação</h3>
@@ -152,7 +160,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
 }
 
 function ChurchRow({ church, onEdit }: { church: PublicChurch; onEdit: () => void }) {
-  const missing = [!hasValidChurchCoordinates(church) ? "localização" : null, !church.endereco?.trim() ? "endereço" : null, !church.urlImg?.trim() ? "imagem" : null].filter((value): value is string => Boolean(value));
+  const missing = [!hasValidChurchCoordinates(church) ? "localização" : null, !church.endereco?.trim() ? "endereço" : null].filter((value): value is string => Boolean(value));
   const missingText = missing.length > 1 ? `${missing.slice(0, -1).join(", ")} e ${missing.at(-1)}` : missing[0];
   const typeLabel = church.tipo === "matriz" ? "Matriz" : church.tipo === "capela" ? "Capela" : "Comunidade";
   return <button type="button" onClick={onEdit} aria-label={`Editar ${church.nome}`} className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_1.5rem] items-start gap-3 px-0 py-4 text-left transition hover:bg-selection/35 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary md:grid-cols-[3rem_minmax(0,1fr)_2rem] md:px-0">

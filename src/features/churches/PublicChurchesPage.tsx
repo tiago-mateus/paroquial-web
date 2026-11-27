@@ -22,7 +22,7 @@ export function PublicChurchesPage() {
   useEffect(prepareChurchMap, []);
   const { tenantSlug = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedId = searchParams.get("igreja") ?? undefined;
+  const requestedId = searchParams.get("igreja") ?? undefined;
   const [panelView, setPanelView] = useState<"list" | "details" | null>(null);
   const [mapStyle, setMapStyle] = useState<ChurchMapStyle>("light");
   const [mapStyleOpen, setMapStyleOpen] = useState(false);
@@ -33,6 +33,7 @@ export function PublicChurchesPage() {
   const tenantQuery = usePublicTenant(tenantSlug, { retry: false });
   const churchesQuery = usePublicChurches(tenantSlug);
   const churches = useMemo(() => churchesQuery.data ?? [], [churchesQuery.data]);
+  const selectedId = requestedId ?? (overviewKey === 0 ? (churches.find(church => church.tipo === "matriz") ?? churches[0])?.id : undefined);
   const now = useMemo(() => new Date(), []);
   const rangeEnd = useMemo(() => new Date(now.getFullYear(), now.getMonth() + 2, now.getDate()), [now]);
   const eventsQuery = useQuery({ queryKey: ["events", tenantSlug, "churches-next", toDateKey(now), toDateKey(rangeEnd)], queryFn: () => getTenantEvents(tenantSlug, toDateKey(now), toDateKey(rangeEnd)), enabled: Boolean(tenantSlug) && panelView === "details" && churchesQuery.isSuccess && churches.length > 0 });

@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-A aplicação abre em `http://localhost:5173`. Use `.env.example` como referência para o ambiente local.
+A aplicação tenta abrir em `http://localhost:5190`. Se a porta estiver ocupada, use o endereço mostrado no terminal. Use `.env.example` como referência para o ambiente local.
 
 ## Comandos
 

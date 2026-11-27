@@ -71,8 +71,10 @@ async function request<T>(path: string, params: Record<string, string>, signal?:
 }
 
 export async function searchPlaces(text: string, options: { near?: { latitude: number; longitude: number }; signal?: AbortSignal } = {}) {
-  const params: Record<string, string> = { q: text, limit: "5", countrycodes: "br" };
-  if (options.near) {
+  const query = text.trim().replace(/\s+/g, " ");
+  if (query.length < 3) return [];
+  const params: Record<string, string> = { q: query, limit: "5", countrycodes: "br" };
+  if (options.near && Number.isFinite(options.near.latitude) && Number.isFinite(options.near.longitude) && Math.abs(options.near.latitude) <= 90 && Math.abs(options.near.longitude) <= 180) {
     // Prefere resultados próximos da paróquia, sem excluir os demais.
     const { latitude, longitude } = options.near;
     params.viewbox = [longitude - 0.6, latitude + 0.6, longitude + 0.6, latitude - 0.6].join(",");
@@ -89,7 +91,7 @@ export async function reversePlace(location: { latitude: number; longitude: numb
 function toPlace(result: NominatimResult): GeocodedPlace | null {
   const latitude = Number(result.lat);
   const longitude = Number(result.lon);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (!result.lat?.trim() || !result.lon?.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   const address = formatAddress(result.address) || result.display_name;
   const name = result.name?.trim() || address.split(",")[0];
   return { id: String(result.place_id), name, address, latitude, longitude };

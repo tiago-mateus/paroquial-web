@@ -31,7 +31,7 @@ export function SiteCollectionToolbar({
         {canReorder ? <button type="button" disabled={busy} className={buttonClasses.ghost.md} onClick={onReorder}>
           <ArrowUpDown size={17} aria-hidden="true" />Reordenar
         </button> : null}
-        <AdminCreateAction label={createLabel} visible={ready} mobileHidden={modalOpen} disabled={busy} onClick={onCreate} />
+        <AdminCreateAction showMobileLabel label={createLabel} visible={ready} mobileHidden={modalOpen} disabled={busy} onClick={onCreate} />
       </>}
     </div>
   </div>;

@@ -2,13 +2,62 @@ import { delay, http, HttpResponse } from "msw";
 import { publicLinks } from "../data/links";
 import { baseUrl, createMockId, tenantNotFound } from "../utils";
 import { tenantExists } from "../data";
+import { publicPages, type AnalyticsSummary, type PublicPage } from "../../shared/api/analytics";
+import { shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
 import type { UpsertLinkRequest } from "../../shared/api/links";
 
 function publicLink(link: (typeof publicLinks)[number]) {
   return { ...link, tenantSlug: undefined };
 }
 
+type DailyCounts = Map<string, Map<string, number>>;
+const pageCounts = new Map<string, DailyCounts>();
+const clickCounts = new Map<string, DailyCounts>();
+const demoDay = () => wallDateKey(wallClockNow(new Date()));
+
+function increment(store: Map<string, DailyCounts>, tenant: string, key: string) {
+  const byDay = store.get(tenant) ?? new Map();
+  const day = demoDay();
+  const daily = byDay.get(day) ?? new Map<string, number>();
+  daily.set(key, (daily.get(key) ?? 0) + 1);
+  byDay.set(day, daily);
+  store.set(tenant, byDay);
+}
+
+function countPeriod(store: Map<string, DailyCounts>, tenant: string, key: string) {
+  const today = demoDay();
+  const start = shiftDateKey(today, -29);
+  return [...(store.get(tenant) ?? [])].reduce((sum, [day, values]) =>
+    sum + (day >= start && day <= today ? values.get(key) ?? 0 : 0), 0);
+}
+
 export const linkHandlers = [
+  http.post(`${baseUrl}/api/v1/tenants/:tenantSlug/analytics/views`, async ({ params, request }) => {
+    const tenant = String(params.tenantSlug);
+    if (!tenantExists(tenant)) return HttpResponse.json(tenantNotFound(), { status: 404 });
+    const { page } = await request.json() as { page?: PublicPage };
+    if (!page || !publicPages.includes(page)) return HttpResponse.json({ code: "INVALID_PAGE" }, { status: 422 });
+    increment(pageCounts, tenant, page);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/analytics`, ({ params }) => {
+    const tenant = String(params.tenantSlug);
+    if (!tenantExists(tenant)) return HttpResponse.json(tenantNotFound(), { status: 404 });
+    const viewsByPage = Object.fromEntries(publicPages.map(page => [page, countPeriod(pageCounts, tenant, page)]));
+    const links = publicLinks.filter(link => link.tenantSlug === tenant)
+      .map(({ id, title }) => ({ id, title, clicks: countPeriod(clickCounts, tenant, id) }))
+      .filter(link => link.clicks > 0)
+      .sort((a, b) => b.clicks - a.clicks || a.id.localeCompare(b.id));
+    return HttpResponse.json<AnalyticsSummary>({
+      periodDays: 30,
+      pageViews: Object.values(viewsByPage).reduce((sum, value) => sum + value, 0),
+      viewsByPage,
+      linkClicks: links.reduce((sum, link) => sum + link.clicks, 0),
+      topLinks: links.slice(0, 3),
+    });
+  }),
+
   http.get(`${baseUrl}/api/v1/tenants/:tenantSlug/links`, async ({ params }) => {
     await delay(250);
     const tenantSlug = String(params.tenantSlug);
@@ -54,8 +103,12 @@ export const linkHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.post(`${baseUrl}/api/v1/tenants/:tenantSlug/links/:linkId/click`, async () => {
+  http.post(`${baseUrl}/api/v1/tenants/:tenantSlug/links/:linkId/click`, async ({ params }) => {
     await delay(30);
+    const tenant = String(params.tenantSlug);
+    const link = publicLinks.find(item => item.id === String(params.linkId) && item.tenantSlug === tenant && item.isActive !== false);
+    if (!link) return HttpResponse.json({ code: "LINK_NOT_FOUND" }, { status: 404 });
+    increment(clickCounts, tenant, link.id);
     return new HttpResponse(null, { status: 204 });
   }),
 ];

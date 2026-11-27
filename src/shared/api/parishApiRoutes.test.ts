@@ -20,6 +20,8 @@ it("rewrites only the migrated routes of the configured parish", async () => {
   const { config } = await import("../../../vercel");
   expect(config.rewrites.slice(0, -1).map(route => route.source)).toEqual([
     "/api/v1/tenants/sao-jose",
+    "/api/v1/tenants/sao-jose/analytics/views",
+    "/api/v1/admin/tenants/sao-jose/analytics",
     "/api/v1/admin/tenants/sao-jose",
     "/api/v1/tenants/sao-jose/links",
     "/api/v1/tenants/sao-jose/links/:linkId/click",

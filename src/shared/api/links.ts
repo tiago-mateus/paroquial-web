@@ -35,7 +35,7 @@ export function deleteTenantLink(tenantSlug: string, linkId: string) {
   return apiFetch<void>(`/api/v1/admin/tenants/${tenantSlug}/links/${linkId}`, { method: "DELETE" });
 }
 
-export function registerTenantLinkClick(tenantSlug: string, linkId: string, payload: { visitorId: string; referer: string }) {
+export function registerTenantLinkClick(tenantSlug: string, linkId: string, payload: { visitorId?: string; referer?: string }) {
   return apiFetch<void>(`/api/v1/tenants/${tenantSlug}/links/${linkId}/click`, {
     method: "POST",
     body: JSON.stringify(payload),
