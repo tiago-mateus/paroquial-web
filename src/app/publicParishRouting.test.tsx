@@ -10,9 +10,22 @@ function CurrentAddress() {
 }
 
 describe("rotas públicas da paróquia", () => {
-  it.each(["inicio", "calendario", "igrejas", "links"])("resolve /%s/{tenant} no layout público", segment => {
+  it.each(["calendario", "igrejas", "links"])("resolve /%s/{tenant} no layout público", segment => {
     const matches = matchRoutes(router.routes, `/${segment}/sao-jose`);
     expect(matches?.find(match => match.route.id === "public-parish")?.params.tenantSlug).toBe("sao-jose");
+  });
+
+  it("abre o início diretamente na raiz do identificador", () => {
+    const matches = matchRoutes(router.routes, "/sao-jose");
+    expect(matches?.find(match => match.route.id === "public-parish")?.params.tenantSlug).toBe("sao-jose");
+  });
+
+  it("redireciona /inicio/ preservando consulta e fragmento", async () => {
+    render(<MemoryRouter initialEntries={["/inicio/sao-jose?origem=link#agenda"]}><Routes>
+      <Route path="/inicio/:tenantSlug" element={<LegacyPublicParishRedirect page="home" />} />
+      <Route path="/:tenantSlug" element={<CurrentAddress />} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText("/sao-jose?origem=link#agenda")).toBeInTheDocument();
   });
 
   it("prioriza a administração quando o identificador coincide com uma tela pública", () => {

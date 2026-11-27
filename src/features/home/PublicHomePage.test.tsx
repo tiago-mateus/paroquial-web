@@ -14,7 +14,7 @@ afterAll(() => server.close());
 
 describe("PublicHomePage", () => {
   it("apresenta a paróquia, agenda, destaques e navegação pública", async () => {
-    renderHome("/inicio/sao-jose");
+    renderHome("/sao-jose");
 
     expect(await screen.findByRole("heading", { name: "Paróquia Santo Antônio de Pádua", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Agenda de hoje")).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe("PublicHomePage", () => {
   });
 
   it("abre os horários de confissão a partir do hero", async () => {
-    renderHome("/inicio/sao-jose");
+    renderHome("/sao-jose");
 
     fireEvent.click(await screen.findByRole("button", { name: /Confissões/i }));
 
@@ -39,7 +39,7 @@ describe("PublicHomePage", () => {
   });
 
   it("mantém os textos das ações fixos mesmo com valores legados", async () => {
-    renderHome("/inicio/nossa-senhora");
+    renderHome("/nossa-senhora");
 
     expect(await screen.findByRole("link", { name: /Secretaria/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Confissões/i })).toBeInTheDocument();
@@ -50,13 +50,13 @@ describe("PublicHomePage", () => {
   });
 
   it("informa quando não há horários de confissão publicados", async () => {
-    renderHome("/inicio/erro-links");
+    renderHome("/erro-links");
     fireEvent.click(await screen.findByRole("button", { name: /Confissões/i }));
     expect(screen.getByText("Nenhum horário publicado")).toBeInTheDocument();
   });
 
   it("mostra um estado claro quando a paróquia não existe", async () => {
-    renderHome("/inicio/paroquia-inexistente");
+    renderHome("/paroquia-inexistente");
 
     expect(await screen.findByText("Paróquia não encontrada")).toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ function renderHome(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<PublicLayout />}>
-            <Route path="/inicio/:tenantSlug" element={<PublicHomePage />} />
+            <Route path="/:tenantSlug" element={<PublicHomePage />} />
           </Route>
         </Routes>
       </MemoryRouter>

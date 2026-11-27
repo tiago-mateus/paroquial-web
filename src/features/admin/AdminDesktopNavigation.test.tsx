@@ -33,6 +33,6 @@ describe('AdminDesktopNavigation', () => {
     const navigation = renderNavigation('/sao-jose/admin/site/canais');
     expect(within(navigation).getByRole('link', { name: 'Canais oficiais' })).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Destaques' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: 'Ver site público' })).toHaveAttribute('href', '/inicio/sao-jose');
+    expect(screen.getByRole('link', { name: 'Ver site público' })).toHaveAttribute('href', '/sao-jose');
   });
 });

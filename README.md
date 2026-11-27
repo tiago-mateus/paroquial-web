@@ -92,7 +92,7 @@ Se `BLOB_READ_WRITE_TOKEN` estiver configurada, uma paleta publicada anteriormen
 
 ### Renomear o identificador da paróquia
 
-As rotas públicas seguem o formato `/{tela}/{identificador}`: `/inicio/sao-jose`,
+O início público fica em `/{identificador}`, como `/sao-jose`. As demais telas seguem `/{tela}/{identificador}`:
 `/calendario/sao-jose`, `/igrejas/sao-jose` e `/links/sao-jose`. Os endereços
 antigos redirecionam para as novas rotas, preservando parâmetros de consulta e
 fragmentos. A rota administrativa continua em `/{identificador}/admin`.
