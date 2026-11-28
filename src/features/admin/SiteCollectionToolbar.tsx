@@ -1,8 +1,10 @@
 import { ArrowUpDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { buttonClasses } from "../../shared/styles/controls";
 import { AdminCreateAction } from "./AdminCreateAction";
 
 type SiteCollectionToolbarProps = {
+  heading?: ReactNode;
   status: string;
   createLabel: string;
   ready: boolean;
@@ -18,11 +20,14 @@ type SiteCollectionToolbarProps = {
 };
 
 export function SiteCollectionToolbar({
-  status, createLabel, ready, busy, modalOpen, canReorder, reordering, orderChanged,
+  heading, status, createLabel, ready, busy, modalOpen, canReorder, reordering, orderChanged,
   onCreate, onReorder, onCancel, onConfirm,
 }: SiteCollectionToolbarProps) {
   return <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-    <p role="status" className="m-0 text-sm text-muted">{status}</p>
+    <div>
+      {heading}
+      <p role="status" className="m-0 text-sm text-muted">{status}</p>
+    </div>
     <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
       {reordering ? <>
         <button type="button" disabled={busy} className={buttonClasses.ghost.md} onClick={onCancel}>Cancelar</button>

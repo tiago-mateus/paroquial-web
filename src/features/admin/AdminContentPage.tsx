@@ -17,7 +17,7 @@ import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
 import { AdminSectionTabs } from "./AdminSectionTabs";
 import { HomeCoverEditor } from "./HomeCoverEditor";
 import { DEFAULT_HIGHLIGHT_BACKGROUND, HighlightContent } from "../home/HighlightContent";
-import { normalizeLinkUrl } from "../links/linkPresentation";
+import { getLinkDestination, normalizeLinkUrl, resolveLinkColor, resolveLinkIcon } from "../links/linkPresentation";
 import { PublicLinkPreview, PublicLinkCardSkeleton } from "../links/PublicLinkCard";
 import { channelTypes, channelDestination, type ChannelType } from "./channelTypes";
 import { ChannelTypeSelector } from "./ChannelTypeSelector";
@@ -247,6 +247,7 @@ export function AdminChannelsPage() {
   const [orderDraft, setOrderDraft] = useState<PublicLink[] | null>(null);
   const orderChanged = Boolean(orderDraft?.some((link, index) => link.id !== visibleLinks[index]?.id));
   const [channelType, setChannelType] = useState<ChannelType | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
   const [appearance, setAppearance] = useState(false);
   const [editor, setEditor] = useState<PublicLink | "new" | null>(null);
   const [form, setForm] = useState<UpsertLinkRequest>(emptyLink);
@@ -309,9 +310,9 @@ export function AdminChannelsPage() {
   const webDestination = Boolean(destinationHref && /^https?:/i.test(destinationHref));
   return <AdminPage header={<AdminSectionTabs compact />}>
     <AdminPageContent width="wide">
-      <section className="w-full max-w-2xl" aria-labelledby="channels-title">
-        <h1 id="channels-title" className="sr-only">Canais oficiais</h1>
+      <section className="w-full min-w-0 max-w-2xl lg:max-w-5xl" aria-labelledby="channels-title">
         <SiteCollectionToolbar
+          heading={<h1 id="channels-title" className="sr-only lg:not-sr-only lg:m-0 lg:mb-1 lg:font-display lg:text-3xl lg:font-medium">Canais oficiais</h1>}
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando canais…" : query.isError ? "Canais" : visibleCount + (visibleCount === 1 ? " canal visível" : " canais visíveis")}
           createLabel="Novo link" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={visibleCount > 1} reordering={orderDraft !== null} orderChanged={orderChanged}
@@ -322,11 +323,26 @@ export function AdminChannelsPage() {
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar toda a ordem. Confira a lista e tente novamente.</AdminNotice> : null}
         {query.isLoading ? <div role="status" aria-label="Carregando canais" className="grid gap-3">{[0, 1, 2].map(index => <PublicLinkCardSkeleton key={index} />)}</div> : query.isError ? (
           <QueryError title="Não foi possível carregar os canais" onRetry={() => query.refetch()} />
-        ) : <>
-          {!visibleCount ? <p className="my-4 text-sm text-muted">{links.length ? "Nenhum canal visível no site." : "Adicione o primeiro canal da paróquia."}</p> : null}
-          {links.length && !orderDraft ? <p className="mb-3 mt-0 text-sm text-muted sm:hidden">Toque em um canal para editar.</p> : null}
-          {links.length ? <ChannelList disabled={busy} onEdit={openEditor} links={orderDraft ?? [...visibleLinks, ...hiddenLinks]} onReorder={orderDraft ? reorder : undefined} /> : null}
-        </>}
+        ) : <div className="min-w-0 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(17rem,23rem)] xl:items-start xl:gap-8">
+          <div className="min-w-0">
+            {!visibleCount ? <p className="my-4 text-sm text-muted">{links.length ? "Nenhum canal visível no site." : "Adicione o primeiro canal da paróquia."}</p> : null}
+            {links.length && !orderDraft ? <p className="mb-3 mt-0 text-sm text-muted sm:hidden">Toque em um canal para editar.</p> : null}
+            {links.length ? <ChannelList disabled={busy} onEdit={openEditor} links={orderDraft ?? [...visibleLinks, ...hiddenLinks]} onReorder={orderDraft ? reorder : undefined} /> : null}
+          </div>
+          <button type="button" aria-expanded={showPreview} aria-controls="channels-public-preview"
+            onClick={() => setShowPreview(open => !open)}
+            className="mt-3 hidden min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus lg:inline-flex xl:hidden">
+            <Eye size={17} aria-hidden="true" />{showPreview ? "Ocultar prévia" : "Ver prévia"}
+          </button>
+          <aside id="channels-public-preview" aria-labelledby="channels-preview-title"
+            className={`hidden min-w-0 border-line pt-4 xl:block xl:border-l xl:pl-6 xl:pt-0 ${showPreview ? "lg:block" : ""}`}>
+            <h2 id="channels-preview-title" className="m-0 text-base font-semibold">Prévia no site</h2>
+            <p className="mb-3 mt-1 text-sm text-muted">Apenas os canais visíveis aparecem aqui.</p>
+            {visibleCount ? <ul className="m-0 grid max-w-sm list-none gap-2 p-0">
+              {(orderDraft ?? visibleLinks).map(link => <li key={link.id}><PublicLinkPreview link={link} /></li>)}
+            </ul> : <p className="m-0 text-sm text-muted">Nenhum canal para exibir.</p>}
+          </aside>
+        </div>}
       </section>
     </AdminPageContent>
     <AdminFormDialog side open={editor !== null} eyebrow="" title={appearance ? "Aparência do canal" : editor === "new" ? channelType ? channelTypes[channelType].title : "Adicionar canal" : "Editar canal"}
@@ -402,25 +418,53 @@ function ChannelList({ links, disabled, onEdit, onReorder }: {
   onReorder?: (from: number, to: number) => void;
 }) {
   const { handleProps, draggingIndex, overIndex } = useDragReorder(links.length, (from, to) => onReorder?.(from, to));
-  return <ul aria-label="Canais oficiais" className="m-0 list-none space-y-3 p-0">
+  return <ul aria-label="Canais oficiais" className="m-0 list-none space-y-3 p-0 lg:space-y-0 lg:divide-y lg:divide-line lg:rounded-xl lg:border lg:border-line lg:bg-surface">
     {links.map((link, index) => {
       const hidden = link.isActive === false;
       const dragging = draggingIndex === index;
       const dropTarget = draggingIndex !== null && !dragging && overIndex === index;
       const dropLine = dropTarget ? (index < draggingIndex ? "before:top-0" : "before:bottom-0") : "";
+      const href = normalizeLinkUrl(link.url);
+      const opensNewTab = Boolean(href && /^https?:/i.test(href));
+      const Icon = resolveLinkIcon(link);
+      const color = resolveLinkColor(link);
+      const destination = getLinkDestination(link.url);
+      const summary = <span className="hidden min-h-14 min-w-0 items-center gap-3 px-3 py-2 lg:flex">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg" style={{ backgroundColor: `${color}18`, color }}>
+          <Icon size={18} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block truncate text-sm font-semibold text-ink" title={link.title}>{link.title}</span>
+          {destination ? <span className="block truncate text-xs text-muted" title={destination}>{destination}</span> : null}
+          {hidden ? <span className="flex items-center gap-1 text-xs text-muted"><EyeOff size={12} aria-hidden="true" />Oculto <span className="sr-only">no site</span></span> : null}
+        </span>
+        {!onReorder ? <Pencil size={16} aria-hidden="true" className="shrink-0 text-primary" /> : null}
+      </span>;
       return <li key={link.id} data-drag-item className={`relative grid min-w-0 items-center gap-2 ${onReorder ? "grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]" : "grid-cols-1"} ${dragging ? "bg-selection" : ""} ${dropTarget ? "bg-selection/30 before:absolute before:inset-x-0 before:h-0.5 before:bg-primary" : ""} ${dropLine}`}>
         {onReorder ? <DragHandle disabled={disabled || links.length < 2} label={`canal ${link.title}`} handleProps={handleProps(index)} onKeyDown={event => {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
           onReorder(index, index + (event.key === "ArrowUp" ? -1 : 1));
         }} /> : null}
-        <div className="min-w-0">
-          {hidden ? <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted"><EyeOff size={14} aria-hidden="true" />Oculto no site</span> : null}
-          <div className={hidden ? "opacity-90 grayscale" : undefined}>
-            <PublicLinkPreview link={link} disabled={disabled} onEdit={onReorder ? undefined : () => onEdit(link)} />
+        <div className="flex min-w-0 items-center">
+          <div className="min-w-0 flex-1">
+            {hidden ? <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted lg:hidden"><EyeOff size={14} aria-hidden="true" />Oculto no site</span> : null}
+            {onReorder ? <>
+              <div className="lg:hidden"><PublicLinkPreview link={link} /></div>
+              {summary}
+            </> : <button type="button" disabled={disabled} onClick={() => onEdit(link)} aria-label={`Editar canal ${link.title}`}
+              className="block w-full min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-focus lg:hover:bg-selection/40 lg:disabled:opacity-60">
+              <span className={`block lg:hidden ${hidden ? "opacity-90 grayscale" : ""}`}><PublicLinkPreview link={link} /></span>
+              {summary}
+            </button>}
           </div>
+          {!onReorder && href ? <a href={href} target={opensNewTab ? "_blank" : undefined} rel={opensNewTab ? "noopener noreferrer" : undefined}
+            aria-label={`Abrir destino de ${link.title}${opensNewTab ? " em nova aba" : ""}`} title="Abrir destino"
+            className="mr-2 hidden size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus lg:grid">
+            <ExternalLink size={16} aria-hidden="true" />
+          </a> : null}
         </div>
-        {onReorder ? <div className="grid">
+        {onReorder ? <div className="grid lg:[&>button]:h-7">
           <button type="button" aria-label={`Mover ${link.title} para cima`} disabled={disabled || index === 0}
             onClick={() => onReorder(index, index - 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
             <ArrowUp size={17} aria-hidden="true" />

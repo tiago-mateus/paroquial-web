@@ -53,7 +53,7 @@ export function PublicLinkCard({ link, tenantSlug }: { link: PublicLink; tenantS
 export function PublicLinkPreview({ link, onEdit, disabled }: { link: PublicLink; onEdit?: () => void; disabled?: boolean }) {
   const template = resolveLinkTemplate(link);
   const props = { className: `${linkCardLayout} ${template.container} group w-full text-left focus-visible:outline-2 focus-visible:outline-focus`, style: template.containerStyle(resolveLinkColor(link)) };
-  return onEdit ? <button {...props} type="button" disabled={disabled} aria-label={`Editar canal ${link.title}`} onClick={onEdit}><LinkCardContent link={link} /></button> : <div {...props}><LinkCardContent link={link} /></div>;
+  return onEdit ? <button {...props} type="button" disabled={disabled} aria-label={`Editar canal ${link.title}`} onClick={onEdit}><LinkCardContent link={link} /></button> : <span {...props}><LinkCardContent link={link} /></span>;
 }
 
 function LinkCardContent({ link, opening = false }: { link: PublicLink; opening?: boolean }) {
