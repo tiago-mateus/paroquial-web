@@ -39,7 +39,7 @@ export function AdminDashboardPage() {
         <UpcomingAgenda overview={overview} base={base} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} days={DASHBOARD_DAYS} />
         <DashboardCommunication base={base} banners={data.banners} />
       </div>
-      <DashboardAnalytics tenant={tenantSlug} base={base} />
+      <DashboardAnalytics tenant={tenantSlug} base={base} channels={data.links.data} />
       {demoMode || localAdminAccess ? <p className="m-0 text-sm text-muted">Dados de demonstração</p> : null}
       {!launchMode ? <nav aria-label="Conta e primeiros passos" className="flex flex-wrap gap-1 border-t border-line pt-2 lg:hidden"><Link to={`${base}/boas-vindas`} className={buttonClasses.ghost.md}>Primeiros passos</Link><Link to={`${base}/assinatura`} className={buttonClasses.ghost.md}>Minha assinatura</Link></nav> : null}
     </AdminPageContent>

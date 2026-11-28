@@ -2,7 +2,7 @@ import { delay, http, HttpResponse } from "msw";
 import { publicLinks } from "../data/links";
 import { baseUrl, createMockId, tenantNotFound } from "../utils";
 import { tenantExists } from "../data";
-import { publicPages, type AnalyticsSummary, type PublicPage } from "../../shared/api/analytics";
+import { analyticsPeriods, publicPages, type AnalyticsSummary, type PublicPage } from "../../shared/api/analytics";
 import { shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
 import type { UpsertLinkRequest } from "../../shared/api/links";
 
@@ -24,11 +24,9 @@ function increment(store: Map<string, DailyCounts>, tenant: string, key: string)
   store.set(tenant, byDay);
 }
 
-function countPeriod(store: Map<string, DailyCounts>, tenant: string, key: string) {
-  const today = demoDay();
-  const start = shiftDateKey(today, -29);
-  return [...(store.get(tenant) ?? [])].reduce((sum, [day, values]) =>
-    sum + (day >= start && day <= today ? values.get(key) ?? 0 : 0), 0);
+function countPeriod(store: Map<string, DailyCounts>, tenant: string, key: string, days: string[]) {
+  const counts = store.get(tenant);
+  return days.reduce((sum, day) => sum + (counts?.get(day)?.get(key) ?? 0), 0);
 }
 
 export const linkHandlers = [
@@ -41,18 +39,24 @@ export const linkHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.get(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/analytics`, ({ params }) => {
+  http.get(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/analytics`, ({ params, request }) => {
     const tenant = String(params.tenantSlug);
     if (!tenantExists(tenant)) return HttpResponse.json(tenantNotFound(), { status: 404 });
-    const viewsByPage = Object.fromEntries(publicPages.map(page => [page, countPeriod(pageCounts, tenant, page)]));
+    const periods = new URL(request.url).searchParams.getAll("periodDays");
+    const periodDays = analyticsPeriods.find(days => String(days) === (periods[0] ?? "30"));
+    if (!periodDays || periods.length > 1) return HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 422 });
+    const today = demoDay();
+    const days = Array.from({ length: periodDays }, (_, index) => shiftDateKey(today, index - periodDays + 1));
+    const viewsByPage = Object.fromEntries(publicPages.map(page => [page, countPeriod(pageCounts, tenant, page, days)]));
     const links = publicLinks.filter(link => link.tenantSlug === tenant)
-      .map(({ id, title }) => ({ id, title, clicks: countPeriod(clickCounts, tenant, id) }))
+      .map(({ id, title }) => ({ id, title, clicks: countPeriod(clickCounts, tenant, id, days) }))
       .filter(link => link.clicks > 0)
       .sort((a, b) => b.clicks - a.clicks || a.id.localeCompare(b.id));
     return HttpResponse.json<AnalyticsSummary>({
-      periodDays: 30,
+      periodDays,
       pageViews: Object.values(viewsByPage).reduce((sum, value) => sum + value, 0),
       viewsByPage,
+      dailyViews: days.map(date => ({ date, views: [...(pageCounts.get(tenant)?.get(date)?.values() ?? [])].reduce((sum, count) => sum + count, 0) })),
       linkClicks: links.reduce((sum, link) => sum + link.clicks, 0),
       topLinks: links.slice(0, 3),
     });

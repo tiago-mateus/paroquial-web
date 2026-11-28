@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -38,16 +38,28 @@ describe('operational dashboard', () => {
   });
 
   it('shows the measured reach and the most clicked links', async () => {
-    server.use(http.get('*/api/v1/admin/tenants/:tenant/analytics', () => HttpResponse.json({
-      periodDays: 30, pageViews: 32, linkClicks: 5, viewsByPage: { home: 20, links: 12 },
-      topLinks: [{ id: 'parish-contact', title: 'WhatsApp da secretaria', clicks: 5 }],
-    })));
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/analytics', ({ request }) => {
+      if (new URL(request.url).searchParams.get('periodDays') === '7') {
+        return HttpResponse.json({ periodDays: 7, pageViews: 4, linkClicks: 0, viewsByPage: { links: 4 }, topLinks: [] });
+      }
+      return HttpResponse.json({
+        periodDays: 30, pageViews: 32, linkClicks: 5, viewsByPage: { home: 20, links: 12 },
+        topLinks: [{ id: 'parish-contact', title: 'WhatsApp da secretaria', clicks: 5 }],
+        dailyViews: [{ date: '2026-11-18', views: 0 }, { date: '2026-11-19', views: 32 }],
+      });
+    }));
     renderPage();
     const analytics = within(await screen.findByRole('region', { name: 'Acessos do site' }));
-    expect(analytics.getByText('Últimos 30 dias')).toBeInTheDocument();
-    expect(await analytics.findByText('32')).toBeInTheDocument();
-    expect(analytics.getByText('12')).toBeInTheDocument();
-    expect(analytics.getByRole('list', { name: '' })).toHaveTextContent('WhatsApp da secretaria');
+    const period = analytics.getByRole('combobox', { name: 'Período dos acessos' });
+    expect(period).toHaveValue('30');
+    expect(await analytics.findByText('32', { selector: 'dd' })).toBeInTheDocument();
+    expect(within(analytics.getByRole('list', { name: 'Páginas mais acessadas' })).getByText('12')).toBeInTheDocument();
+    expect(analytics.getByRole('list', { name: 'Links mais clicados' })).toHaveTextContent('WhatsApp da secretaria');
+    expect(analytics.getByRole('list', { name: 'Páginas mais acessadas' })).toHaveTextContent('37,5%');
+    expect(analytics.getByRole('slider')).toHaveAttribute('aria-valuetext', expect.stringContaining('32 visualizações'));
+    fireEvent.change(period, { target: { value: '7' } });
+    expect(await analytics.findByText('Nenhum clique registrado no período.')).toBeInTheDocument();
+    expect(analytics.queryByText('32')).not.toBeInTheDocument();
   });
 
   it('surfaces a missing location today once and links to its occurrence', async () => {
