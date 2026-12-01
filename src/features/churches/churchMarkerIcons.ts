@@ -1,7 +1,8 @@
 import { churchIconSvg } from "./ChurchIcon";
 
-export const churchPinSize = 44;
-export const churchPinHeight = 46;
+// The box fits the largest pin (matriz, 1.2x of 34x40) plus the selected scale.
+export const churchPinSize = 48;
+export const churchPinHeight = 52;
 export const churchPinAnchor: [number, number] = [churchPinSize / 2, churchPinHeight];
 export const churchPinPopupAnchor: [number, number] = [0, -churchPinHeight];
 

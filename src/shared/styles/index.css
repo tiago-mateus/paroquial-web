@@ -137,9 +137,13 @@
   }
 
   .church-map-pin {
+    /* Capela: white pin with a green outline. Size and fill tell the types apart. */
     --marker-fill: var(--color-surface);
     --marker-ink: var(--color-primary);
-    --marker-outline: var(--color-line);
+    --marker-outline: var(--color-primary);
+    --marker-stroke: 1.8;
+    --pin-scale: 1.05;
+    --pin-lift: 1;
     position: relative;
     width: 100%;
     height: 100%;
@@ -152,7 +156,7 @@
     bottom: 0;
     width: 34px;
     height: 40px;
-    transform: translateX(-50%);
+    transform: translateX(-50%) scale(calc(var(--pin-scale) * var(--pin-lift)));
     transform-origin: center bottom;
     transition: transform 180ms ease;
   }
@@ -164,9 +168,9 @@
     height: 100%;
     fill: var(--marker-fill);
     stroke: var(--marker-outline);
-    stroke-width: 1.7;
-    filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.14));
-    transition: fill 180ms ease, stroke 180ms ease;
+    stroke-width: var(--marker-stroke);
+    filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.18));
+    transition: fill 180ms ease, stroke 180ms ease, filter 180ms ease;
   }
 
   .church-map-pin-shape path { vector-effect: non-scaling-stroke; }
@@ -182,21 +186,23 @@
     transition: color 180ms ease;
   }
 
-  .church-map-pin[data-marker-type="matriz"] { --marker-fill: var(--color-primary); --marker-ink: #fff; --marker-outline: #fff; }
-  .church-map-pin[data-marker-type="comunidade"] { --marker-fill: var(--color-selection); }
+  /* Matriz: largest, solid green. Comunidade: smallest, pale green. Capela: default. */
+  .church-map-pin[data-marker-type="matriz"] { --marker-fill: var(--color-primary); --marker-ink: #fff; --marker-outline: #fff; --marker-stroke: 2; --pin-scale: 1.2; }
+  .church-map-pin[data-marker-type="comunidade"] { --marker-fill: var(--color-selection); --marker-stroke: 1.6; --pin-scale: 0.86; }
   .church-map-marker > path {
     vector-effect: non-scaling-stroke;
     stroke-width: 1.8px;
   }
 
+  /* Selected keeps the type's fill and icon; a gold outline and a deeper shadow mark the choice. */
   .church-map-pin.church-map-marker--selected {
-    --marker-fill: var(--color-accent);
-    --marker-ink: var(--color-accent-ink);
-    --marker-outline: #fff;
+    --marker-outline: var(--color-accent);
+    --marker-stroke: 2.5;
+    --pin-lift: 1.1;
   }
 
-  .church-map-marker--selected .church-map-pin-visual {
-    transform: translateX(-50%) scale(1.15);
+  .church-map-pin.church-map-marker--selected .church-map-pin-shape {
+    filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.24));
   }
 
   @media (prefers-reduced-motion: reduce) {
