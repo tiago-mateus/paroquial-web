@@ -1,0 +1,281 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { getAdminTenantLinks, updateTenantLink, type PublicLink } from "../../shared/api/links";
+import {
+  imageUrlError, LEGACY_LINKS_TEMPLATE, LINK_RADII, LINKS_PAGE_LIMITS,
+  type LinkAppearance, type LinkRadius, type LinksPageConfig, type LinksPageHeaderConfig, type LinksPageShortcutsConfig, type LinksPageStyleConfig,
+} from "../../shared/api/linksPage";
+import type { PublicChurch } from "../../shared/api/churches";
+import { getTenant, type Tenant } from "../../shared/api/tenants";
+import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
+import { contrastRatio } from "../../shared/lib/color";
+import { buttonClasses } from "../../shared/styles/controls";
+import { resolveLinkVariant } from "../links/linkPresentation";
+import { publicLinksOf } from "../links/publicLinks";
+import { linksTemplates } from "../links/templates/registry";
+import { resolveLinksPage } from "../links/templates/resolve";
+import { fieldClassName, labelClassName } from "./AdminFormStyles";
+import { AdminFormSection, AdminPage, AdminPageContent } from "./AdminPage";
+import { AdminSaveBar } from "./AdminSaveBar";
+import { AdminSectionTabs } from "./AdminSectionTabs";
+import { linkRequest } from "./linkRequest";
+import { LinksPreview } from "./LinksPreview";
+import { LinksViewTabs } from "./LinksViewTabs";
+import { TemplatePicker } from "./TemplatePicker";
+import { DiscardChangesDialog, UnsavedChanges } from "./UnsavedChanges";
+import { updateTenantFields } from "./updateTenantFields";
+import { useAdminDraft } from "./useAdminDraft";
+
+/** Alterações de destaque feitas no rascunho; só viram gravação ao publicar. */
+type LinkEdits = Record<string, { featured: boolean; imageUrl: string }>;
+type Draft = { config: LinksPageConfig; edits: LinkEdits };
+
+const appearanceOptions: { value: LinkAppearance; label: string }[] = [
+  { value: "default", label: "Padrão" }, { value: "filled", label: "Preenchido" }, { value: "outline", label: "Contornado" }, { value: "minimal", label: "Minimalista" },
+];
+const radiusLabels: Record<LinkRadius, string> = { none: "Reto", sm: "Suave", md: "Médio", lg: "Arredondado", full: "Pílula" };
+const radiusOptions = LINK_RADII.map((value) => ({ value, label: radiusLabels[value] }));
+
+export function LinksAppearancePage() {
+  const { tenantSlug = "" } = useParams();
+  return <Loader key={tenantSlug} tenantSlug={tenantSlug} />;
+}
+
+function Loader({ tenantSlug }: { tenantSlug: string }) {
+  const tenantQuery = useQuery({ queryKey: ["tenant", tenantSlug], queryFn: () => getTenant(tenantSlug), enabled: Boolean(tenantSlug), retry: false, refetchOnWindowFocus: false });
+  const linksQuery = useQuery({ queryKey: ["admin", "links", tenantSlug], queryFn: () => getAdminTenantLinks(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
+  const churchesQuery = usePublicChurches(tenantSlug, { retry: false });
+
+  if (tenantQuery.isLoading || linksQuery.isLoading) return <Shell><div role="status" aria-label="Carregando aparência" className="h-[38rem] animate-pulse rounded-2xl border border-line bg-surface" /></Shell>;
+  if (tenantQuery.isError || linksQuery.isError || !tenantQuery.data || !linksQuery.data) {
+    return <Shell><div role="alert" className="rounded-2xl border border-line bg-surface px-4 py-10 text-center">
+      <p className="m-0 text-sm font-bold">Não foi possível carregar a aparência</p>
+      <p className="m-0 mt-1 text-sm text-muted">Tente novamente em instantes.</p>
+      <button type="button" onClick={() => { void tenantQuery.refetch(); void linksQuery.refetch(); }} className={`${buttonClasses.secondary.md} mt-4`}>Tentar novamente</button>
+    </div></Shell>;
+  }
+  return <Editor tenantSlug={tenantSlug} tenant={tenantQuery.data} serverLinks={linksQuery.data} churches={churchesQuery.isError ? null : churchesQuery.data} />;
+}
+
+function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: string; tenant: Tenant; serverLinks: PublicLink[]; churches: PublicChurch[] | null | undefined }) {
+  const queryClient = useQueryClient();
+  const links = useMemo(() => [...serverLinks].sort((a, b) => a.order - b.order), [serverLinks]);
+  // Sem configuração gravada a paróquia usa o modelo Institucional; o rascunho já parte dele.
+  const serverDraft = useMemo<Draft>(() => ({ config: tenant.linksPage ?? { template: LEGACY_LINKS_TEMPLATE }, edits: {} }), [tenant.linksPage]);
+  const { value: draft, setValue: setDraft, dirty, commit } = useAdminDraft<Draft>(serverDraft, serverDraft);
+  const [saved, setSaved] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const page = resolveLinksPage(draft.config, tenant.name);
+  const published = resolveLinksPage(tenant.linksPage, tenant.name);
+  const template = linksTemplates[page.template];
+  const can = template.capabilities;
+  const header = draft.config.header ?? {};
+  const style = draft.config.linkStyle ?? {};
+  const shortcuts = draft.config.shortcuts ?? {};
+
+  const originalOf = (link: PublicLink) => ({ featured: Boolean(link.featured), imageUrl: link.imageUrl ?? "" });
+  const effective = (link: PublicLink) => draft.edits[link.id] ?? originalOf(link);
+  const draftLinks = links.map((link) => ({ ...link, featured: effective(link).featured, imageUrl: effective(link).imageUrl.trim() || null }));
+
+  const errors = {
+    avatar: can.avatar ? imageUrlError(header.avatarUrl) : undefined,
+    cover: can.cover ? imageUrlError(header.coverUrl) : undefined,
+    linkImages: Object.entries(draft.edits).some(([id, edit]) => edit.featured && links.some((link) => link.id === id) && imageUrlError(edit.imageUrl)),
+  };
+  const invalid = dirty && Boolean(errors.avatar || errors.cover || errors.linkImages);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const next: LinksPageConfig = { ...draft.config, version: 1, template: page.template };
+      const updated = await updateTenantFields(tenantSlug, { linksPage: next });
+      const results = await Promise.allSettled(Object.entries(draft.edits).map(([id, edit]) => {
+        const link = links.find((item) => item.id === id);
+        return link ? updateTenantLink(tenantSlug, id, { ...linkRequest(link, link.order), featured: edit.featured, imageUrl: edit.imageUrl.trim() || null }) : Promise.resolve(undefined);
+      }));
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
+      return updated;
+    },
+    onSuccess: async (updated) => {
+      commit({ config: updated.linksPage ?? { template: LEGACY_LINKS_TEMPLATE }, edits: {} });
+      queryClient.setQueryData(["tenant", tenantSlug], updated);
+      setSaved(true);
+      toast.success("Aparência publicada");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "links", tenantSlug] }),
+        queryClient.invalidateQueries({ queryKey: ["links", tenantSlug] }),
+      ]);
+    },
+  });
+
+  const change = (next: Draft) => { setDraft(next); setSaved(false); mutation.reset(); };
+  const updateConfig = (patch: Partial<LinksPageConfig>) => change({ ...draft, config: { ...draft.config, ...patch } });
+  const setHeader = (patch: LinksPageHeaderConfig) => updateConfig({ header: { ...header, ...patch } });
+  const setStyle = (patch: LinksPageStyleConfig) => updateConfig({ linkStyle: { ...style, ...patch } });
+  const setShortcuts = (patch: LinksPageShortcutsConfig) => updateConfig({ shortcuts: { ...shortcuts, ...patch } });
+  function setEdit(link: PublicLink, patch: Partial<{ featured: boolean; imageUrl: string }>) {
+    const next = { ...effective(link), ...patch };
+    const edits = { ...draft.edits };
+    const original = originalOf(link);
+    if (next.featured === original.featured && next.imageUrl === original.imageUrl) delete edits[link.id]; else edits[link.id] = next;
+    change({ ...draft, edits });
+  }
+
+  const customLinks = links.filter((link) => link.isActive !== false && resolveLinkVariant(link.variant) !== "default").length;
+  const background = style.background ?? (page.style.appearance === "outline" || page.style.appearance === "default" ? "#ffffff" : null);
+  const contrastIssues = !can.colors ? [] : [
+    style.text && background && contrastRatio(style.text, background) < 4.5 ? `Texto: contraste ${contrastRatio(style.text, background).toFixed(1).replace(".", ",")}:1, abaixo de 4,5:1.` : null,
+    style.icon && background && contrastRatio(style.icon, background) < 3 ? `Ícone: contraste ${contrastRatio(style.icon, background).toFixed(1).replace(".", ",")}:1, abaixo de 3:1.` : null,
+  ].filter((issue): issue is string => Boolean(issue));
+
+  return <Shell dirty={dirty}>
+    <form noValidate className="grid w-full min-w-0 gap-5" onSubmit={(event) => { event.preventDefault(); if (dirty && !invalid && !mutation.isPending) mutation.mutate(); }}>
+      <AdminSaveBar placement="inline" dirty={dirty} pending={mutation.isPending} invalid={invalid} saved={saved} error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
+      <button type="button" onClick={() => document.getElementById("links-preview-heading")?.scrollIntoView({ block: "start" })} className={`${buttonClasses.secondary.md} justify-self-start @3xl/admin:hidden`}><Eye size={17} aria-hidden="true" />Ver prévia</button>
+      <div className="grid min-w-0 items-start gap-6 @3xl/admin:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl/admin:gap-8">
+        <div className="min-w-0 divide-y divide-line">
+          <AdminFormSection title="Layout" description="Escolha a composição da página. Os ajustes de cada modelo ficam guardados ao trocar.">
+            <TemplatePicker value={page.template} published={published.template} disabled={mutation.isPending} onChange={(id) => updateConfig({ template: id })} />
+            <p className="m-0 mt-3 text-sm text-muted">Atalhos internos: {template.shortcutsStyle.toLowerCase()}.</p>
+          </AdminFormSection>
+
+          <AdminFormSection title="Cabeçalho" description="Mostramos só o que o modelo selecionado usa.">
+            <div className="grid gap-4">
+              <label className={labelClassName}>Nome exibido
+                <input maxLength={LINKS_PAGE_LIMITS.title} value={header.title ?? ""} onChange={(event) => setHeader({ title: event.target.value })} placeholder={tenant.name} className={fieldClassName} />
+                <span className="mt-1.5 block text-sm font-normal text-muted">Em branco, usa o nome da paróquia.</span>
+              </label>
+              {can.description ? <label className={labelClassName}>Descrição <span className="font-normal text-muted">(opcional)</span>
+                <textarea maxLength={LINKS_PAGE_LIMITS.description} value={header.description ?? ""} onChange={(event) => setHeader({ description: event.target.value })} className={`${fieldClassName} min-h-20 resize-y`} placeholder="Ex.: Missas, confissões e avisos da comunidade" />
+              </label> : null}
+              {can.avatar ? <UrlField label="Foto de perfil" value={header.avatarUrl ?? ""} error={errors.avatar} help="Link direto de uma imagem quadrada. Sem foto, mostramos o ícone da igreja." onChange={(value) => setHeader({ avatarUrl: value })} /> : null}
+              {can.cover ? <UrlField label="Imagem de capa" value={header.coverUrl ?? ""} error={errors.cover} help="Em branco, usa a capa da página inicial ou a foto da matriz." onChange={(value) => setHeader({ coverUrl: value })} /> : null}
+              {can.location ? <Switch label="Mostrar cidade e estado" checked={page.header.showLocation} onChange={(value) => setHeader({ showLocation: value })} /> : null}
+            </div>
+          </AdminFormSection>
+
+          <AdminFormSection title="Aparência dos links" description="Valem para os links sem modelo de botão próprio.">
+            <div className="grid gap-5">
+              {can.appearance ? <ChoiceGroup legend="Estilo" value={page.style.appearance} options={appearanceOptions} onChange={(value) => setStyle({ appearance: value })} /> : null}
+              {can.radius ? <ChoiceGroup legend="Arredondamento" value={page.style.radius} options={radiusOptions} onChange={(value) => setStyle({ radius: value })} /> : null}
+              {can.align ? <ChoiceGroup legend="Alinhamento do texto" value={page.style.align} options={[{ value: "start", label: "À esquerda" }, { value: "center", label: "Centralizado" }]} onChange={(value) => setStyle({ align: value })} /> : null}
+              {can.colors ? <div className="grid gap-1">
+                <ColorField label="Cor de fundo" value={style.background ?? null} onChange={(value) => setStyle({ background: value })} />
+                <ColorField label="Cor do texto" value={style.text ?? null} onChange={(value) => setStyle({ text: value })} />
+                <ColorField label="Cor dos ícones" value={style.icon ?? null} onChange={(value) => setStyle({ icon: value })} />
+                <p className="m-0 text-sm text-muted">Automática usa a cor de cada canal e escolhe um texto legível.</p>
+                {contrastIssues.map((issue) => <p key={issue} role="status" className="m-0 text-sm font-semibold text-warning">{issue}</p>)}
+              </div> : null}
+              <div className="grid">
+                {can.icons ? <Switch label="Mostrar ícones" checked={page.style.showIcons} onChange={(value) => setStyle({ showIcons: value })} /> : null}
+                {can.descriptions ? <Switch label="Mostrar descrições" hint="Aparecem nos canais que têm descrição." checked={page.style.showDescriptions} onChange={(value) => setStyle({ showDescriptions: value })} /> : null}
+                {can.domains ? <Switch label="Mostrar domínios" hint="Exibe o site de destino, como instagram.com." checked={page.style.showDomains} onChange={(value) => setStyle({ showDomains: value })} /> : null}
+                {customLinks ? <Switch label="Aplicar também aos links com modelo próprio" hint={`${customLinks} ${customLinks === 1 ? "canal tem" : "canais têm"} um modelo de botão escolhido individualmente e ${customLinks === 1 ? "o mantém" : "o mantêm"} por padrão.`} checked={page.style.overrideLinks} onChange={(value) => setStyle({ overrideLinks: value })} /> : null}
+              </div>
+            </div>
+          </AdminFormSection>
+
+          <AdminFormSection title="Destaques" description="Links destacados ganham cartões maiores.">
+            {can.featured ? <>
+              <ul aria-label="Canais para destacar" className="m-0 list-none divide-y divide-line p-0">
+                {publicLinksOf(links).map((link) => {
+                  const edit = effective(link);
+                  const error = edit.featured && can.featuredImage ? imageUrlError(edit.imageUrl) : undefined;
+                  return <li key={link.id} className="py-1">
+                    <Switch label={<><span className="sr-only">Destacar</span>{" "}{link.title}</>} checked={edit.featured} onChange={(value) => setEdit(link, { featured: value })} />
+                    {edit.featured && can.featuredImage ? <div className="pb-3 pl-8"><UrlField label="Imagem do destaque (opcional)" value={edit.imageUrl} error={error} help="Link direto de uma imagem horizontal." onChange={(value) => setEdit(link, { imageUrl: value })} /></div> : null}
+                  </li>;
+                })}
+              </ul>
+              {!publicLinksOf(links).length ? <p className="m-0 text-sm text-muted">Adicione canais para poder destacá-los.</p> : null}
+              <p className="m-0 mt-3 text-sm text-muted">A ordem segue a lista de canais. <Link to={{ search: "" }} className="font-semibold text-primary underline underline-offset-2">Reordenar canais</Link></p>
+            </> : <p className="m-0 text-sm text-muted">O modelo {template.name} não destaca links. Escolha Destaque ou Mosaico para usar este recurso.</p>}
+          </AdminFormSection>
+
+          <AdminFormSection title="Navegação interna" description="Atalhos para as áreas do Paroquial, apresentados conforme o modelo.">
+            <div className="grid">
+              <Switch label="Mostrar atalhos" checked={page.shortcuts.enabled} onChange={(value) => setShortcuts({ enabled: value })} />
+              {page.shortcuts.enabled ? <div className="grid pl-8">
+                <Switch label="Agenda" hint="Horários de missas e eventos." checked={page.shortcuts.agenda} onChange={(value) => setShortcuts({ agenda: value })} />
+                <Switch label="Igrejas" hint={churches === null || (churches && !churches.length) ? "Oculto no site enquanto o mapa estiver indisponível ou sem igrejas." : "Comunidades, localização e mapa."} checked={page.shortcuts.churches} onChange={(value) => setShortcuts({ churches: value })} />
+                <Switch label="Portal" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
+              </div> : null}
+            </div>
+          </AdminFormSection>
+        </div>
+
+        <LinksPreview
+          tenantSlug={tenantSlug}
+          tenant={tenant}
+          dirty={dirty}
+          churches={churches}
+          draft={{ config: draft.config, links: draftLinks }}
+          published={{ config: tenant.linksPage, links }}
+        />
+      </div>
+      {confirmDiscard ? <DiscardChangesDialog confirmLabel="Descartar alterações" description="Seu rascunho será substituído pela versão publicada." onStay={() => setConfirmDiscard(false)} onLeave={() => {
+        commit(serverDraft);
+        setSaved(false);
+        mutation.reset();
+        setConfirmDiscard(false);
+      }} /> : null}
+    </form>
+  </Shell>;
+}
+
+function Shell({ children, dirty = false }: { children: ReactNode; dirty?: boolean }) {
+  return <AdminPage header={<AdminSectionTabs compact />}>
+    <AdminPageContent width="wide" className="admin-save-content">
+      <UnsavedChanges dirty={dirty} />
+      <div className="w-full min-w-0">
+        <LinksViewTabs active="appearance" />
+        <h1 className="sr-only">Aparência da página de links</h1>
+        {children}
+      </div>
+    </AdminPageContent>
+  </AdminPage>;
+}
+
+function Switch({ label, hint, checked, onChange }: { label: ReactNode; hint?: string; checked: boolean; onChange: (value: boolean) => void }) {
+  const id = useId();
+  // O nome do controle é só o rótulo; a dica entra como descrição.
+  return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm">
+    <input role="switch" type="checkbox" checked={checked} aria-labelledby={`${id}-label`} aria-describedby={hint ? `${id}-hint` : undefined} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+    <span className="min-w-0 flex-1"><span id={`${id}-label`} className="block font-semibold [overflow-wrap:anywhere]">{label}</span>{hint ? <span id={`${id}-hint`} className="mt-0.5 block text-muted">{hint}</span> : null}</span>
+  </label>;
+}
+
+function ChoiceGroup<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  const name = useId();
+  return <fieldset className="m-0 min-w-0 border-0 p-0">
+    <legend className="mb-2 p-0 text-sm font-semibold">{legend}</legend>
+    <div className="flex flex-wrap gap-2">
+      {options.map((option) => <label key={option.value} className="cursor-pointer">
+        <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="peer sr-only" />
+        <span className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-selection/40 peer-checked:border-primary peer-checked:bg-selection peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">{option.label}</span>
+      </label>)}
+    </div>
+  </fieldset>;
+}
+
+function ColorField({ label, value, onChange }: { label: string; value: string | null; onChange: (value: string | null) => void }) {
+  return <div className="flex min-h-11 items-center gap-3">
+    <input type="color" aria-label={label} value={value ?? "#17654d"} onChange={(event) => onChange(event.target.value)} className="size-11 shrink-0 cursor-pointer rounded-lg border border-control-border bg-surface p-1" />
+    <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold">{label}</span><span className="block text-muted">{value ?? "Automática"}</span></span>
+    {value ? <button type="button" onClick={() => onChange(null)} className={buttonClasses.ghost.sm}>Limpar<span className="sr-only"> {label.toLowerCase()}</span></button> : null}
+  </div>;
+}
+
+function UrlField({ label, value, error, help, onChange }: { label: string; value: string; error?: string; help: string; onChange: (value: string) => void }) {
+  const id = useId();
+  return <div>
+    <label htmlFor={id} className={labelClassName}>{label}</label>
+    <input id={id} type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={`${id}-help`} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />
+    <p id={`${id}-help`} role={error ? "alert" : undefined} className={`mb-0 mt-1.5 text-sm ${error ? "font-semibold text-danger" : "text-muted"}`}>{error ?? help}</p>
+  </div>;
+}

@@ -15,6 +15,10 @@ import { createTenantBanner, deleteTenantBanner, getTenantBanners, reorderTenant
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
 import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
 import { AdminSectionTabs } from "./AdminSectionTabs";
+import { LinksAppearancePage } from "./LinksAppearancePage";
+import { LinksViewTabs } from "./LinksViewTabs";
+import { linkRequest } from "./linkRequest";
+import { imageUrlError } from "../../shared/api/linksPage";
 import { HomeCoverEditor } from "./HomeCoverEditor";
 import { DEFAULT_HIGHLIGHT_BACKGROUND, HighlightContent } from "../home/HighlightContent";
 import { getLinkDestination, normalizeLinkUrl, resolveLinkColor, resolveLinkIcon } from "../links/linkPresentation";
@@ -235,7 +239,13 @@ export function AdminHighlightsPage() {
   </AdminPage>;
 }
 
+/** Canais oficiais tem duas visões: a lista de canais e a aparência da página pública de links. */
 export function AdminChannelsPage() {
+  const [params] = useSearchParams();
+  return params.get("aba") === "aparencia" ? <LinksAppearancePage /> : <ChannelsManager />;
+}
+
+function ChannelsManager() {
   const { tenantSlug = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -279,7 +289,7 @@ export function AdminChannelsPage() {
     setEditor("new");
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams, query.isSuccess, links]);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null) return; const url = channelDestination(channelType, form.url); if (!url || !isValidDestination(url)) { setValidationError("Informe um destino válido para este canal."); return; } const input = { ...form, title: form.title.trim(), url }; if (!input.title) return; setValidationError(undefined); if (editor === "new") await createMutation.mutateAsync(input); else await updateMutation.mutateAsync({ id: editor.id, input }); setEditor(null); toast.success(editor === "new" ? "Canal criado" : "Canal atualizado"); }
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null) return; const url = channelDestination(channelType, form.url); if (!url || !isValidDestination(url)) { setValidationError("Informe um destino válido para este canal."); return; } if (imageUrlError(form.imageUrl)) return; const input = { ...form, title: form.title.trim(), url, description: form.description?.trim() || null, imageUrl: form.imageUrl?.trim() || null }; if (!input.title) return; setValidationError(undefined); if (editor === "new") await createMutation.mutateAsync(input); else await updateMutation.mutateAsync({ id: editor.id, input }); setEditor(null); toast.success(editor === "new" ? "Canal criado" : "Canal atualizado"); }
   async function confirmDelete() { if (!deleteItem) return; await deleteMutation.mutateAsync(deleteItem.id); setDeleteItem(null); setEditor(null); toast.success("Canal excluído"); }
   const busy = pending || reorderMutation.isPending;
   const dirty = JSON.stringify(form) !== JSON.stringify(initialForm);
@@ -311,6 +321,7 @@ export function AdminChannelsPage() {
   return <AdminPage header={<AdminSectionTabs compact />}>
     <AdminPageContent width="wide">
       <section className="w-full min-w-0 max-w-2xl lg:max-w-5xl" aria-labelledby="channels-title">
+        <LinksViewTabs active="channels" />
         <SiteCollectionToolbar
           heading={<h1 id="channels-title" className="sr-only lg:not-sr-only lg:m-0 lg:mb-1 lg:font-display lg:text-3xl lg:font-medium">Canais oficiais</h1>}
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando canais…" : query.isError ? "Canais" : visibleCount + (visibleCount === 1 ? " canal visível" : " canais visíveis")}
@@ -347,7 +358,7 @@ export function AdminChannelsPage() {
     </AdminPageContent>
     <AdminFormDialog side open={editor !== null} eyebrow="" title={appearance ? "Aparência do canal" : editor === "new" ? channelType ? channelTypes[channelType].title : "Adicionar canal" : "Editar canal"}
       submitLabel={appearance ? "Concluir aparência" : editor === "new" ? "Criar canal" : "Salvar alterações"} pending={pending} dirty={dirty}
-      submitDisabled={(editor === "new" && !channelType) || (!appearance && editor !== "new" && !dirty)} onClose={() => { setEditor(null); setAppearance(false); }}
+      submitDisabled={(editor === "new" && !channelType) || (!appearance && editor !== "new" && !dirty) || Boolean(imageUrlError(form.imageUrl))} onClose={() => { setEditor(null); setAppearance(false); }}
       onSubmit={event => { if (appearance) { event.preventDefault(); setAppearance(false); } else void submit(event).catch(() => undefined); }}>
       <SaveNotice resource="canal" error={saveError} />
       {editor === "new" && !channelType ? <ChannelTypeSelector onSelect={type => {
@@ -546,7 +557,6 @@ function SaveNotice({ error, resource }: { error: Error | null; resource: "canal
 }
 function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, order }; }
 function getBannerUrlError(value?: string | null) { if (!value?.trim()) return undefined; try { return ["http:", "https:"].includes(new URL(value.trim()).protocol) ? undefined : "Use um endereço que comece com https:// ou http://."; } catch { return "Use um endereço completo, começando com https:// ou http://."; } }
-function linkRequest(item: PublicLink, order: number): UpsertLinkRequest { return { title: item.title, url: item.url, iconKey: item.iconKey, colorKey: item.colorKey, color: item.color, variant: item.variant, order, isActive: item.isActive }; }
 function isValidDestination(value: string) {
   const normalized = normalizeLinkUrl(value);
   if (!normalized || /[\s\\\p{Cc}]/u.test(normalized)) return false;

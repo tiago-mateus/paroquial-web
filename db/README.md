@@ -1,6 +1,6 @@
 # Migrações do Paroquial
 
-A migração `001` do tema já está aplicada no Neon. As propostas `002` a `008` estão preparadas para revisão. Cada uma cria somente tabelas ou índices novos em uma transação. Nenhuma delas carrega dados de demonstração.
+A migração `001` do tema já está aplicada no Neon. As propostas `002` a `009` estão preparadas para revisão. Cada uma cria somente tabelas ou índices novos em uma transação. Nenhuma delas carrega dados de demonstração.
 
 | Migração | Dados cobertos | Pré-requisito |
 | --- | --- | --- |
@@ -11,6 +11,11 @@ A migração `001` do tema já está aplicada no Neon. As propostas `002` a `008
 | `006_parish_access.sql` | Identidade de usuários e vínculo administrativo com cada paróquia | `002` |
 | `007_subscription_requests.sql` | Solicitações recebidas via WhatsApp e acompanhamento do atendimento | `002` |
 | `008_billing_and_onboarding.sql` | Cadastro guiado, documentos legais versionados, aceite e assinaturas do futuro fluxo de pagamento | `002` e `006` |
+| `009_links_page_templates.sql` | Modelos da página de links: coluna `parishes.links_page` e, em `parish_links`, descrição, destaque e imagem | `002` e `003` |
+
+## Modelos da página de links (`009`)
+
+A migração só acrescenta colunas. `parishes.links_page` fica `NULL` nas paróquias existentes, e `NULL` significa "mantenha o modelo Institucional que a página já usava". O `DEFAULT` com o modelo Clássico vale apenas para paróquias inseridas depois, então novas paróquias começam no Clássico sem tocar nas antigas. Em `parish_links`, `description`, `image_url` e `is_featured` são opcionais e não alteram a ordenação nem os modelos de botão (`variant`) já escolhidos. Trocar de modelo só reescreve `links_page`; nenhum canal é apagado. Aplique primeiro numa branch de teste do Neon.
 
 ## Integração posterior
 
