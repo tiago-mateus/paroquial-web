@@ -4,6 +4,7 @@ import { churchAccessByTenant } from "../data/churches";
 import { readDemo, saveDemo } from "../onboardingStore";
 import { tenantSlugError } from "../../shared/lib/tenantSlug";
 const reservedAddresses = new Map<string, string>();
+import { linksPageError } from "../../shared/api/linksPage";
 import type { UpdateTenantRequest } from "../../shared/api/tenants";
 import { baseUrl, tenantNotFound } from "../utils";
 
@@ -52,6 +53,8 @@ export const tenantHandlers = [
     const tenant = findTenantBySlug(String(params.tenantSlug));
     if (!tenant) return HttpResponse.json(tenantNotFound(), { status: 404 });
     const input = await request.json() as UpdateTenantRequest;
+    const invalid = linksPageError(input.linksPage);
+    if (invalid) return HttpResponse.json({ code: "VALIDATION_ERROR", message: invalid }, { status: 422 });
     Object.assign(tenant, input);
     return HttpResponse.json(tenant);
   }),

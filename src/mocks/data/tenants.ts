@@ -1,3 +1,4 @@
+import type { LinksPageConfig } from "../../shared/api/linksPage";
 import type { ConfessionScheduleItem, HomeActionsConfig, HomeHeaderConfig } from "../../shared/api/tenants";
 
 export type MockTenant = {
@@ -12,6 +13,8 @@ export type MockTenant = {
   homeHeader?: HomeHeaderConfig;
   homeActions?: HomeActionsConfig;
   confessionSchedule?: ConfessionScheduleItem[];
+  /** Ausente nas paróquias antigas da demonstração, que mantêm o modelo Institucional. */
+  linksPage?: LinksPageConfig;
   theme: Record<string, unknown>;
 };
 

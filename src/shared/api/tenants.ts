@@ -1,4 +1,5 @@
 import { apiFetch } from "./http";
+import type { LinksPageConfig } from "./linksPage";
 
 export type HomeHeaderConfig = {
   imageUrl?: string | null;
@@ -27,6 +28,8 @@ export type ConfessionScheduleItem = {
 };
 
 export type Tenant = {
+  /** Ausente em paróquias antigas: nesse caso a página de links mantém o modelo Institucional. */
+  linksPage?: LinksPageConfig | null;
   id: string;
   slug: string;
   name: string;
@@ -44,7 +47,7 @@ export function getTenant(tenantSlug: string) {
   return apiFetch<Tenant>(`/api/v1/tenants/${tenantSlug}`);
 }
 
-export type UpdateTenantRequest = Pick<Tenant, "name" | "contato" | "telefone" | "endereco" | "cidade" | "estado" | "homeHeader" | "homeActions" | "confessionSchedule">;
+export type UpdateTenantRequest = Pick<Tenant, "name" | "contato" | "telefone" | "endereco" | "cidade" | "estado" | "homeHeader" | "homeActions" | "confessionSchedule" | "linksPage">;
 
 export function updateTenant(tenantSlug: string, input: UpdateTenantRequest) {
   return apiFetch<Tenant>(`/api/v1/admin/tenants/${tenantSlug}`, {

@@ -1,4 +1,5 @@
 import type { Onboarding } from "../features/subscription/subscription.api";
+import { NEW_PARISH_LINKS_TEMPLATE } from "../shared/api/linksPage";
 import { banners, churches, currentUser, events, publicLinks, tenants } from "./data";
 import { churchAccessByTenant } from "./data/churches";
 import { plans } from "../features/marketing/offer";
@@ -25,7 +26,7 @@ export function readDemo(): DemoState {
   }
   if (memory.status === "active" && memory.registration?.parish && !tenants.some((tenant) => tenant.slug === memory.tenantSlug)) {
     const parish = memory.registration.parish;
-    tenants.push({ id: memory.registration.id, slug: parish.slug, name: parish.name, cidade: parish.city, estado: parish.state, contato: memory.user?.email, theme: {} });
+    tenants.push({ id: memory.registration.id, slug: parish.slug, name: parish.name, cidade: parish.city, estado: parish.state, contato: memory.user?.email, linksPage: { version: 1, template: NEW_PARISH_LINKS_TEMPLATE }, theme: {} });
     churchAccessByTenant[parish.slug] = "premium";
   }
   return memory;

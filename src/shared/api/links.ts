@@ -5,6 +5,12 @@ export type PublicLink = {
   id: string;
   title: string;
   url: string;
+  /** Texto curto opcional exibido pelos modelos que mostram descrições. */
+  description?: string | null;
+  /** Links destacados ganham destaque visual nos modelos que o suportam. */
+  featured?: boolean;
+  /** Imagem opcional do card de um link destacado. */
+  imageUrl?: string | null;
   iconKey?: string | null;
   colorKey?: string | null;
   color?: string | null;
