@@ -1,4 +1,4 @@
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
+import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { launchMode } from "../../shared/launchMode";
 import { Church, CreditCard, ExternalLink, Sparkles } from 'lucide-react';
 import { Link, NavLink, useParams } from 'react-router-dom';
@@ -29,6 +29,6 @@ export function AdminDesktopNavigation() {
         <NavLink to={`${base}/site/status`} className={linkStyle}><ExternalLink size={20} className="shrink-0" aria-hidden="true" />Situação do site</NavLink>
       </div>
     </nav>
-    <div className="shrink-0 border-t border-line p-3 xl:p-4"><Link to={publicParishPath("home", tenantSlug)} className="inline-flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection">Ver site público<ExternalLink size={18} aria-hidden="true" /></Link></div>
+    <div className="shrink-0 border-t border-line p-3 xl:p-4"><Link to={publicParishRootPath(tenantSlug)} className="inline-flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection">Ver site público<ExternalLink size={18} aria-hidden="true" /></Link></div>
   </aside>;
 }

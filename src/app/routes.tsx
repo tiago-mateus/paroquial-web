@@ -35,10 +35,10 @@ export function PublicLayout() {
   return <div className="app-shell min-h-dvh bg-canvas pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] text-ink public-home-theme">
     <Outlet />
     <BottomNavigation variant="public" label="Navegação principal da paróquia" items={[
-      {label:'Início',href:publicParishPath('home', tenantSlug),icon:Home,end:true},
+      {label:'Início',href:publicParishPath('home', tenantSlug),icon:Home},
       {label:'Agenda',href:publicParishPath('calendar', tenantSlug),icon:CalendarDays},
       {label:'Igrejas',href:publicParishPath('churches', tenantSlug),icon:ChurchIcon,onIntent:prepareChurchMap},
-      {label:'Links',href:publicParishPath('links', tenantSlug),icon:Link2},
+      {label:'Links',href:publicParishPath('links', tenantSlug),icon:Link2,end:true},
     ]} />
   </div>;
 }

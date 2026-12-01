@@ -3,6 +3,7 @@ import { matchRoutes, MemoryRouter, Route, Routes, useLocation } from "react-rou
 import { describe, expect, it } from "vitest";
 import { LegacyPublicParishRedirect } from "./routes";
 import { router } from "./router";
+import { matchPublicParishPage, publicParishPath, publicParishRootPath } from "../shared/lib/publicParishRoutes";
 
 function CurrentAddress() {
   const { pathname, search, hash } = useLocation();
@@ -10,22 +11,32 @@ function CurrentAddress() {
 }
 
 describe("rotas públicas da paróquia", () => {
-  it.each(["calendario", "igrejas", "links"])("resolve /%s/{tenant} no layout público", segment => {
+  it.each(["inicio", "calendario", "igrejas"])("resolve /%s/{tenant} no layout público", segment => {
     const matches = matchRoutes(router.routes, `/${segment}/sao-jose`);
     expect(matches?.find(match => match.route.id === "public-parish")?.params.tenantSlug).toBe("sao-jose");
   });
 
-  it("abre o início diretamente na raiz do identificador", () => {
+  it("abre os links diretamente na raiz do identificador", () => {
     const matches = matchRoutes(router.routes, "/sao-jose");
     expect(matches?.find(match => match.route.id === "public-parish")?.params.tenantSlug).toBe("sao-jose");
+    expect(matchPublicParishPage("/sao-jose")).toBe("links");
+    expect(matchPublicParishPage("/inicio/sao-jose")).toBe("home");
+    expect(publicParishRootPath("sao-jose")).toBe("/sao-jose");
+    expect(publicParishPath("home", "sao-jose")).toBe("/inicio/sao-jose");
   });
 
-  it("redireciona /inicio/ preservando consulta e fragmento", async () => {
-    render(<MemoryRouter initialEntries={["/inicio/sao-jose?origem=link#agenda"]}><Routes>
-      <Route path="/inicio/:tenantSlug" element={<LegacyPublicParishRedirect page="home" />} />
+  it("mantém /links/{tenant} como endereço antigo fora do layout público", () => {
+    const matches = matchRoutes(router.routes, "/links/sao-jose");
+    expect(matches?.some(match => match.route.id === "public-parish")).toBe(false);
+    expect(matches?.at(-1)?.route.path).toBe("/links/:tenantSlug");
+  });
+
+  it("redireciona /links/ para a raiz preservando consulta e fragmento", async () => {
+    render(<MemoryRouter initialEntries={["/links/sao-jose?origem=ig#canais"]}><Routes>
+      <Route path="/links/:tenantSlug" element={<LegacyPublicParishRedirect page="links" />} />
       <Route path="/:tenantSlug" element={<CurrentAddress />} />
     </Routes></MemoryRouter>);
-    expect(await screen.findByText("/sao-jose?origem=link#agenda")).toBeInTheDocument();
+    expect(await screen.findByText("/sao-jose?origem=ig#canais")).toBeInTheDocument();
   });
 
   it("prioriza a administração quando o identificador coincide com uma tela pública", () => {

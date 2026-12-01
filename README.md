@@ -92,10 +92,11 @@ Se `BLOB_READ_WRITE_TOKEN` estiver configurada, uma paleta publicada anteriormen
 
 ### Renomear o identificador da paróquia
 
-O início público fica em `/{identificador}`, como `/sao-jose`. As demais telas seguem `/{tela}/{identificador}`:
-`/calendario/sao-jose`, `/igrejas/sao-jose` e `/links/sao-jose`. Os endereços
-antigos redirecionam para as novas rotas, preservando parâmetros de consulta e
-fragmentos. A rota administrativa continua em `/{identificador}/admin`.
+A página de links fica na raiz, em `/{identificador}`, como `/sao-jose`. É o endereço
+para a bio do Instagram. As demais telas seguem `/{tela}/{identificador}`:
+`/inicio/sao-jose`, `/calendario/sao-jose` e `/igrejas/sao-jose`. Os endereços
+antigos, inclusive `/links/sao-jose`, redirecionam para as novas rotas, preservando
+parâmetros de consulta e fragmentos. A rota administrativa continua em `/{identificador}/admin`.
 
 O painel oferece a alteração em Paróquia → Dados e contato → Endereço do site.
 A API exige sessão administrativa e origem autorizada no PUT

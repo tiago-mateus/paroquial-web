@@ -10,7 +10,7 @@ import { PublicHomePage } from "../features/home/PublicHomePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { PublicLinksPage } from "../features/links/PublicLinksPage";
 import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
-import { legacyParishPattern, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
+import { legacyParishPatterns, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
 import { LandingPage } from "../features/marketing/LandingPage";
 import { SignupPage } from "../features/subscription/SignupPage";
 import { PaymentStatusPage } from "../features/subscription/PaymentStatusPage";
@@ -67,7 +67,7 @@ const routes = [
     element: <PublicLayout />,
     children: publicParishPages.map(page => ({ path: publicParishPattern(page), element: publicPages[page] })),
   },
-  ...publicParishPages.map(page => ({ path: legacyParishPattern(page), element: <LegacyPublicParishRedirect page={page} /> })),
+  ...publicParishPages.flatMap(page => legacyParishPatterns(page).map(path => ({ path, element: <LegacyPublicParishRedirect page={page} /> }))),
 ];
 
 export const router = createBrowserRouter(routes.map(route => ({ ...route, errorElement: <RouteErrorPage /> })));

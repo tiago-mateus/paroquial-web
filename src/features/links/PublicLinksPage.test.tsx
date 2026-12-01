@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -24,11 +24,28 @@ describe("PublicLinksPage", () => {
     expect(screen.queryByRole("button", { name: /Confissões/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Canal desativado")).not.toBeInTheDocument();
 
-    const links = screen.getAllByRole("link");
+    const links = within(screen.getByRole("list")).getAllByRole("link");
     expect(links[0]).toHaveAccessibleName("Site oficial (abre em nova aba)");
     expect(links[0]).toHaveAttribute("href", "https://paroquiasantoantonio.org.br");
     expect(screen.getByRole("link", { name: "E-mail" })).toHaveAttribute("href", "mailto:secretaria@paroquia.org.br");
     expect(screen.getByRole("link", { name: "Telefone" })).toHaveAttribute("href", "tel:+551133332211");
+  });
+
+  it("indica que há mais da paróquia além dos links", async () => {
+    renderPage("sao-jose");
+
+    const nav = await screen.findByRole("navigation", { name: "Veja também" });
+    expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/calendario/sao-jose");
+    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/inicio/sao-jose");
+    expect(await within(nav).findByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/igrejas/sao-jose");
+  });
+
+  it("não oferece o atalho de igrejas quando o mapa está bloqueado", async () => {
+    renderPage("nossa-senhora");
+
+    const nav = await screen.findByRole("navigation", { name: "Veja também" });
+    await waitFor(() => expect(within(nav).queryByRole("link", { name: /Igrejas/ })).not.toBeInTheDocument());
+    expect(within(nav).getByRole("link", { name: /Agenda/ })).toBeInTheDocument();
   });
 
   it("registra uma tentativa de clique sem bloquear o destino", async () => {
@@ -72,8 +89,8 @@ function renderPage(tenantSlug: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`/links/${tenantSlug}`]}>
-        <Routes><Route path="/links/:tenantSlug" element={<PublicLinksPage />} /></Routes>
+      <MemoryRouter initialEntries={[`/${tenantSlug}`]}>
+        <Routes><Route path="/:tenantSlug" element={<PublicLinksPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );

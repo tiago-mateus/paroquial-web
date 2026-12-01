@@ -10,6 +10,7 @@ import { PublicPageCover, PublicPageCoverSkeleton } from "../../shared/component
 import { SkeletonStatus } from "../../shared/components/PublicSkeleton";
 import { EmptyState, ErrorState } from "../../shared/components/PageState";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
+import { ParishShortcuts } from "./ParishShortcuts";
 import { PublicLinkCard, PublicLinkCardSkeleton } from "./PublicLinkCard";
 import { normalizeLinkUrl } from "./linkPresentation";
 
@@ -44,7 +45,8 @@ export function PublicLinksPage() {
         headerConfig={tenantQuery.data.homeHeader}
         fallbackImageUrl={coverImage}
       />
-      <section className={linksSectionLayout} aria-labelledby="public-links-heading">
+      <ParishShortcuts tenantSlug={tenantSlug} className={linksSectionLayout} />
+      <section className="mx-auto mt-4 max-w-4xl px-5 sm:px-6" aria-labelledby="public-links-heading">
         {linksQuery.isLoading ? (
           <LinksGridSkeleton />
         ) : linksQuery.isError ? (

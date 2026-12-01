@@ -1,4 +1,4 @@
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
+import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -48,10 +48,10 @@ export function AdminTenantAddress({ tenantSlug, disabled = false }: { tenantSlu
         <label className={labelClassName} htmlFor="tenant-address">Identificador da paróquia</label>
         <input id="tenant-address" value={slug} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" onChange={event => { setSlug(event.target.value); setReview(false); mutation.reset(); }} aria-invalid={Boolean((changed && invalid) || error)} aria-describedby="tenant-address-help tenant-address-preview tenant-address-error" className={fieldClassName} />
         <p id="tenant-address-help" className="mb-0 mt-2 text-sm leading-6 text-muted">Exemplo: sao-jose. Use letras minúsculas, números e hífens.</p>
-        <p id="tenant-address-preview" className="mb-0 mt-2 break-all text-sm text-muted">Novo endereço: <strong className="text-ink">{publicParishPath("home", slug || "identificador")}</strong></p>
+        <p id="tenant-address-preview" className="mb-0 mt-2 break-all text-sm text-muted">Novo endereço: <strong className="text-ink">{publicParishRootPath(slug || "identificador")}</strong></p>
         <p id="tenant-address-error" role={(changed && invalid) || error ? "alert" : undefined} className="mb-0 mt-2 text-sm text-danger">{changed && invalid ? invalid : error}</p>
         {disabled ? <p className="mb-0 mt-2 text-sm text-muted">Salve os dados acima antes de alterar o endereço.</p> : null}
-        {review ? <div className="mt-4 rounded-xl border border-line bg-canvas p-4"><h3 className="m-0 text-base font-semibold">Confirmar novo endereço?</h3><p className="mb-0 mt-2 break-words text-sm leading-6 text-muted">De <span className="break-all">{publicParishPath("home", tenantSlug)}</span> para <strong className="break-all text-ink">{publicParishPath("home", slug)}</strong>. Seus dados serão preservados e você será levado ao novo painel. Atualize os links que divulga à comunidade.</p></div> : null}
+        {review ? <div className="mt-4 rounded-xl border border-line bg-canvas p-4"><h3 className="m-0 text-base font-semibold">Confirmar novo endereço?</h3><p className="mb-0 mt-2 break-words text-sm leading-6 text-muted">De <span className="break-all">{publicParishRootPath(tenantSlug)}</span> para <strong className="break-all text-ink">{publicParishRootPath(slug)}</strong>. Seus dados serão preservados e você será levado ao novo painel. Atualize os links que divulga à comunidade.</p></div> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           {review ? <button type="button" onClick={() => { setReview(false); mutation.reset(); }} className={buttonClasses.secondary.md}>Voltar</button> : null}
           <button type="submit" disabled={!changed || Boolean(invalid) || disabled || mutation.isPending} className={buttonClasses.primary.md}>{mutation.isPending ? "Alterando…" : review ? "Confirmar novo endereço" : "Revisar alteração"}</button>
