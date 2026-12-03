@@ -45,7 +45,13 @@ export function PublicCalendarPage() {
   useDocumentTitle("Agenda", tenantQuery.data?.name);
 
   useEffect(() => {
-    if (dateParam !== selectedKey) setSearchParams({ date: selectedKey }, { replace: true });
+    if (dateParam !== selectedKey) {
+      setSearchParams(current => {
+        const next = new URLSearchParams(current);
+        next.set("date", selectedKey);
+        return next;
+      }, { replace: true });
+    }
   }, [dateParam, selectedKey, setSearchParams]);
 
   useEffect(() => {
@@ -81,7 +87,11 @@ export function PublicCalendarPage() {
 
   const selectDate = (date: Date) => {
     setCalendarCursor(null);
-    setSearchParams({ date: toDateKey(date) });
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.set("date", toDateKey(date));
+      return next;
+    });
   };
   const closeDetails = useCallback(() => setSelectedEvent(null), []);
   const isTodaySelected = isSameDay(selectedDate, today);

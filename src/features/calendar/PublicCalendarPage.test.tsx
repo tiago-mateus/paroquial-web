@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handlers } from "../../mocks/handlers";
 import { toDateKey } from "./calendar.utils";
@@ -16,6 +16,18 @@ beforeEach(() => sessionStorage.removeItem("paroquial-public-calendar-view"));
 afterEach(() => { server.resetHandlers(); vi.useRealTimers(); });
 
 describe("PublicCalendarPage", () => {
+  it("preserva a origem da demonstração ao preencher e trocar a data", () => {
+    renderCalendar("", "&origem=demonstracao");
+    const location = screen.getByRole("status", { name: "Endereço atual" });
+    const before = location.textContent;
+    expect(before).toMatch(/date=\d{4}-\d{2}-\d{2}&origem=demonstracao/);
+    fireEvent.click(screen.getByRole("button", { name: "Próxima semana" }));
+    const dates = within(screen.getByRole("grid", { name: "Calendário semanal" })).getAllByRole("button");
+    fireEvent.click(dates[0]);
+    expect(location).toHaveTextContent(/date=\d{4}-\d{2}-\d{2}&origem=demonstracao/);
+    expect(location.textContent).not.toBe(before);
+  });
+
   it("mostra a agenda do dia e abre os detalhes de um evento", async () => {
     renderCalendar();
 
@@ -78,15 +90,19 @@ describe("PublicCalendarPage", () => {
   });
 });
 
-function renderCalendar(date = toDateKey(new Date())) {
+function CalendarAddress() {
+  return <output aria-label="Endereço atual">{useLocation().search}</output>;
+}
+
+function renderCalendar(date = toDateKey(new Date()), query = "") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const path = `/calendario/sao-jose?date=${date}`;
+  const path = `/calendario/sao-jose?date=${date}${query}`;
 
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/calendario/:tenantSlug" element={<PublicCalendarPage />} />
+          <Route path="/calendario/:tenantSlug" element={<><PublicCalendarPage />{query ? <CalendarAddress /> : null}</>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

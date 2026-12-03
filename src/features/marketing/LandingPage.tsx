@@ -38,11 +38,11 @@ const questions = [
   ],
   [
     "Como funciona a contratação?",
-    launchMode ? "Escolha o plano, informe os dados da paróquia e envie a solicitação pelo WhatsApp. A confirmação é combinada na conversa." : "Escolha o plano, crie sua conta e informe os dados da paróquia. Depois de revisar, continue para o pagamento na plataforma. O acesso é preparado após a confirmação, e você pode retomar pelo login.",
+    launchMode ? "Escolha o plano, preencha e revise os dados. Depois, abra o WhatsApp e envie a mensagem se quiser seguir. A solicitação não gera cobrança. A confirmação e o pagamento são combinados com o atendimento." : "Escolha o plano, crie sua conta e informe os dados da paróquia. Depois de revisar, continue para o pagamento na plataforma. O acesso é preparado após a confirmação, e você pode retomar pelo login.",
   ],
   [
     "Como conhecer o Paroquial antes de escolher?",
-    "Veja o fluxo de demonstração nesta página e converse pelo WhatsApp para solicitar uma apresentação. A mensagem já identifica o plano de seu interesse; você pode editá-la antes de enviar.",
+    "Explore a demonstração nesta página ou peça uma apresentação pelo WhatsApp antes de escolher um plano.",
   ],
   [
     "A assinatura inclui recebimento de doações?",
@@ -53,10 +53,11 @@ const questions = [
 export function LandingPage() {
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>("premium");
   const selectedPlan = plans.find((plan) => plan.id === selectedPlanId)!;
-  const contactHref = subscriptionHref("monthly", selectedPlanId, "demo");
+  const contactHref = subscriptionHref("monthly", undefined, "demo");
   useEffect(() => {
     const previous = document.title;
     document.title = "Paroquial — Agenda e site para paróquias";
+    if (window.location.hash === "#planos") document.getElementById("planos")?.scrollIntoView();
     return () => {
       document.title = previous;
     };
@@ -121,11 +122,11 @@ export function LandingPage() {
                   Publique missas, confissões e avisos em um só lugar. Os fiéis consultam os horários e os locais pelo navegador, sem instalar aplicativo.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-                  <a className={LANDING_PRIMARY + " max-sm:w-full"} href="#planos">
-                    Ver planos <ArrowRight size={18} aria-hidden="true" />
+                  <a className={LANDING_PRIMARY + " max-sm:w-full"} href="#demonstracao">
+                    Ver uma paróquia funcionando <ArrowDown size={16} aria-hidden="true" />
                   </a>
-                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#demonstracao">
-                    Ver demonstração <ArrowDown size={16} aria-hidden="true" />
+                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#planos">
+                    Comparar planos <ArrowRight size={18} aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -188,7 +189,7 @@ export function LandingPage() {
                   Escolha um plano para a sua paróquia
                 </h2>
                 <p className="mt-5 max-w-[48ch] text-lg leading-8 text-muted">
-                  Comece pelo cadastro ou fale com a gente para decidir qual plano atende à sua secretaria.
+                  {launchMode ? "Revise seus dados e depois envie a mensagem pelo WhatsApp. A confirmação e o pagamento são combinados com o atendimento. Você também pode pedir uma demonstração antes de escolher." : "Comece pelo cadastro ou fale com a gente para decidir qual plano atende à sua secretaria."}
                 </p>
               </div>
               <div className="min-w-0">
@@ -212,7 +213,7 @@ export function LandingPage() {
                     </option>
                   ))}
                 </select>
-                <Link to={`/assinar?plano=${selectedPlanId}`} className={`${LANDING_PRIMARY} mt-4 w-full`}>Assinar {selectedPlan.name}<ArrowRight size={18} aria-hidden="true" /></Link>
+                <Link to={`/assinar?plano=${selectedPlanId}`} className={`${LANDING_PRIMARY} mt-4 w-full`}>{launchMode ? "Solicitar" : "Assinar"} {selectedPlan.name}<ArrowRight size={18} aria-hidden="true" /></Link>
                 {contactHref ? (
                   <>
                     <a
@@ -231,11 +232,6 @@ export function LandingPage() {
                         aria-hidden="true"
                       />
                     </a>
-                    <p className="mt-3 text-sm leading-6 text-muted">
-                      A conversa começa com seu interesse no plano{" "}
-                      {selectedPlan.name}. Você pode editar a mensagem antes de
-                      enviar.
-                    </p>
                   </>
                 ) : (
                   <p

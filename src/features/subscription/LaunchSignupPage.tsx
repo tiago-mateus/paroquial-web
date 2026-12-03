@@ -1,7 +1,8 @@
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { flushSync } from "react-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { money, plans } from "../marketing/offer";
@@ -67,9 +68,9 @@ export function LaunchSignupPage() {
       return;
     }
     const next = Object.fromEntries(result.error.issues.map(issue => [issue.path[0], issue.message]));
-    setErrors(next);
-    const first = result.error.issues[0]?.path[0];
-    if (first) document.getElementById("launch-" + String(first))?.focus();
+    const form = event.currentTarget;
+    flushSync(() => setErrors(next));
+    form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }
 
   const details = review ? [
@@ -86,8 +87,13 @@ export function LaunchSignupPage() {
   const whatsapp = "https://wa.me/5585992180534?text=" + encodeURIComponent(message);
 
   return <SubscriptionShell compact signedIn>
-    <h1 key={review ? "review" : "form"} ref={element => { if (review) element?.focus(); }} tabIndex={-1} className="m-0 font-display text-3xl tracking-tight">{review ? "Revise sua solicitação" : "Solicite sua assinatura"}</h1>
-    <p className="mb-6 mt-2 text-muted">{review ? "Confira os dados. O WhatsApp abrirá com a mensagem pronta para você enviar." : "Escolha o plano e informe os dados da paróquia para continuar pelo WhatsApp."}</p>
+    <h1 id="launch-title" key={review ? "review" : "form"} ref={element => { if (review) element?.focus(); }} tabIndex={-1} className="m-0 font-display text-3xl tracking-tight">{review ? "Revise sua solicitação" : "Solicite sua assinatura"}</h1>
+    <p className="mb-2 mt-2 text-muted">{review ? "Confira os dados. Ao continuar, o WhatsApp abrirá com uma mensagem que você pode editar e enviar." : "Escolha um plano, preencha os dados e revise a solicitação antes de abrir o WhatsApp."}</p>
+    <p className="mb-2 mt-0 text-muted">A solicitação não gera cobrança. A confirmação e o pagamento são combinados com o atendimento.</p>
+    <div className="mb-4 flex flex-wrap gap-x-4 text-sm font-semibold text-primary">
+      <Link to="/termos" className="inline-flex min-h-11 items-center underline">Termos</Link>
+      <Link to="/privacidade" className="inline-flex min-h-11 items-center underline">Privacidade</Link>
+    </div>
     {review ? <>
       <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
         {details.map(([label, value]) => <div key={label} className="py-2.5">
@@ -95,9 +101,11 @@ export function LaunchSignupPage() {
           <dd className="m-0 break-words font-semibold">{value}</dd>
         </div>)}
       </dl>
-      <p className="my-4 text-sm text-muted">O envio inicia o atendimento. A confirmação da assinatura será combinada na conversa.</p>
-      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={bigButtonClass + " text-center"}><MessageCircle size={20} aria-hidden="true" className="shrink-0" />Confirmar e solicitar assinatura<span className="sr-only"> (abre o WhatsApp em nova aba)</span></a>
-      <button type="button" onClick={() => setReview(null)} className={outlineClass + " mt-3 w-full"}>Editar dados</button>
+      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={bigButtonClass + " mt-4 text-center"}><MessageCircle size={20} aria-hidden="true" className="shrink-0" />Abrir WhatsApp<span className="sr-only"> (em nova aba)</span></a>
+      <button type="button" onClick={() => {
+        flushSync(() => setReview(null));
+        document.getElementById("launch-title")?.focus();
+      }} className={outlineClass + " mt-3 w-full"}>Editar dados</button>
     </> : <form noValidate onSubmit={submit}>
       <FormField id="launch-plan" label="Plano mensal">
         <SignupSelect id="launch-plan" label="Plano mensal" value={draft.plan} options={planOptions} onChange={value => change("plan", value)} />
@@ -135,9 +143,11 @@ export function LaunchSignupPage() {
 
   function input(key: Exclude<keyof Draft, "plan" | "state">, label: string, type: string, autoComplete: string, maxLength: number) {
     const id = "launch-" + key;
-    return <FormField id={id} label={label} error={errors[key]}>
+    const hint = key === "slug" ? "Digite só o identificador. Por exemplo, minha-paroquia para paroquial.app/minha-paroquia." : undefined;
+    const description = [hint && id + "-hint", errors[key] && id + "-error"].filter(Boolean).join(" ");
+    return <FormField id={id} label={label} error={errors[key]} hint={hint}>
       <input id={id} className={fieldClass} type={type} autoComplete={autoComplete} maxLength={maxLength} required value={draft[key]}
-        aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? id + "-error" : undefined}
+        aria-invalid={Boolean(errors[key])} aria-describedby={description || undefined}
         onChange={event => { if (key === "slug") setEditedSlug(true); change(key, event.target.value); }} />
     </FormField>;
   }

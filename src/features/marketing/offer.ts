@@ -67,25 +67,26 @@ export function subscriptionHref(
   try {
     const url = new URL(offer.subscriptionUrl);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const plan = plans.find((item) => item.id === planId);
+    const plan = intent === "subscription" ? plans.find((item) => item.id === planId) : undefined;
     if (
       ["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname)
     ) {
       const request =
         intent === "demo"
-          ? "Quero conhecer uma demonstração do Paroquial."
+          ? "Olá! Gostaria de conhecer o Paroquial e entender qual plano atende à nossa paróquia."
           : "Quero conhecer as condições de assinatura do Paroquial.";
       const interest = plan
         ? ` Tenho interesse no plano ${plan.name}, por ${money(plan.monthly)}/mês.`
         : "";
-      const existing = url.searchParams.get("text")?.trim();
+      const existing = intent === "subscription" ? url.searchParams.get("text")?.trim() : undefined;
       url.searchParams.set(
         "text",
         [existing, request + interest].filter(Boolean).join("\n"),
       );
     } else {
       url.searchParams.set("period", period);
-      if (planId) url.searchParams.set("plan", planId);
+      if (plan) url.searchParams.set("plan", plan.id);
+      if (intent === "demo") url.searchParams.delete("plan");
       if (intent === "demo") url.searchParams.set("intent", "demo");
     }
     return url.toString();
