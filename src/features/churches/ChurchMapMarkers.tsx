@@ -1,26 +1,30 @@
-import { divIcon, latLngBounds, type LatLngTuple, type Marker as LeafletMarker } from "leaflet";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { divIcon, latLngBounds, type LatLngTuple } from "leaflet";
+import { Church } from "lucide-react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Marker, Tooltip, useMap } from "react-leaflet";
 import type { PublicChurch } from "../../shared/api/churches";
-import { churchPinAnchor, churchPinHeight, churchPinHtml, churchPinPopupAnchor, churchPinSize, type ChurchPinType } from "./churchMarkerIcons";
-
-function makeChurchPin(type: ChurchPinType) {
-  return divIcon({ className: "church-map-div-icon", html: churchPinHtml(type), iconSize: [churchPinSize, churchPinHeight], iconAnchor: churchPinAnchor, popupAnchor: churchPinPopupAnchor });
-}
-
-const pins = { matriz: makeChurchPin("matriz"), capela: makeChurchPin("capela"), comunidade: makeChurchPin("comunidade") };
+import { churchPinAnchor, churchPinHeight, churchPinOutline, churchPinPopupAnchor, churchPinSize } from "./churchMarkerIcons";
 
 function ChurchPin({ church, selected, onSelect }: { church: PublicChurch; selected: boolean; onSelect: (church: PublicChurch) => void }) {
-  const markerRef = useRef<LeafletMarker>(null);
+  const { icon, content } = useMemo(() => {
+    const content = document.createElement("span");
+    const icon = divIcon({ className: "church-map-div-icon", html: content, iconSize: [churchPinSize, churchPinHeight], iconAnchor: churchPinAnchor, popupAnchor: churchPinPopupAnchor });
+    return { icon, content };
+  }, []);
   const type = church.tipo === "matriz" || church.tipo === "comunidade" ? church.tipo : "capela";
   const label = { matriz: "Matriz", capela: "Capela", comunidade: "Comunidade" }[type];
 
-  // Keep the same DOM element on selection so the visual can transition around the fixed anchor.
-  useEffect(() => {
-    markerRef.current?.getElement()?.querySelector(".church-map-pin")?.classList.toggle("church-map-marker--selected", selected);
-  }, [selected, type]);
-
-  return <Marker ref={markerRef} position={[church.latitude, church.longitude]} title={church.nome} alt={`${church.nome} — ${label}`} zIndexOffset={selected ? 1000 : type === "matriz" ? 500 : 0} icon={pins[type]} eventHandlers={{ click: (event) => { event.target.closeTooltip(); onSelect(church); } }}>
+  return <Marker position={[church.latitude, church.longitude]} title={church.nome} alt={`${church.nome} — ${label}`} zIndexOffset={selected ? 1000 : type === "matriz" ? 500 : 0} icon={icon} eventHandlers={{ click: (event) => { event.target.closeTooltip(); onSelect(church); } }}>
+    {createPortal(
+      <span data-marker-type={type} className={`church-map-pin${selected ? " church-map-marker--selected" : ""}`} aria-hidden="true">
+        <span className="church-map-pin-visual">
+          <Church className="church-map-marker" size={selected ? 23 : 16} strokeWidth={selected ? 1.8 : 1.25} />
+          <svg className="church-map-pin-shape" viewBox="0 0 34 40"><path d={churchPinOutline} /></svg>
+        </span>
+      </span>,
+      content,
+    )}
     <Tooltip direction="top" offset={churchPinPopupAnchor} opacity={1}>{church.nome}</Tooltip>
   </Marker>;
 }

@@ -198,6 +198,16 @@
     stroke-width: 1.8px;
   }
 
+  /* SVG vector-effect does not cancel the scale on the surrounding HTML element. */
+  .church-map-pin:not(.church-map-marker--selected) .church-map-marker {
+    width: calc(16px / var(--pin-scale));
+    height: calc(16px / var(--pin-scale));
+  }
+
+  .church-map-pin:not(.church-map-marker--selected) .church-map-marker > path {
+    stroke-width: calc(1.25px / var(--pin-scale));
+  }
+
   /* Selected keeps the type's fill and icon; a gold outline and a deeper shadow mark the choice. */
   .church-map-pin.church-map-marker--selected {
     --marker-outline: var(--color-accent);
