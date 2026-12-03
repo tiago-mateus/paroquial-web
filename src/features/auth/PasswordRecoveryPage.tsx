@@ -1,12 +1,20 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Church, KeyRound } from "lucide-react";
 import { apiFetch } from "../../shared/api/http";
 import { Failure, fieldClass, FormField, primaryClass, secondaryClass } from "../subscription/SubscriptionShell";
 import { DemoResetButton } from "../subscription/DemoResetButton";
 
 export function PasswordRecoveryPage({ reset = false }: { reset?: boolean }) {
-  const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token")
+    ?? new URLSearchParams(location.search).get("token"));
+  useEffect(() => {
+    if (reset && token && (location.hash || location.search)) {
+      void navigate(location.pathname, { replace: true });
+    }
+  }, [location.hash, location.pathname, location.search, navigate, reset, token]);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -19,7 +27,7 @@ export function PasswordRecoveryPage({ reset = false }: { reset?: boolean }) {
     if (reset && value.length < 10) { setError("Use pelo menos 10 caracteres na nova senha."); return; }
     inFlight.current = true; setPending(true); setError("");
     try {
-      await apiFetch(`/api/v1/auth/password/${reset ? "reset" : "forgot"}`, { method: "POST", body: JSON.stringify(reset ? { token: params.get("token"), password: value } : { email: value.trim() }) });
+      await apiFetch(`/api/v1/auth/password/${reset ? "reset" : "forgot"}`, { method: "POST", body: JSON.stringify(reset ? { token, password: value } : { email: value.trim() }) });
       setValue(""); setDone(true);
     } catch { setError(reset ? "Não foi possível redefinir a senha. O link pode ter expirado. Solicite um novo link de recuperação." : "Não foi possível solicitar a recuperação agora. Tente novamente."); }
     finally { inFlight.current = false; setPending(false); }
@@ -34,7 +42,7 @@ export function PasswordRecoveryPage({ reset = false }: { reset?: boolean }) {
       <Link to="/#planos" className={`${secondaryClass} mb-8 px-0`}><ArrowLeft size={17} aria-hidden="true" />Ver planos</Link>
       <KeyRound size={32} strokeWidth={1.5} className="mb-7 text-primary" aria-hidden="true" />
       <h1 className="m-0 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">{reset ? "Crie uma nova senha" : "Recupere seu acesso"}</h1><p className="mb-7 mt-4 text-base leading-7 text-muted" role={done ? "status" : undefined}>{done ? reset ? "Senha atualizada. Entre novamente para continuar." : "Se existir uma conta com este e-mail, você receberá as instruções de recuperação." : reset ? "Escolha uma senha com pelo menos 10 caracteres." : "Informe o e-mail usado no cadastro. Enviaremos um link para criar outra senha."}</p><Failure message={error} />
-    {!done ? reset && !params.get("token") ? <Link to="/recuperar-senha" className={primaryClass}>Solicitar link de recuperação</Link> : <form onSubmit={submit} aria-busy={pending} className="mt-6"><FormField id="recovery-value" label={reset ? "Nova senha" : "E-mail"}><input id="recovery-value" className={`${fieldClass} border-control-border`} type={reset ? "password" : "email"} autoComplete={reset ? "new-password" : "email"} required minLength={reset ? 10 : undefined} disabled={pending} value={value} onChange={(event) => setValue(event.target.value)} /></FormField><button type="submit" className={`${primaryClass} w-full`} disabled={pending}>{pending ? "Enviando…" : reset ? "Salvar nova senha" : "Enviar link de recuperação"}</button></form> : null}
+    {!done ? reset && !token ? <Link to="/recuperar-senha" className={primaryClass}>Solicitar link de recuperação</Link> : <form onSubmit={submit} aria-busy={pending} className="mt-6"><FormField id="recovery-value" label={reset ? "Nova senha" : "E-mail"}><input id="recovery-value" className={`${fieldClass} border-control-border`} type={reset ? "password" : "email"} autoComplete={reset ? "new-password" : "email"} required minLength={reset ? 10 : undefined} maxLength={reset ? 128 : 254} disabled={pending} value={value} onChange={(event) => setValue(event.target.value)} /></FormField><button type="submit" className={`${primaryClass} w-full`} disabled={pending}>{pending ? "Enviando…" : reset ? "Salvar nova senha" : "Enviar link de recuperação"}</button></form> : null}
     {done && !reset && demo ? <Link to="/redefinir-senha?token=demo-reset" className={`${secondaryClass} mt-3 block w-fit`}>Abrir recuperação de demonstração (sem envio de e-mail)</Link> : null}
     {error && reset ? <Link to="/recuperar-senha" className={`${secondaryClass} mt-3 block w-fit`}>Solicitar novo link</Link> : null}
     <Link to="/login?continuar=assinatura" className={`${secondaryClass} mt-4 block w-fit`}>Voltar para entrar</Link>

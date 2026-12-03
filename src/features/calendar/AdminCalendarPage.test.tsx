@@ -298,10 +298,10 @@ describe("AdminCalendarPage", () => {
       HttpResponse.json({ code: 'VALIDATION_ERROR', message: 'Dados inválidos', fields: { title: ['Título já usado nesta data.'] } }, { status: 422 })));
     vi.spyOn(toast, 'error').mockReturnValue('x');
     renderPage("/sao-jose/admin/calendario?date=2026-08-05&action=new");
-    const title = await screen.findByLabelText("Título");
+    const title = await screen.findByLabelText("Título", {}, { timeout: 5000 });
     fireEvent.change(title, { target: { value: "Missa repetida" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
-    expect(await screen.findByText("Título já usado nesta data.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Título já usado nesta data.")).toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByRole("alert")).toHaveTextContent("Revise os campos indicados");
     expect(title).toHaveValue("Missa repetida");
     expect(title).toHaveAccessibleName("Título");

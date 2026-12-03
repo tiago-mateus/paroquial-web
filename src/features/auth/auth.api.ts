@@ -1,24 +1,56 @@
 import { z } from 'zod';
 import { apiFetch } from '../../shared/api/http';
 
-import { launchMode } from "../../shared/launchMode";
+import { freemiumEnabled, launchMode } from "../../shared/launchMode";
 
 const launchSessionPath = "/api/launch-session";
 const sessionSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   adminTenants: z.array(z.object({ id: z.string(), slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), name: z.string(), role: z.string() })),
+  emailVerified: z.boolean().optional(),
   onboardingRequired: z.boolean().optional(),
 });
 
 export type LoginSession = z.infer<typeof sessionSchema>;
-export const getSession = () => apiFetch<unknown>(launchMode ? launchSessionPath : '/api/v1/auth/me').then(sessionSchema.parse);
-
-export async function login(email: string, password: string): Promise<LoginSession> {
-  const response = await apiFetch<unknown>(launchMode ? launchSessionPath : '/api/v1/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
-  return sessionSchema.parse(response);
+export async function getSession(): Promise<LoginSession> {
+  if (!freemiumEnabled || !launchMode) {
+    return apiFetch<unknown>(launchMode ? launchSessionPath : "/api/v1/auth/me").then(sessionSchema.parse);
+  }
+  try {
+    return await apiFetch<unknown>("/api/v1/auth/me").then(sessionSchema.parse);
+  } catch (error) {
+    if (errorCode(error) !== "UNAUTHORIZED") throw error;
+    try {
+      return await apiFetch<unknown>(launchSessionPath).then(sessionSchema.parse);
+    } catch (legacyError) {
+      if (errorCode(legacyError) === "AUTH_UNAVAILABLE") throw error;
+      throw legacyError;
+    }
+  }
 }
 
-export const logoutLaunch = () => apiFetch<void>(launchSessionPath, { method: "DELETE" });
+function errorCode(error: unknown) {
+  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
+}
+
+export async function login(email: string, password: string): Promise<LoginSession> {
+  const request = (path: string) => apiFetch<unknown>(path, {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  }).then(sessionSchema.parse);
+  if (!launchMode) return request("/api/v1/auth/login");
+  if (!freemiumEnabled) return request(launchSessionPath);
+  try {
+    return await request("/api/v1/auth/login");
+  } catch (error) {
+    if (!["INVALID_CREDENTIALS", "VALIDATION_ERROR"].includes(errorCode(error))) throw error;
+    try {
+      return await request(launchSessionPath);
+    } catch (legacyError) {
+      if (errorCode(legacyError) === "AUTH_UNAVAILABLE") throw error;
+      throw legacyError;
+    }
+  }
+}
+
+export const logoutLaunch = () => apiFetch<void>(freemiumEnabled ? "/api/v1/auth/session" : launchSessionPath, { method: "DELETE" });

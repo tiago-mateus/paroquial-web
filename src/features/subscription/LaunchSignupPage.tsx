@@ -5,6 +5,8 @@ import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
+import { commercialCycles, commercialPrice } from "../marketing/commercialCatalog";
+import { useCommercialCatalog } from "../marketing/catalog.api";
 import { money, plans } from "../marketing/offer";
 import { planIdSchema, parishSchema, suggestSlug } from "./subscription.api";
 import { sortedStates, stateLabel } from "./signupFormat";
@@ -18,7 +20,7 @@ const requestSchema = parishSchema.extend({
   email: z.string().trim().email("Informe um e-mail válido.").max(254),
   phone: z.string().trim().regex(/^\+?[\d ().-]{10,25}$/, "Informe um telefone com DDD.")
     .refine(value => /^\d{10,15}$/.test(value.replace(/\D/g, "")), "Informe um telefone com DDD."),
-  plan: planIdSchema,
+  plan: planIdSchema.or(z.literal("free")),
 });
 
 type Draft = z.infer<typeof requestSchema>;
@@ -37,17 +39,25 @@ function addressSuggestions(name: string, city: string) {
   return [...new Set(options.map(option => option.slice(0, 64)))];
 }
 
-export function LaunchSignupPage() {
-  useDocumentTitle("Solicitar assinatura", "Paroquial");
+export function LaunchSignupPage({ commercial = false }: { commercial?: boolean }) {
+  useDocumentTitle(commercial ? "Registrar interesse" : "Solicitar assinatura", "Paroquial");
+  const { plans: commercialPlans } = useCommercialCatalog();
   const [params] = useSearchParams();
+  const cycle = z.enum(commercialCycles).catch("monthly").parse(params.get("ciclo"));
   const [draft, setDraft] = useState<Draft>({
     contact: "", name: "", city: "", state: "", slug: "", email: "", phone: "",
-    plan: planIdSchema.catch("premium").parse(params.get("plano")),
+    plan: (commercial ? requestSchema.shape.plan : planIdSchema).catch("premium").parse(params.get("plano")),
   });
   const [editedSlug, setEditedSlug] = useState(false);
   const [review, setReview] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
-  const plan = plans.find(item => item.id === (review ?? draft).plan)!;
+  const chosenId = (review ?? draft).plan;
+  const options = commercial ? commercialPlans.map(plan => ({ value: plan.id, label: plan.name })) : planOptions;
+  const proposal = commercialPlans.find(item => item.id === chosenId)!;
+  const currentOffer = plans.find(item => item.id === chosenId);
+  const price = commercialPrice(proposal, cycle);
+  const proposalPrice = proposal.monthly === 0 ? "Sem mensalidade" : cycle === "annual" ? price.annualTotal + " por ano" : price.equivalent + "/mês";
+  const selection = commercial ? proposal.name + " · " + proposalPrice : currentOffer!.name + " · " + money(currentOffer!.monthly) + "/mês";
   const suggestions = addressSuggestions(draft.name, draft.city);
 
   function change<Key extends keyof Draft>(key: Key, value: Draft[Key]) {
@@ -74,7 +84,7 @@ export function LaunchSignupPage() {
   }
 
   const details = review ? [
-    ["Plano", plan.name + " · " + money(plan.monthly) + "/mês"],
+    [commercial ? "Plano de interesse" : "Plano", selection],
     ["Responsável", review.contact],
     ["E-mail", review.email],
     ["Telefone", review.phone],
@@ -83,13 +93,13 @@ export function LaunchSignupPage() {
     ["Estado", review.state],
     ["Endereço desejado", publicParishPath("home", review.slug)],
   ] : [];
-  const message = ["Olá! Quero solicitar uma assinatura do Paroquial.", "", ...details.map(([label, value]) => label + ": " + value)].join("\n");
+  const message = [commercial ? "Olá! Quero registrar interesse na proposta de lançamento do Paroquial." : "Olá! Quero solicitar uma assinatura do Paroquial.", "", ...details.map(([label, value]) => label + ": " + value)].join("\n");
   const whatsapp = "https://wa.me/5585992180534?text=" + encodeURIComponent(message);
 
   return <SubscriptionShell compact signedIn>
-    <h1 id="launch-title" key={review ? "review" : "form"} ref={element => { if (review) element?.focus(); }} tabIndex={-1} className="m-0 font-display text-3xl tracking-tight">{review ? "Revise sua solicitação" : "Solicite sua assinatura"}</h1>
+    <h1 id="launch-title" key={review ? "review" : "form"} ref={element => { if (review) element?.focus(); }} tabIndex={-1} className="m-0 font-display text-3xl tracking-tight">{review ? "Revise sua solicitação" : commercial ? "Registre seu interesse" : "Solicite sua assinatura"}</h1>
     <p className="mb-2 mt-2 text-muted">{review ? "Confira os dados. Ao continuar, o WhatsApp abrirá com uma mensagem que você pode editar e enviar." : "Escolha um plano, preencha os dados e revise a solicitação antes de abrir o WhatsApp."}</p>
-    <p className="mb-2 mt-0 text-muted">A solicitação não gera cobrança. A confirmação e o pagamento são combinados com o atendimento.</p>
+    <p className="mb-2 mt-0 text-muted">{commercial ? "A disponibilidade será confirmada pelo atendimento. O formulário não cria conta nem gera cobrança." : "A solicitação não gera cobrança. A confirmação e o pagamento são combinados com o atendimento."}</p>
     <div className="mb-4 flex flex-wrap gap-x-4 text-sm font-semibold text-primary">
       <Link to="/termos" className="inline-flex min-h-11 items-center underline">Termos</Link>
       <Link to="/privacidade" className="inline-flex min-h-11 items-center underline">Privacidade</Link>
@@ -107,9 +117,10 @@ export function LaunchSignupPage() {
         document.getElementById("launch-title")?.focus();
       }} className={outlineClass + " mt-3 w-full"}>Editar dados</button>
     </> : <form noValidate onSubmit={submit}>
-      <FormField id="launch-plan" label="Plano mensal">
-        <SignupSelect id="launch-plan" label="Plano mensal" value={draft.plan} options={planOptions} onChange={value => change("plan", value)} />
+      <FormField id="launch-plan" label={commercial ? "Plano de interesse" : "Plano mensal"}>
+        <SignupSelect id="launch-plan" label={commercial ? "Plano de interesse" : "Plano mensal"} value={draft.plan} options={options} onChange={value => change("plan", value)} />
       </FormField>
+      {commercial && <p className="mb-5 mt-0 text-sm text-muted">{selection} · valor previsto</p>}
       <fieldset className="m-0 min-w-0 border-0 p-0">
         <legend className="mb-3 font-display text-xl">Responsável</legend>
         {input("contact", "Nome", "text", "name", 120)}

@@ -55,6 +55,8 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const refresh = async () => queryClient.invalidateQueries({ queryKey: ["churches", tenantSlug] });
   const createMutation = useMutation({ mutationFn: (input: UpsertChurchRequest) => createChurch(tenantSlug, input), onSuccess: refresh });
   const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertChurchRequest }) => updateChurch(tenantSlug, id, input), onSuccess: refresh });
+  const saveError = createMutation.error ?? updateMutation.error;
+  const planError = saveError && "code" in saveError && ["PLAN_LIMIT", "MATRIZ_REQUIRED"].includes(String(saveError.code));
   const deleteMutation = useMutation({ mutationFn: (id: string) => deleteChurch(tenantSlug, id), onSuccess: refresh });
   const pending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
   const filtered = useMemo(() => (query.data ?? []).filter((church) => normalizeChurchSearch(`${church.nome} ${church.endereco}`).includes(normalizeChurchSearch(search.trim()))), [query.data, search]);
@@ -145,7 +147,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
         </div>
       </div>
       <AdminFormDialog open={Boolean(editor)} eyebrow="" title={editor?.kind === "edit" ? "Editar igreja" : "Nova igreja"} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "details" ? "Continuar" : "Cadastrar igreja"} initialFocusRef={editor?.kind === "create" ? nameRef : undefined} returnFocusRef={editor?.kind === "create" ? createRef : undefined} pending={pending} dirty={formDirty} onBack={editor?.kind === "create" && registrationStep === "location" ? () => setRegistrationStep("details") : undefined} submitDisabled={editor?.kind === "create" ? registrationStep === "details" ? !form.nome.trim() : locationMissing || Boolean(registrationError) : locationMissing || !formDirty} submitHint={registrationError ?? (editor?.kind === "create" && registrationStep === "location" && locationMissing ? "Selecione um endereço ou confirme um ponto no mapa." : undefined)} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
-        {createMutation.error || updateMutation.error ? <AdminNotice className="mb-4">Não foi possível salvar. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null}
+        {saveError && <AdminNotice className="mb-4">{planError ? saveError.message : "Não foi possível salvar. Seus dados foram mantidos. Tente novamente."}</AdminNotice>}
         {editor?.kind === "create" ? <ChurchRegistrationForm step={registrationStep} onStepChange={setRegistrationStep} form={form} setForm={setForm} center={viewport.center} centerZoom={viewport.zoom} searchNear={knownChurch} churches={query.data ?? []} nameRef={nameRef} onLocationChange={(location) => setForm((current) => ({ ...current, ...location }))} /> : <div className="grid gap-4 sm:grid-cols-2">
           <h3 className="m-0 text-lg font-semibold sm:col-span-2">Identificação</h3>
           <label className={`${labelClassName} sm:col-span-2`}>Nome<input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} className={fieldClassName} /></label>

@@ -1,4 +1,4 @@
-import { launchMode } from "../launchMode";
+import { freemiumEnabled, launchMode } from "../launchMode";
 
 export type ApiError = {
   code: string;
@@ -6,7 +6,7 @@ export type ApiError = {
   fields?: Record<string, string[]>;
 };
 
-const apiUrl = launchMode ? "" : (import.meta.env.VITE_API_URL ?? "http://localhost:8080");
+const apiUrl = freemiumEnabled || launchMode ? "" : (import.meta.env.VITE_API_URL ?? "http://localhost:8080");
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, {

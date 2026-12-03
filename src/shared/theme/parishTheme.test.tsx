@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useApplyParishTheme, themeQueryKey } from "./parishTheme";
 import { defaultTheme, themePresets } from "./palette";
 
-vi.mock("../launchMode", () => ({ launchMode: true }));
+vi.mock("../launchMode", () => ({ launchMode: true, freemiumEnabled: false }));
 
 const token = () => document.documentElement.style.getPropertyValue("--color-primary");
 

@@ -1,4 +1,4 @@
-import { demoMode, integratedParishContent, integratedTenant, launchMode, localAdminAccess } from "../shared/launchMode";
+import { freemiumEnabled, demoMode, integratedParishContent, integratedTenant, launchMode, localAdminAccess } from "../shared/launchMode";
 import { needsLaunchMocks } from "../shared/lib/needsLaunchMocks";
 
 let workerReady: Promise<void> | undefined;
@@ -17,7 +17,7 @@ export function startDemoData() {
 }
 
 export function prepareLaunchData(tenant: string) {
-  return launchMode && !localAdminAccess && needsLaunchMocks(tenant, integratedTenant, integratedParishContent)
+  return !freemiumEnabled && launchMode && !localAdminAccess && needsLaunchMocks(tenant, integratedTenant, integratedParishContent)
     ? startMocks()
     : undefined;
 }

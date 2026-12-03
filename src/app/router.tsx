@@ -5,11 +5,12 @@ import { RouteLoading } from "./RouteLoading";
 import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
 import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
 import { legacyParishPatterns, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
-import { demoMode, launchMode } from "../shared/launchMode";
+import { demoMode, freemiumEnabled, launchMode } from "../shared/launchMode";
 
 const LandingPage = lazy(() => import("../features/marketing/LandingPage").then(m => ({ default: m.LandingPage })));
 const LoginPage = lazy(() => import("../features/auth/LoginPage").then(m => ({ default: m.LoginPage })));
 const SignupPage = lazy(() => import("../features/subscription/SignupPage").then(m => ({ default: m.SignupPage })));
+const FreeSignupPage = lazy(() => import("../features/subscription/FreeSignupPage").then(m => ({ default: m.FreeSignupPage })));
 const LaunchSignupPage = lazy(() => import("../features/subscription/LaunchSignupPage").then(m => ({ default: m.LaunchSignupPage })));
 const PaymentStatusPage = lazy(() => import("../features/subscription/PaymentStatusPage").then(m => ({ default: m.PaymentStatusPage })));
 const SubscriptionPage = lazy(() => import("../features/subscription/SubscriptionPage").then(m => ({ default: m.SubscriptionPage })));
@@ -42,12 +43,14 @@ const publicPages = {
 const routes = [
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
+  ...(freemiumEnabled ? [{ path: "/assinar/gratuito", element: <FreeSignupPage /> }] : []),
+  { path: "/assinar/interesse", element: <LaunchSignupPage commercial /> },
   { path: "/assinar", element: launchMode ? <LaunchSignupPage /> : <SignupPage /> },
   { path: "/assinatura/confirmacao", element: launchMode ? <Navigate to="/assinar" replace /> : <PaymentStatusPage /> },
   { path: "/termos", element: <LegalPage kind="terms" /> },
   { path: "/privacidade", element: <LegalPage kind="privacy" /> },
-  { path: "/recuperar-senha", element: launchMode ? <Navigate to="/login" replace /> : <PasswordRecoveryPage /> },
-  { path: "/redefinir-senha", element: launchMode ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
+  { path: "/recuperar-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage /> },
+  { path: "/redefinir-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),
   ...(demoMode ? [{ path: "/__demo/pagamento", element: <DemoCheckoutPage /> }] : []),
   {

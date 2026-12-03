@@ -1,28 +1,27 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
-import { LandingPage } from './LandingPage';
-import { plans } from './offer';
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { LandingPage } from "./LandingPage";
 
-vi.mock('../../shared/launchMode', () => ({ launchMode: true }));
-
-describe('Página de apresentação', () => {
-  it('leva o plano escolhido ao cadastro sem passar pelo atendimento', () => {
+describe("Página de apresentação", () => {
+  it("exibe o total anual e preserva o ciclo e o plano ao registrar interesse", () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
-    for (const plan of plans) {
-      for (const link of screen.getAllByRole('link', { name: `Solicitar ${plan.name}` })) {
-        expect(link).toHaveAttribute('href', `/assinar?plano=${plan.id}`);
-      }
-    }
-    expect(screen.queryByRole('button', { name: 'Anual' })).not.toBeInTheDocument();
+    const plans = screen.getByRole("region", { name: "Planos para a sua paróquia" });
+    const premium = within(plans).getByRole("article", { name: "Premium" });
+    const choose = within(premium).getByRole("link", { name: "Escolher Premium" });
+    expect(choose).toHaveAttribute("href", "/assinar/interesse?plano=premium&ciclo=monthly");
+    fireEvent.click(within(plans).getByRole("radio", { name: "Anual" }));
+    expect(choose).toHaveAttribute("href", "/assinar/interesse?plano=premium&ciclo=annual");
+    expect(premium).toHaveTextContent(/40,83/);
+    expect(premium).toHaveTextContent(/490,00 cobrados por ano/);
+    expect(premium).toHaveTextContent(/108,80 por ano/);
+    expect(within(plans).getByRole("link", { name: "Solicitar o Gratuito" })).toHaveAttribute("href", "/assinar/interesse?plano=free&ciclo=annual");
   });
 
-  it('atualiza o cadastro e mantém demonstração como ajuda opcional', () => {
+  it("oferece demonstração e um contato dedicado para instituições", () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText('Tenho interesse no plano'), { target: { value: 'pro' } });
-    expect(screen.getAllByRole('link', { name: 'Solicitar Pro' })).toHaveLength(2);
-    const href = screen.getByRole('link', { name: /Solicitar demonstração pelo WhatsApp/ }).getAttribute('href')!;
-    expect(new URL(href).searchParams.get('text')).toBe('Olá! Gostaria de conhecer o Paroquial e entender qual plano atende à nossa paróquia.');
-    expect(screen.getByRole('link', { name: 'Abrir agenda de demonstração' })).toHaveAttribute('href', '/calendario/sao-jose?origem=demonstracao');
+    expect(screen.getByRole("link", { name: "Abrir agenda de demonstração" })).toHaveAttribute("href", "/calendario/sao-jose?origem=demonstracao");
+    const href = screen.getByRole("link", { name: "Conversar sobre uma solução institucional" }).getAttribute("href")!;
+    expect(new URL(href).searchParams.get("text")).toContain("solução institucional");
   });
 });

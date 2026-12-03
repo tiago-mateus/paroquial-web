@@ -16,7 +16,7 @@ function RequireSession({ children }: { children: ReactNode }) {
     const unauthorized = typeof query.error === "object" && "code" in query.error && /unauthorized|authentication_required/i.test(String(query.error.code));
     return unauthorized ? <Navigate to={`/login?tenant=${encodeURIComponent(tenantSlug)}`} replace /> : <div className="p-6"><p role="alert">Não foi possível verificar seu acesso.</p><button type="button" className="min-h-11 font-semibold text-primary" onClick={() => void query.refetch()}>Tentar novamente</button></div>;
   }
-  if (query.data.onboardingRequired) return <Navigate to="/assinar" replace />;
+  if (query.data.onboardingRequired) return <Navigate to={query.data.emailVerified === undefined ? "/assinar" : "/assinar/gratuito"} replace />;
   if (!query.data.adminTenants.some((tenant) => tenant.slug === tenantSlug)) return <Navigate to="/login" replace />;
   return children;
 }

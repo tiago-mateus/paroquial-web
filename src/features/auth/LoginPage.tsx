@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Church, Eye, EyeOff, LoaderCircle } from 'lucide
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { login, type LoginSession } from './auth.api';
 import { useQueryClient } from '@tanstack/react-query';
-import { launchMode, localAdminAccess } from '../../shared/launchMode';
+import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
 import { buttonClasses } from '../../shared/styles/controls';
 
 export function LoginPage() {
@@ -54,8 +54,8 @@ export function LoginPage() {
       setPassword('');
       client.setQueryData(['session'], result);
       await client.invalidateQueries({ queryKey: ['onboarding'] });
-      if (result.onboardingRequired || (!launchMode && params.get('continuar') === 'assinatura')) {
-        navigate('/assinar', { replace: true });
+      if (result.onboardingRequired || (!launchMode && result.emailVerified === undefined && params.get('continuar') === 'assinatura')) {
+        navigate(result.emailVerified !== undefined && result.onboardingRequired ? '/assinar/gratuito' : '/assinar', { replace: true });
         return;
       }
       const requestedTenant = result.adminTenants.find(tenant => tenant.slug === params.get('tenant'));
@@ -92,7 +92,7 @@ export function LoginPage() {
             <button className={`${buttonClasses.primary.lg} w-full gap-3 disabled:cursor-not-allowed disabled:opacity-65`} type="submit" disabled={pending}>{pending ? <><LoaderCircle className="animate-spin motion-reduce:animate-none" size={20} aria-hidden="true" />Entrando…</> : <>Entrar<ArrowRight size={19} aria-hidden="true" /></>}</button>
             <span className="sr-only" role="status">{pending ? 'Verificando seu acesso.' : ''}</span>
           </form>
-          <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">{!launchMode ? <Link to="/recuperar-senha" className="inline-flex min-h-11 items-center">Esqueci minha senha</Link> : null}<Link to="/assinar" className="inline-flex min-h-11 items-center">{launchMode ? "Solicitar assinatura" : "Criar conta e assinar"}</Link></div>
+          <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">{!launchMode || freemiumEnabled ? <Link to="/recuperar-senha" className="inline-flex min-h-11 items-center">Esqueci minha senha</Link> : null}<Link to="/assinar" className="inline-flex min-h-11 items-center">{launchMode ? "Solicitar assinatura" : "Criar conta e assinar"}</Link></div>
         </>}
       </section>
     </main>

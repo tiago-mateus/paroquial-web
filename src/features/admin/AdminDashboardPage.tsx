@@ -12,6 +12,7 @@ import { buildParishStatus } from './dashboard/parishStatus';
 import { AttentionItem, SiteStatusCard } from './dashboard/SiteStatusCard';
 import { TodayAgenda, UpcomingAgenda } from './dashboard/TodayAgenda';
 import { DASHBOARD_DAYS, useDashboardData } from './dashboard/useDashboardData';
+import { FreePlanPanel } from './dashboard/FreePlanPanel';
 import { DashboardAnalytics } from './dashboard/DashboardAnalytics';
 import { DashboardSummary } from './dashboard/DashboardSummary';
 import { DashboardCommunication } from './dashboard/DashboardCommunication';
@@ -33,6 +34,7 @@ export function AdminDashboardPage() {
     title="Visão geral"
   />}>
     <AdminPageContent width="wide" className="gap-6 md:gap-8">
+      <FreePlanPanel slug={tenantSlug} />
       <nav aria-label="Ações frequentes" className="flex flex-wrap gap-2 border-b border-line pb-3">
         <Link to={`${agendaHref}&action=new`} className={buttonClasses.primary.md}>Novo evento</Link>
         <Link to={`${base}/site/destaques?action=new`} className={buttonClasses.ghost.md}>Novo destaque</Link>

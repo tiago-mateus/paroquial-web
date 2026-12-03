@@ -1,5 +1,5 @@
 import "./landing.css";
-import { launchMode } from "../../shared/launchMode";
+import { commercialRequestPath, type CommercialCycle } from "./commercialCatalog";
 import { useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -15,7 +15,8 @@ import {
   LandingScreenshotShowcase,
   PublicScreenshotsProvider,
 } from "./LandingProductScreenshots";
-import { money, plans, subscriptionHref, type PlanId } from "./offer";
+import { useCommercialCatalog } from "./catalog.api";
+import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
 import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
 
@@ -28,18 +29,9 @@ const questions = [
     "O que a secretaria consegue atualizar?",
     "A programação, os horários de confissão, as igrejas, os endereços, os contatos, os destaques e os canais da paróquia. A disponibilidade de recursos depende do plano e das condições confirmadas na contratação.",
   ],
-  [
-    "Os valores apresentados são mensais?",
-    "Sim. Básico, Premium e Pro apresentam o valor da mensalidade. Não há cobrança anual ou parcelamento sendo oferecidos nesta página.",
-  ],
-  [
-    "Todos os recursos dos planos já estão confirmados?",
-    "Confira os recursos incluídos no resumo antes de pagar. Itens identificados como em definição, como comunidades no Premium, não estão incluídos na contratação.",
-  ],
-  [
-    "Como funciona a contratação?",
-    launchMode ? "Escolha o plano, preencha e revise os dados. Depois, abra o WhatsApp e envie a mensagem se quiser seguir. A solicitação não gera cobrança. A confirmação e o pagamento são combinados com o atendimento." : "Escolha o plano, crie sua conta e informe os dados da paróquia. Depois de revisar, continue para o pagamento na plataforma. O acesso é preparado após a confirmação, e você pode retomar pelo login.",
-  ],
+  ["Como funcionam os valores anuais?", "O equivalente mensal ajuda a comparar. O total destacado é a cobrança anual prevista."],
+  ["O Gratuito é um teste?", "A proposta prevê um plano permanente, sem cartão e sem cobrança recorrente. No momento você pode registrar interesse."],
+  ["Como registro interesse?", "Escolha um plano e revise os dados. O atendimento confirma a disponibilidade e as condições antes de qualquer contratação."],
   [
     "Como conhecer o Paroquial antes de escolher?",
     "Explore a demonstração nesta página ou peça uma apresentação pelo WhatsApp antes de escolher um plano.",
@@ -51,9 +43,13 @@ const questions = [
 ];
 
 export function LandingPage() {
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>("premium");
-  const selectedPlan = plans.find((plan) => plan.id === selectedPlanId)!;
+  const catalog = useCommercialCatalog();
+  const freeAvailable = Boolean(catalog.freeSignup);
+  const [cycle, setCycle] = useState<CommercialCycle>("monthly");
+  const freePath = freeAvailable ? "/assinar/gratuito" : commercialRequestPath("free", cycle);
+  const freeLabel = freeAvailable ? "Começar gratuitamente" : "Solicitar o Gratuito";
   const contactHref = subscriptionHref("monthly", undefined, "demo");
+  const institutionalHref = subscriptionHref("monthly", undefined, "institutional");
   useEffect(() => {
     const previous = document.title;
     document.title = "Paroquial — Agenda e site para paróquias";
@@ -115,18 +111,18 @@ export function LandingPage() {
           <section aria-labelledby="apresentacao" className="landing-hero border-b border-line bg-canvas">
             <div className={`${LANDING_CONTAINER} landing-hero-layout grid min-w-0 gap-12`}>
               <div className="landing-hero-copy motion-safe:animate-landing-enter">
-                <h1 id="apresentacao" className="m-0 max-w-[21ch] text-balance font-sans text-[clamp(2.5rem,5.3vw,4.75rem)] font-extrabold leading-[1.08] tracking-[-0.04em]">
-                  A programação da paróquia, da secretaria ao celular
+                <h1 id="apresentacao" className="m-0 max-w-[21ch] text-balance font-display text-[clamp(2.35rem,5.2vw,4.65rem)] font-semibold leading-[1.08] tracking-[-0.04em]">
+                  O site da sua paróquia, da secretaria ao celular
                 </h1>
                 <p className="mx-auto mb-7 mt-6 max-w-[58ch] text-base leading-7 text-muted md:text-lg md:leading-8">
-                  Publique missas, confissões e avisos em um só lugar. Os fiéis consultam os horários e os locais pelo navegador, sem instalar aplicativo.
+                  Reúna missas, eventos, igrejas e canais oficiais em uma página com a identidade da sua paróquia. A secretaria atualiza as informações e os fiéis consultam pelo celular.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-                  <a className={LANDING_PRIMARY + " max-sm:w-full"} href="#demonstracao">
-                    Ver uma paróquia funcionando <ArrowDown size={16} aria-hidden="true" />
-                  </a>
-                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#planos">
-                    Comparar planos <ArrowRight size={18} aria-hidden="true" />
+                  <Link className={LANDING_PRIMARY + " max-sm:w-full"} to={freePath}>
+                    {freeLabel} <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
+                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#demonstracao">
+                    Ver demonstração <ArrowDown size={18} aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -137,7 +133,7 @@ export function LandingPage() {
           <div id="recursos">
             <LandingScreenshotShowcase />
           </div>
-          <PlanPricing onSelect={setSelectedPlanId} />
+          <PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} cycle={cycle} onCycleChange={setCycle} institutionalHref={institutionalHref} />
           <section
             id="duvidas"
             aria-labelledby="titulo-duvidas"
@@ -166,7 +162,7 @@ export function LandingPage() {
                       />
                     </summary>
                     <p className="mb-5 max-w-[60ch] text-base leading-7 text-muted">
-                      {answer}
+                      {freeAvailable && question === "O Gratuito é um teste?" ? "O Gratuito é permanente e não exige cartão. Crie a conta, confirme seu e-mail e configure a paróquia." : answer}
                     </p>
                   </details>
                 ))}
@@ -189,31 +185,11 @@ export function LandingPage() {
                   Escolha um plano para a sua paróquia
                 </h2>
                 <p className="mt-5 max-w-[48ch] text-lg leading-8 text-muted">
-                  {launchMode ? "Revise seus dados e depois envie a mensagem pelo WhatsApp. A confirmação e o pagamento são combinados com o atendimento. Você também pode pedir uma demonstração antes de escolher." : "Comece pelo cadastro ou fale com a gente para decidir qual plano atende à sua secretaria."}
+                  Registre seu interesse ou converse com o atendimento sobre a realidade da sua comunidade.
                 </p>
               </div>
               <div className="min-w-0">
-                <label
-                  htmlFor="plano-interesse"
-                  className="mb-2 block text-base font-bold"
-                >
-                  Tenho interesse no plano
-                </label>
-                <select
-                  id="plano-interesse"
-                  value={selectedPlanId}
-                  onChange={(event) =>
-                    setSelectedPlanId(event.target.value as PlanId)
-                  }
-                  className="min-h-12 w-full rounded-lg border border-control-border bg-surface px-4 py-3 text-base font-semibold text-ink"
-                >
-                  {plans.map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} — {money(plan.monthly)}/mês
-                    </option>
-                  ))}
-                </select>
-                <Link to={`/assinar?plano=${selectedPlanId}`} className={`${LANDING_PRIMARY} mt-4 w-full`}>{launchMode ? "Solicitar" : "Assinar"} {selectedPlan.name}<ArrowRight size={18} aria-hidden="true" /></Link>
+                <Link to={freePath} className={LANDING_PRIMARY + " w-full"}>{freeLabel} <ArrowRight size={18} aria-hidden="true" /></Link>
                 {contactHref ? (
                   <>
                     <a

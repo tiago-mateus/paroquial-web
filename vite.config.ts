@@ -57,8 +57,12 @@ function localDemoData(): Plugin {
 
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ["PAROQUIAL_", "BLOB_", "DATABASE_URL"]));
+  const env = loadEnv(mode, process.cwd(), ["VITE_FREEMIUM_ENABLED", "PAROQUIAL_API_ORIGIN"]);
+  const upstream = env.VITE_FREEMIUM_ENABLED === "true" ? env.PAROQUIAL_API_ORIGIN : undefined;
+  const proxy = upstream ? { "/api/v1": { target: upstream } } : undefined;
   return {
-    plugins: [react(), tailwindcss(), localLaunchSession(), localDemoData()],
+    preview: { proxy },
+    plugins: [react(), tailwindcss(), localLaunchSession(), ...(upstream ? [] : [localDemoData()])],
     build: {
       rollupOptions: {
         output: {
@@ -77,7 +81,7 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "0.0.0.0",
       port: 5190,
-      proxy: {
+      proxy: proxy ?? {
         "/api/v1/liturgy/today": {
           target: process.env.PAROQUIAL_API_ORIGIN?.trim() || "http://localhost:3000",
           changeOrigin: true,

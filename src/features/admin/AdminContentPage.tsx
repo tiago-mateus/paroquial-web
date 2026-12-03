@@ -10,7 +10,7 @@ import { AdminActionMenu } from "./AdminActionMenu";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { useDragReorder } from "./useDragReorder";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { createTenantBanner, deleteTenantBanner, getTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
 import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
@@ -133,7 +133,7 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
               setThemeDraft(value);
               setSaved(false);
               mutation.reset();
-            }} pending={mutation.isPending} shared={theme.data.storage === "shared"} />}
+            }} pending={mutation.isPending} shared={theme.data.storage !== "browser"} />}
           />
           {confirmDiscard ? <DiscardChangesDialog confirmLabel="Descartar alterações" description="Seu rascunho será substituído pelas configurações salvas." onStay={() => setConfirmDiscard(false)} onLeave={() => {
             if (serverDraft) commit(serverDraft);
@@ -570,7 +570,11 @@ function QueryError({ title, onRetry, compact = false }: { title: string; onRetr
 function EmptyResource({ icon, title, description }: { icon: ReactNode; title: string; description: string }) { return <div className="border-t border-line px-5 py-10 text-center"><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-selection/40 text-muted">{icon}</span><p className="m-0 mt-3 text-sm font-bold">{title}</p><p className="mx-auto mb-0 mt-1 max-w-md text-sm leading-5 text-muted">{description}</p></div>; }
 function HomeSkeleton() { return <div className="h-[38rem] animate-pulse rounded-2xl border border-line bg-surface" />; }
 function SaveNotice({ error, resource }: { error: Error | null; resource: "canal" | "destaque" }) {
-  return error ? <AdminNotice className="mb-4">Não foi possível salvar o {resource}. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null;
+  if (!error) return null;
+  if ("code" in error && error.code === "PLAN_LIMIT") {
+    return <AdminNotice className="mb-4">{error.message} <Link to="/#planos" className="font-semibold underline">Ver opções de plano</Link></AdminNotice>;
+  }
+  return <AdminNotice className="mb-4">Não foi possível salvar o {resource}. Seus dados foram mantidos. Tente novamente.</AdminNotice>;
 }
 function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, visual: supportedHighlightVisual(item.visual), order }; }
 function getBannerUrlError(value?: string | null) { if (!value?.trim()) return undefined; try { return ["http:", "https:"].includes(new URL(value.trim()).protocol) ? undefined : "Use um endereço que comece com https:// ou http://."; } catch { return "Use um endereço completo, começando com https:// ou http://."; } }

@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useLayoutEffect } from "react";
-import { launchMode } from "../launchMode";
+import { apiFetch } from "../api/http";
+import { freemiumEnabled, launchMode } from "../launchMode";
 import { defaultTheme, parseTheme, themeTokens, type ParishTheme } from "./palette";
 
-export type StoredTheme = { storage: "browser" | "shared"; theme: ParishTheme };
+export type StoredTheme = { storage: "browser" | "shared" | "commercial"; theme: ParishTheme };
 const key = (tenant: string) => "paroquial-theme:" + tenant;
 const endpoint = (tenant: string) => "/api/parish-theme?tenant=" + encodeURIComponent(tenant);
 export const themeQueryKey = (tenant: string) => ["parish-theme", tenant];
@@ -18,6 +19,10 @@ function browserTheme(tenant: string): ParishTheme {
 }
 
 async function readTheme(tenant: string): Promise<StoredTheme> {
+  if (freemiumEnabled) {
+    const data = await apiFetch<{ managed: boolean; theme: unknown }>(`/api/v1/tenants/${encodeURIComponent(tenant)}/theme`);
+    if (data.managed) return { storage: "commercial", theme: parseTheme(data.theme) ?? defaultTheme };
+  }
   if (!launchMode) return { storage: "browser", theme: browserTheme(tenant) };
   const response = await fetch(endpoint(tenant), { signal: AbortSignal.timeout(5_000) });
   if (!response.ok) throw new Error("Não foi possível carregar o tema.");
@@ -38,6 +43,10 @@ export function useParishTheme(tenant: string) {
 }
 
 export async function saveParishTheme(tenant: string, storage: StoredTheme["storage"], theme: ParishTheme): Promise<StoredTheme> {
+  if (storage === "commercial") {
+    await apiFetch<void>(`/api/v1/admin/tenants/${encodeURIComponent(tenant)}/theme`, { method: "PUT", body: JSON.stringify(theme) });
+    return { storage, theme };
+  }
   if (storage === "browser") {
     localStorage.setItem(key(tenant), JSON.stringify(theme));
     return { storage, theme };

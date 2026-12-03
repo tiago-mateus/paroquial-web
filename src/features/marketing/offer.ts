@@ -62,7 +62,7 @@ export const offer = {
 export function subscriptionHref(
   period: "monthly" | "annual" = "monthly",
   planId?: PlanId,
-  intent: "subscription" | "demo" = "subscription",
+  intent: "subscription" | "demo" | "institutional" = "subscription",
 ) {
   try {
     const url = new URL(offer.subscriptionUrl);
@@ -74,7 +74,9 @@ export function subscriptionHref(
       const request =
         intent === "demo"
           ? "Olá! Gostaria de conhecer o Paroquial e entender qual plano atende à nossa paróquia."
-          : "Quero conhecer as condições de assinatura do Paroquial.";
+          : intent === "institutional"
+            ? "Olá! Gostaria de conversar sobre uma solução institucional do Paroquial."
+            : "Quero conhecer as condições de assinatura do Paroquial.";
       const interest = plan
         ? ` Tenho interesse no plano ${plan.name}, por ${money(plan.monthly)}/mês.`
         : "";
@@ -86,8 +88,10 @@ export function subscriptionHref(
     } else {
       url.searchParams.set("period", period);
       if (plan) url.searchParams.set("plan", plan.id);
-      if (intent === "demo") url.searchParams.delete("plan");
-      if (intent === "demo") url.searchParams.set("intent", "demo");
+      if (intent !== "subscription") {
+        url.searchParams.delete("plan");
+        url.searchParams.set("intent", intent);
+      }
     }
     return url.toString();
   } catch {
