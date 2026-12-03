@@ -7,7 +7,7 @@ colors:
   ink: "#163b31"
   muted: "#53685f"
   line: "#dbe3d9"
-  control-border: "#7d9185"
+  control-border: "#718478"
   primary: "#17654d"
   primary-hover: "#104b39"
   selection: "#e4eddd"
@@ -76,7 +76,7 @@ components:
     height: "44px"
   input:
     textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.card}"
     height: "48px"
   surface:
     backgroundColor: "{colors.surface}"
