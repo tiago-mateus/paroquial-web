@@ -1,5 +1,5 @@
 import { latLngBounds } from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import type { PublicChurch } from "../../shared/api/churches";
@@ -16,22 +16,10 @@ export default function ChurchesMapInner({ churches, mapStyle = "light", selecte
     ? [validChurches[0].latitude, validChurches[0].longitude]
     : DEFAULT_CENTER;
 
-  if (!validChurches.length) return <div className="absolute inset-0 grid place-content-center bg-canvas px-5 text-center text-base leading-6 text-muted">As coordenadas das igrejas ainda não foram informadas.</div>;
-
   return (
     <div className="churches-map absolute inset-0 z-0 isolate" aria-label="Mapa de igrejas">
       <MapContainer center={initialCenter} zoom={11} minZoom={2} maxZoom={19} zoomControl={false} scrollWheelZoom={false} zoomAnimation={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} fadeAnimation={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} className="h-full w-full">
-        {mapStyle === "light" ? <ChurchLightMapLayer /> : mapStyle === "streets" ? <TileLayer
-              key="streets"
-              maxZoom={19}
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-            /> : <TileLayer
-              key="satellite"
-              maxZoom={19}
-              attribution="Tiles &copy; Esri"
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            />}
+        <MapBase key={mapStyle} style={mapStyle} />
         {userLocation ? <CircleMarker center={[userLocation.latitude, userLocation.longitude]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "var(--color-primary)", fillOpacity: 1 }} /> : null}
 
         <ChurchMapMarkers cluster={false} churches={validChurches} selectedId={selectedId} onSelect={onSelect} onSelectGroup={onSelectGroup} />
@@ -42,44 +30,63 @@ export default function ChurchesMapInner({ churches, mapStyle = "light", selecte
   );
 }
 
+function MapBase({ style }: { style: ChurchMapStyle }) {
+  const [loading, setLoading] = useState(true);
+  const onReady = useCallback(() => setLoading(false), []);
+  const eventHandlers = useMemo(() => ({ load: onReady }), [onReady]);
+  const streets = style === "streets";
+  return <>
+    {style === "light" ? <ChurchLightMapLayer onReady={onReady} /> : <TileLayer
+      maxZoom={19}
+      attribution={streets ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : "Tiles &copy; Esri"}
+      url={streets ? "https://tile.openstreetmap.org/{z}/{x}/{y}.png" : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"}
+      eventHandlers={eventHandlers}
+    />}
+    {loading ? <span role="status" className="pointer-events-none absolute left-1/2 top-1/4 z-[450] -translate-x-1/2 rounded-md bg-surface px-3 py-2 text-center text-sm text-ink">Carregando mapa…</span> : null}
+  </>;
+}
+
 function MapViewport({ churches, selectedId, focusSelection, carouselHeight, userLocation, panelExpanded, overviewKey }: { churches: PublicChurch[]; selectedId?: string; focusSelection: boolean; carouselHeight: number; userLocation?: { latitude: number; longitude: number }; panelExpanded?: boolean; overviewKey?: number }) {
   const map = useMap();
-  const initializedRef = useRef(false);
-  const coordinatesKey = churches.map((church) => `${church.id}:${church.latitude}:${church.longitude}`).join("|");
-
-  useEffect(() => {
-    map.invalidateSize();
+  const previousCamera = useRef<{ selectedId?: string } | null>(null);
+  const selected = focusSelection ? churches.find(church => church.id === selectedId) : undefined;
+  const overview = useCallback(() => {
     if (!churches.length) return;
-
-    const overview = () => {
-      map.stop();
-      map.fitBounds(latLngBounds(churches.map((church) => [church.latitude, church.longitude])), {
-        maxZoom: 14,
-        paddingTopLeft: [48, 76],
-        paddingBottomRight: [76, carouselHeight + 44],
-        animate: false,
-      });
-    };
-    if (!initializedRef.current || !focusSelection) overview();
-    const onResize = () => { if (!focusSelection) overview(); };
-    map.on("resize", onResize);
-    initializedRef.current = true;
-    return () => { map.off("resize", onResize); };
-  }, [coordinatesKey, churches, map, overviewKey, carouselHeight, focusSelection]);
-
-  useEffect(() => {
     map.stop();
-    if (!initializedRef.current || !selectedId || !focusSelection) return;
-    const selected = churches.find((church) => church.id === selectedId);
-    if (!selected) return;
+    map.fitBounds(latLngBounds(churches.map((church) => [church.latitude, church.longitude])), {
+      maxZoom: 14,
+      paddingTopLeft: [48, 76],
+      paddingBottomRight: [76, carouselHeight + 44],
+      animate: false,
+    });
+  }, [churches, map, carouselHeight]);
+
+  useLayoutEffect(() => {
+    const previous = previousCamera.current;
+    previousCamera.current = { selectedId: selected?.id };
+    map.invalidateSize({ animate: false, pan: false });
+    if (!selected) { overview(); return; }
+
+    map.stop();
     const zoom = Math.max(14, map.getZoom());
     const inset = panelExpanded ? map.getSize().y * 0.65 : carouselHeight + 28;
     const point = map.project([selected.latitude, selected.longitude], zoom);
     point.y += Math.max(0, inset / 2 - 30);
-    map.flyTo(map.unproject(point, zoom), zoom, { duration: 0.85, animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-    // MapContainer stops animations when removing the map. Its cleanup runs
-    // before this child's cleanup, so calling stop there accesses removed panes.
-  }, [churches, map, selectedId, focusSelection, panelExpanded, carouselHeight]);
+    const center = map.unproject(point, zoom);
+    // Establish the first viewport before the vector layer mounts. Animate only
+    // explicit selection changes, so measurement of the carousel does not restart the flight.
+    if (previous && previous.selectedId !== selected.id && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      map.flyTo(center, zoom, { duration: 0.85 });
+    } else {
+      map.setView(center, zoom, { animate: false });
+    }
+  }, [map, overview, overviewKey, selected, panelExpanded, carouselHeight]);
+
+  useEffect(() => {
+    if (selected) return;
+    map.on("resize", overview);
+    return () => { map.off("resize", overview); };
+  }, [map, overview, selected]);
 
   useEffect(() => {
     if (userLocation) { map.stop(); map.flyTo([userLocation.latitude, userLocation.longitude], 13, { duration: 0.85, animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches }); }

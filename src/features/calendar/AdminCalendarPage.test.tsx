@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
@@ -15,6 +15,28 @@ afterAll(() => server.close());
 afterEach(() => { server.resetHandlers(); vi.restoreAllMocks(); });
 
 describe("AdminCalendarPage", () => {
+  it("não reutiliza a programação da paróquia anterior enquanto carrega outro painel", async () => {
+    let release = () => {};
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    server.use(http.get("*/api/v1/admin/tenants/:tenant/events", async ({ params }) => {
+      const tenant = String(params.tenant);
+      if (tenant === "nossa-senhora") await waiting;
+      return HttpResponse.json([{
+        id: tenant, sourceId: tenant, occurrenceId: tenant, tenantSlug: tenant,
+        title: tenant === "sao-jose" ? "Programação de São José" : "Programação de Nossa Senhora",
+        start: "2026-08-03T18:00:00", type: "missa", repeat: "none", repeatWeekdays: [],
+      }]);
+    }));
+    renderPage("/sao-jose/admin/calendario?date=2026-08-03");
+    try {
+      expect(await screen.findByRole("button", { name: "Editar Programação de São José" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "Trocar paróquia" }));
+      expect(screen.queryByRole("button", { name: "Editar Programação de São José" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Editar Programação de Nossa Senhora" })).not.toBeInTheDocument();
+    } finally { release(); }
+    expect(await screen.findByRole("button", { name: "Editar Programação de Nossa Senhora" })).toBeInTheDocument();
+  });
+
   it('opens the dashboard occurrence directly and does not reopen after closing', async () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([
       { id: 'series', sourceId: 'series', occurrenceId: 'series-202608031800', tenantSlug: 'sao-jose', title: 'Compromisso do painel', start: '2026-08-03T18:00:00', end: '2026-08-03T19:00:00', type: 'missa', repeat: 'weekly', repeatUntil: '2026-12-31', repeatWeekdays: [1] },
@@ -52,7 +74,7 @@ describe("AdminCalendarPage", () => {
       expect(screen.getByText('Nenhum evento nesta data com os filtros aplicados.')).toBeInTheDocument();
       expect(targets).toHaveLength(1);
       fireEvent.click(screen.getByRole('button', { name: 'Novo evento' }));
-      expect(screen.getByLabelText('Data')).toHaveValue('2026-08-09');
+      expect(await screen.findByLabelText('Data')).toHaveValue('2026-08-09');
     } finally {
       if (previous) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
@@ -109,7 +131,7 @@ describe("AdminCalendarPage", () => {
     mobileCreate.focus();
     fireEvent.click(mobileCreate);
 
-    const formDialog = screen.getByRole("dialog", { name: "Novo evento" });
+    const formDialog = await screen.findByRole("dialog", { name: "Novo evento" });
     await waitFor(() =>
       expect(formDialog).toContainElement(document.activeElement as HTMLElement),
     );
@@ -142,6 +164,8 @@ describe("AdminCalendarPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Novo evento" })).toBeInTheDocument();
     expect(screen.getByLabelText("Data")).toHaveValue("2026-08-06");
+    fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
+    expect(await screen.findByRole("button", { name: "Novo evento" })).toHaveFocus();
   });
 
   it("mantém o rascunho do evento quando o fechamento é cancelado", async () => {
@@ -163,7 +187,7 @@ describe("AdminCalendarPage", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Mais ações: Terço dos Homens" }))[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Duplicar Terço dos Homens" }));
 
-    expect(screen.getByRole("heading", { name: "Duplicar evento" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Duplicar evento" })).toBeInTheDocument();
     expect(screen.getByLabelText("Título")).toHaveValue("Terço dos Homens");
     expect(screen.getByRole("button", { name: "Criar cópia" })).toBeInTheDocument();
   });
@@ -173,7 +197,7 @@ describe("AdminCalendarPage", () => {
 
     const editButtons = await screen.findAllByRole("button", { name: "Editar Santa Missa" });
     fireEvent.click(editButtons[0]);
-    expect(screen.getByRole("heading", { name: "Editar evento" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Editar evento" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Mais ações: Santa Missa" }))[0]);
@@ -280,16 +304,36 @@ describe("AdminCalendarPage", () => {
     expect(await screen.findByText("Título já usado nesta data.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Revise os campos indicados");
     expect(title).toHaveValue("Missa repetida");
+    expect(title).toHaveAccessibleName("Título");
+    expect(title).toHaveAccessibleDescription("Título já usado nesta data.");
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
-  it("só habilita salvar a edição depois de uma alteração e avisa sobre a série", async () => {
+  it("só habilita salvar a edição depois de uma alteração", async () => {
     renderPage();
     fireEvent.click((await screen.findAllByRole("button", { name: "Editar Terço dos Homens" }))[0]);
-    const save = screen.getByRole("button", { name: "Salvar alterações" });
+    const save = await screen.findByRole("button", { name: "Salvar alterações" });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Terço dos Homens e Mulheres" } });
     await waitFor(() => expect(save).toBeEnabled());
-    expect(screen.queryByText("Este evento se repete.")).not.toBeInTheDocument();
+    expect(save).not.toHaveAccessibleDescription();
+  });
+
+  it("explicita o alcance de salvar ou excluir uma série recorrente", async () => {
+    renderPage();
+    const edits = await screen.findAllByRole("button", { name: "Editar Santa Missa" });
+    const recurring = edits.find(button => button.closest("article")?.textContent?.includes("Semanal"));
+    expect(recurring).toBeDefined();
+    fireEvent.click(recurring!);
+
+    const save = await screen.findByRole("button", { name: "Salvar série" });
+    expect(save).toHaveAccessibleDescription(/toda a série.*Ocorrências anteriores/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Excluir série" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Excluir série?" });
+    expect(dialog).toHaveAccessibleDescription(/Todas as ocorrências desta série/);
+    expect(within(dialog).getByRole("button", { name: "Excluir série" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
   });
 
   it("mantém editar visível e duplicar nas ações do mesmo evento", async () => {
@@ -302,7 +346,7 @@ describe("AdminCalendarPage", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.getByRole("button", { name: "Novo evento" })).toBeInTheDocument();
     fireEvent.click(edit[0]);
-    expect(screen.getByRole("dialog", { name: "Editar evento" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Editar evento" })).toBeInTheDocument();
   });
 });
 
@@ -311,6 +355,7 @@ function renderPage(path = "/sao-jose/admin/calendario") {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
+        <Link to="/nossa-senhora/admin/calendario?date=2026-08-03">Trocar paróquia</Link>
         <Routes><Route path="/:tenantSlug/admin/calendario" element={<AdminCalendarPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,

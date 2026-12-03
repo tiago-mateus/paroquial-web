@@ -1,9 +1,10 @@
-import { AlertTriangle, CalendarClock, Check, ChevronDown, ChevronRight, Clock3, Info, LoaderCircle, MapPin, Repeat2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock3, Info, LoaderCircle, MapPin, Repeat2, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { PublicChurch } from "../../../../shared/api/churches";
 import type { CalendarEvent, CreateEventRequest, EventType, RepeatOption } from "../../../../shared/api/events";
 import { classNames } from "../../../../shared/lib/classNames";
+import { IconButton } from "../../../../shared/components/IconButton";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "../../../admin/AdminFormStyles";
 import { buttonClasses, fieldClasses } from "../../../../shared/styles/controls";
 import { AdminNotice } from "../../../admin/AdminNotice";
@@ -182,12 +183,15 @@ export function AdminEventFormDialog({
 
   // Erros de validação do servidor aparecem junto aos campos correspondentes.
   useEffect(() => {
-    if (!error?.fields) return;
+    if (!error?.fields || pending) return;
+    if (error.fields.description?.length) setDetailsOpen(true);
     for (const [field, messages] of Object.entries(error.fields)) {
       const target = serverFieldMap[field];
       if (target && messages.length) setError(target, { type: "server", message: messages[0] });
     }
-  }, [error, setError]);
+    const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [error, pending, setError]);
 
   useEffect(() => {
     if (!editor) return;
@@ -306,14 +310,11 @@ export function AdminEventFormDialog({
         aria-modal="true"
         aria-labelledby="event-form-title"
         aria-busy={pending}
-        className="admin-theme flex h-dvh w-full flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] shadow-2xl md:h-auto md:max-h-[94dvh] md:max-w-3xl md:rounded-2xl md:pt-0"
+        className="admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:h-auto md:max-h-[94dvh] md:max-w-3xl md:rounded-2xl md:pt-0 md:shadow-xl"
       >
         <UnsavedChanges dirty={isDirty} />
-        <header className="flex items-center justify-between border-b border-line/60 bg-white px-4 py-3 md:px-6 md:py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 md:px-6 md:py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-selection/50 text-primary">
-              <CalendarClock size={19} />
-            </span>
             <div className="min-w-0">
               <h2 id="event-form-title" className="m-0 font-display text-2xl font-medium leading-tight tracking-tight">
                 {editor.kind === "edit"
@@ -325,41 +326,29 @@ export function AdminEventFormDialog({
               <p className="m-0 mt-1 text-sm text-muted">{formatDateLabel(values.date)}</p>
             </div>
           </div>
-          <button
+          <IconButton
             ref={closeButtonRef}
-            type="button"
-            aria-label="Fechar formulário"
+            label="Fechar formulário"
+            icon={X}
             onClick={() => requestCloseRef.current()}
             disabled={pending}
-            className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-transparent p-0 text-muted hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <X size={18} />
-          </button>
+          />
         </header>
 
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div ref={contentRef} className="flex-1 scroll-pb-24 overflow-y-auto bg-white pb-4">
+          <div ref={contentRef} className="min-h-0 flex-1 scroll-pb-24 overflow-y-auto overscroll-contain pb-4">
             <fieldset disabled={pending} className="m-0 grid min-w-0 content-start border-0 p-0">
-            {isSeriesEdit ? (
-              <div className="mx-4 mt-4 flex gap-3 rounded-xl border border-line bg-accent px-4 py-3 text-sm text-accent-ink sm:mx-6">
-                <AlertTriangle size={17} aria-hidden="true" className="mt-0.5 flex-none text-accent-ink" />
-                <p className="m-0">
-                  <strong className="font-bold">Este evento se repete.</strong>{" "}
-                  Salvar altera toda a série, que passa a começar em{" "}
-                  {formatShortDate(values.date)}. Ocorrências anteriores a essa data deixam de aparecer na agenda.
-                </p>
-              </div>
-            ) : null}
 
             <FormSection title="Informações principais" icon={<Info size={15} />}>
               <label className={labelClass}>
-                Título
+                <span id="event-title-label">Título</span>
                 <input
                   {...register("title", {
                     required: "Informe o título do evento.",
                     validate: (value) =>
                       value.trim().length >= 3 || "Use pelo menos 3 caracteres.",
                   })}
+                  aria-labelledby="event-title-label"
                   aria-invalid={Boolean(errors.title)}
                   aria-describedby={errors.title ? "event-title-error" : undefined}
                   className={`${fieldClass} text-base font-semibold`}
@@ -380,10 +369,11 @@ export function AdminEventFormDialog({
             <FormSection title="Data e horário" icon={<Clock3 size={15} />}>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.25fr_1fr_1fr]">
                 <label className={`${labelClass} col-span-2 sm:col-span-1`}>
-                  Data
+                  <span id="event-date-label">Data</span>
                   <input
                     type="date"
                     {...register("date", { required: "Informe a data." })}
+                    aria-labelledby="event-date-label"
                     aria-invalid={Boolean(errors.date)}
                     aria-describedby={errors.date ? "event-date-error" : undefined}
                     className={fieldClass}
@@ -391,10 +381,11 @@ export function AdminEventFormDialog({
                   {errors.date ? <FieldError id="event-date-error">{errors.date.message}</FieldError> : null}
                 </label>
                 <label className={labelClass}>
-                  Início
+                  <span id="event-start-label">Início</span>
                   <input
                     type="time"
                     {...startTimeField}
+                    aria-labelledby="event-start-label"
                     aria-invalid={Boolean(errors.startTime)}
                     aria-describedby={errors.startTime ? "event-start-error" : undefined}
                     className={fieldClass}
@@ -402,8 +393,7 @@ export function AdminEventFormDialog({
                   {errors.startTime ? <FieldError id="event-start-error">{errors.startTime.message}</FieldError> : null}
                 </label>
                 <label className={labelClass}>
-                  Término{" "}
-                  <span className="font-medium text-muted">(opcional)</span>
+                  <span id="event-end-label">Término <span className="font-medium text-muted">(opcional)</span></span>
                   <input
                     type="time"
                     {...register("endTime", {
@@ -413,6 +403,7 @@ export function AdminEventFormDialog({
                         value > formValues.startTime ||
                         "Deve ser após o início.",
                     })}
+                    aria-labelledby="event-end-label"
                     aria-invalid={Boolean(errors.endTime)}
                     aria-describedby={errors.endTime ? "event-end-error" : "event-duration"}
                     className={fieldClass}
@@ -468,7 +459,7 @@ export function AdminEventFormDialog({
               </div>
               {locationChoice === "__other" ? (
                 <label className={labelClass}>
-                  Nome do local
+                  <span id="event-location-label">Nome do local</span>
                   <input
                     {...register("location", {
                       validate: (value, formValues) =>
@@ -476,6 +467,7 @@ export function AdminEventFormDialog({
                           ? true
                           : "Informe o local.",
                     })}
+                    aria-labelledby="event-location-label"
                     aria-invalid={Boolean(errors.location)}
                     aria-describedby={errors.location ? "event-location-error" : undefined}
                     className={fieldClass}
@@ -536,7 +528,7 @@ export function AdminEventFormDialog({
                     >
                       <legend className={`${labelClass} mb-2`}>Dias da semana</legend>
                       <div className="grid grid-cols-7 gap-1.5">
-                        {weekdayOptions.map((day) => {
+                        {weekdayOptions.map((day, index) => {
                           const checked = field.value?.includes(day.value) ?? false;
                           return (
                             <label
@@ -550,6 +542,7 @@ export function AdminEventFormDialog({
                             >
                               <input
                                 type="checkbox"
+                                ref={index === 0 ? field.ref : undefined}
                                 className="sr-only"
                                 checked={checked}
                                 aria-label={day.long}
@@ -578,7 +571,7 @@ export function AdminEventFormDialog({
 
               {repeat !== "none" ? (
                 <label className={labelClass}>
-                  Repetir até
+                  <span id="event-repeat-label">Repetir até</span>
                   <input
                     type="date"
                     min={values.date}
@@ -588,6 +581,7 @@ export function AdminEventFormDialog({
                         (Boolean(value) && value >= formValues.date) ||
                         "Escolha uma data igual ou posterior ao evento.",
                     })}
+                    aria-labelledby="event-repeat-label"
                     aria-invalid={Boolean(errors.repeatUntil)}
                     aria-describedby={errors.repeatUntil ? "event-repeat-error" : undefined}
                     className={fieldClass}
@@ -600,10 +594,11 @@ export function AdminEventFormDialog({
 
               {recurrenceSummary ? (
                 <p
-                  className="m-0 rounded-xl bg-canvas px-3.5 py-3 text-sm text-ink"
+                  className="m-0 border-l-2 border-line pl-3 text-sm leading-5 text-ink"
                   aria-live="polite"
                   data-testid="recurrence-summary"
                 >
+                  <span className="block font-semibold">Início da série: {formatShortDate(values.date)}</span>
                   {recurrenceSummary}
                 </p>
               ) : null}
@@ -628,10 +623,13 @@ export function AdminEventFormDialog({
                   <textarea
                     {...register("description")}
                     aria-label="Descrição do evento"
+                    aria-invalid={Boolean(errors.description)}
+                    aria-describedby={errors.description ? "event-description-error" : undefined}
                     rows={4}
                     className={`${fieldClass} mt-0 resize-y`}
                     placeholder="Orientações e informações úteis"
                   />
+                  {errors.description ? <FieldError id="event-description-error">{errors.description.message}</FieldError> : null}
                 </div>
               ) : null}
             </div>
@@ -642,17 +640,23 @@ export function AdminEventFormDialog({
             <AdminNotice className="mx-4 mt-3 md:mx-6">{generalError}</AdminNotice>
           ) : null}
 
-          <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4 sm:pb-4">
+          <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:pb-3">
+            {isSeriesEdit ? (
+              <p id="event-series-scope" className="m-0 flex basis-full gap-2 rounded-xl bg-accent px-3 py-2 text-sm text-accent-ink">
+                <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                <span>Ao salvar, toda a série muda. Ocorrências anteriores a {formatShortDate(values.date)} deixam de aparecer na agenda.</span>
+              </p>
+            ) : null}
             {editor.kind === "edit" ? (
               <button
                 type="button"
                 onClick={onDelete}
                 disabled={pending}
-                aria-label="Excluir evento"
+                aria-label={isSeriesEdit ? "Excluir série" : "Excluir evento"}
                 className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-danger transition hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60"
               >
                 <Trash2 size={16} aria-hidden="true" />
-                <span className="hidden md:inline">Excluir</span>
+                <span className="hidden md:inline">{isSeriesEdit ? "Excluir série" : "Excluir"}</span>
               </button>
             ) : null}
             {unchangedEdit ? (
@@ -669,13 +673,14 @@ export function AdminEventFormDialog({
             <button
               type="submit"
               disabled={pending || unchangedEdit}
+              aria-describedby={isSeriesEdit ? "event-series-scope" : undefined}
               className={`${buttonClasses.primary.md} flex-1 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted md:min-w-44 md:flex-none`}
             >
               {pending ? <LoaderCircle size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
               {pending
                 ? "Salvando..."
                 : editor.kind === "edit"
-                  ? "Salvar alterações"
+                  ? isSeriesEdit ? "Salvar série" : "Salvar alterações"
                   : isDuplicate
                     ? "Criar cópia"
                     : "Criar evento"}
@@ -794,7 +799,7 @@ function SelectSheet({
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            className="max-h-[70dvh] w-full overflow-y-auto rounded-t-2xl bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl md:max-w-md md:rounded-2xl md:pb-3"
+            className="max-h-[70dvh] w-full overflow-y-auto rounded-t-2xl bg-surface pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-xl md:max-w-md md:rounded-2xl md:pb-3"
           >
             <div aria-hidden="true" className="mb-2 flex justify-center md:hidden">
               <span className="h-1 w-10 rounded-full bg-line" />
@@ -875,9 +880,9 @@ function FormSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-3 border-b border-line px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+    <section className="grid gap-2.5 border-b border-line px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
       <h3 className="m-0 flex items-center gap-2 text-sm font-bold text-ink">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-canvas text-primary">
+        <span aria-hidden="true" className="grid size-5 place-items-center text-primary">
           {icon}
         </span>
         {title}

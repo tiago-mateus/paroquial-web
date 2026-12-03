@@ -7,7 +7,7 @@ import { getTenantEvents } from "../../shared/api/events";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
-import { toDateKey } from "../../shared/lib/date";
+import { parseWallClock, shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
 import { resolveParishCover } from "../../shared/lib/parishCover";
 import { EventListPlaceholder, EventListSkeleton } from "../events/EventListSkeleton";
 import { SectionHeading } from "../../shared/components/SectionHeading";
@@ -16,7 +16,9 @@ import { ErrorState } from "../../shared/components/PageState";
 import { PublicPageCoverSkeleton } from "../../shared/components/PublicPageCover";
 import { SkeletonShape, SkeletonStatus } from "../../shared/components/PublicSkeleton";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
-import { getEventsForDate } from "../calendar/calendar.utils";
+import { getParishToday, getPublicEventsForDate } from "../calendar/calendar.utils";
+import { getPublicEventDate } from "../events/event.utils";
+import { useNow } from "../events/useNow";
 import { HighlightSkeletonCard, HomeHighlights } from "./HomeHighlights";
 import { DailyLiturgyPlaceholder } from "./DailyLiturgyCard";
 import { HomeHeader } from "./HomeHeader";
@@ -24,10 +26,11 @@ import { TodayEventsList } from "./TodayEventsList";
 
 export function PublicHomePage() {
   const { tenantSlug = "" } = useParams();
-  const today = new Date();
-  const todayKey = toDateKey(today);
-  const rangeEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
-  const rangeEndKey = toDateKey(rangeEnd);
+  const now = useNow();
+  const today = getParishToday(now);
+  const parishNow = wallClockNow(now);
+  const todayKey = wallDateKey(parishNow);
+  const rangeEndKey = shiftDateKey(todayKey, 7);
   const tenantQuery = usePublicTenant(tenantSlug);
   const bannersQuery = useQuery({
     queryKey: ["banners", tenantSlug],
@@ -63,11 +66,10 @@ export function PublicHomePage() {
   const contactHref = getBrazilianWhatsappHref(contactValue);
   const linksHref = publicParishPath("links", tenantSlug);
   const agendaHref = publicParishPath("calendar", tenantSlug);
-  const sortedEvents = [...(eventsQuery.data ?? [])].sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
-  );
-  const todayEvents = getEventsForDate(sortedEvents, today);
-  const nextEvent = sortedEvents.find((event) => new Date(event.start) > today && !todayEvents.includes(event));
+  const events = eventsQuery.data ?? [];
+  const todayEvents = getPublicEventsForDate(events, todayKey);
+  const nextEvent = events.filter(event => (getPublicEventDate(event.start) ?? "") > todayKey)
+    .sort((a, b) => parseWallClock(a.start)! - parseWallClock(b.start)!)[0];
   const fallbackImageUrl = resolveParishCover({ churches: churchesQuery.data });
 
   return (
@@ -85,7 +87,7 @@ export function PublicHomePage() {
       />
 
       <section className="mx-auto max-w-6xl px-5 sm:px-6">
-        <div className="pb-12 pt-5 sm:pt-8">
+        <div className="pb-8 pt-5 sm:pt-6">
           <div className="grid min-w-0 gap-4 sm:gap-8">
             <div className="grid min-w-0 gap-3">
               <HomeHighlights
@@ -94,7 +96,7 @@ export function PublicHomePage() {
                 reading={liturgyQuery.data}
                 readingStatus={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
                 includeLiturgy
-                action={todayEvents.length > 0 ? <a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length} {todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}<ArrowDown size={14} aria-hidden="true" /></a> : undefined}
+                action={<a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length > 0 ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}` : "Horários e celebrações"}<ArrowDown size={14} aria-hidden="true" /></a>}
               />
               {bannersQuery.isError ? <div><p className="m-0 text-base text-muted">Não foi possível carregar os avisos da comunidade.</p><button type="button" onClick={() => void bannersQuery.refetch()} className="mt-1 min-h-11 rounded-lg text-sm font-semibold text-primary">Tentar novamente</button></div> : null}
             </div>

@@ -3,6 +3,7 @@ import { LoaderCircle, Trash2, X } from "lucide-react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { buttonClasses } from "../../shared/styles/controls";
+import { IconButton } from "../../shared/components/IconButton";
 
 type AdminFormDialogProps = {
   open: boolean;
@@ -65,7 +66,7 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
-      previousFocusRef.current?.focus();
+      previousFocusRef.current?.focus({ preventScroll: true });
       previousFocusRef.current = null;
     };
   }, [open, initialFocusRef, returnFocusRef]);
@@ -74,14 +75,14 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
 
   return (
     <><div className={`fixed inset-0 z-[80] flex items-end justify-center bg-black/30 ${side ? "md:items-stretch md:justify-end" : "md:items-center md:p-5"}`} onMouseDown={requestClose}>
-      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={pending} onSubmit={onSubmit} onMouseDown={(event) => event.stopPropagation()} className={`admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] shadow-2xl md:pt-0 ${side ? "md:max-w-lg" : `md:h-auto md:max-h-[94dvh] md:rounded-2xl ${wide ? "md:max-w-5xl" : "md:max-w-3xl"}`}`}>
+      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={pending} onSubmit={onSubmit} onMouseDown={(event) => event.stopPropagation()} className={`admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:pt-0 md:shadow-xl ${side ? "md:max-w-lg" : `md:h-auto md:max-h-[94dvh] md:rounded-2xl ${wide ? "md:max-w-5xl" : "md:max-w-3xl"}`}`}>
         <UnsavedChanges dirty={dirty} />
-        <header className="flex items-start justify-between gap-4 border-b border-line bg-surface px-4 py-4 md:px-6 md:py-5">
-          <div><h2 id={titleId} className="m-0 font-display text-2xl font-medium leading-tight tracking-tight">{title}</h2>{eyebrow ? <p className="m-0 mt-1 text-sm text-muted">{eyebrow}</p> : null}</div>
-          <button ref={closeRef} type="button" onClick={requestClose} aria-label="Fechar formulário" className="grid h-11 w-11 place-items-center rounded-xl bg-transparent text-muted transition hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><X size={17} /></button>
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 md:px-6 md:py-4">
+          <div className="min-w-0"><h2 id={titleId} className="m-0 font-display text-2xl font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">{title}</h2>{eyebrow ? <p className="m-0 mt-1 text-sm text-muted">{eyebrow}</p> : null}</div>
+          <IconButton ref={closeRef} onClick={requestClose} label="Fechar formulário" icon={X} disabled={pending} />
         </header>
         <div key={contentKey} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 md:px-6 md:py-6"><fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">{children}</fieldset></div>
-        <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 md:pb-3">
+        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:pb-3">
           {onBack ? <button type="button" disabled={pending} onClick={onBack} className={buttonClasses.ghost.md}>Voltar</button> : null}
           {onDelete ? <button type="button" onClick={onDelete} disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger/10" aria-label="Excluir"><Trash2 size={17} />Excluir</button> : null}
           {submitHint && submitDisabled ? <p className="m-0 w-full text-center text-sm font-semibold text-warning md:text-left">{submitHint}</p> : null}

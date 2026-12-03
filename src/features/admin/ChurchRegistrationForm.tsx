@@ -1,6 +1,6 @@
 import { AlertCircle, Check, Church, Building2, Users, ChevronDown, MapPin } from "lucide-react";
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { hasValidChurchCoordinates, type PublicChurch, type UpsertChurchRequest } from "../../shared/api/churches";
+import type { PublicChurch, UpsertChurchRequest } from "../../shared/api/churches";
 import { normalizeChurchSearch } from "../churches/churches.utils";
 import { ChurchLocationPicker, type ChurchLocation } from "./ChurchLocationPicker";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
@@ -31,7 +31,6 @@ export function ChurchRegistrationForm({ step, onStepChange, form, setForm, cent
     else locationRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
   }, [nameRef, step]);
   const duplicate = form.nome.trim() ? churches.find(church => normalizeChurchSearch(church.nome) === normalizeChurchSearch(form.nome.trim())) : undefined;
-  const locationValid = hasValidChurchCoordinates(form);
   return <div className="grid gap-6">
     <ol aria-label="Etapas do cadastro" className="m-0 grid list-none grid-cols-2 gap-3 border-b border-line p-0 pb-5">
       {[{ id: "details", label: "Identificação" }, { id: "location", label: "Localização" }].map(({ id, label }, index) => <li key={id} aria-current={step === id ? "step" : undefined} className={`flex items-center gap-2 text-sm font-semibold ${step === id || (id === "details" && step === "location") ? "text-primary" : "text-muted"}`}>
@@ -51,7 +50,6 @@ export function ChurchRegistrationForm({ step, onStepChange, form, setForm, cent
       <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-canvas px-3 py-2"><div className="min-w-0"><p className="m-0 break-words text-sm font-semibold">{form.nome}</p><p className="m-0 mt-0.5 text-xs text-muted">{types.find(type => type.value === form.tipo)?.label}</p></div><button type="button" onClick={() => onStepChange("details")} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection">Alterar dados</button></div>
       <ChurchLocationPicker active={step === "location"} location={{ latitude: form.latitude, longitude: form.longitude }} center={center} centerZoom={centerZoom} searchNear={searchNear} address={form.endereco} onLocationChange={onLocationChange} onAddressChange={endereco => setForm(current => ({ ...current, endereco }))} />
       <details className="group mt-4 border-t border-line pt-2 text-sm text-muted"><summary className="flex min-h-11 cursor-pointer items-center gap-2 py-3 font-medium"><MapPin size={15} aria-hidden="true" /><span className="min-w-0 flex-1">Informar coordenadas manualmente</span><ChevronDown size={16} aria-hidden="true" className="shrink-0 group-open:rotate-180" /></summary><div className="grid gap-3 pb-2 sm:grid-cols-2">{(["latitude", "longitude"] as const).map(key => <label key={key} className={labelClassName}>{key === "latitude" ? "Latitude" : "Longitude"}<input type="number" min={key === "latitude" ? -90 : -180} max={key === "latitude" ? 90 : 180} step="any" value={form[key] === 0 ? "" : form[key]} onChange={event => setForm(current => ({ ...current, [key]: Number(event.target.value) }))} className={fieldClassName} /></label>)}</div></details>
-      {step === "location" ? <p role="status" className={`mb-0 mt-3 text-sm leading-6 ${locationValid ? "text-success" : "text-muted"}`}>{locationValid ? "Tudo pronto. Confira o endereço e cadastre a igreja." : "Escolha um resultado da busca ou confirme um ponto no mapa para cadastrar."}</p> : null}
     </div>
   </div>;
 }

@@ -64,7 +64,7 @@ function EventRow({ event, onEdit, onDuplicate, onDelete }: AdminEventListAction
         <span className="agenda-event-category inline-flex items-center gap-1.5 text-muted"><i className={`block size-2 rounded-full md:hidden ${eventTypeDotClass[event.type]}`} aria-hidden="true" />{eventTypeLabels[event.type]}</span>
         {event.repeat !== 'none' ? <span className="inline-flex items-center gap-1 text-muted"><Repeat size={13} aria-hidden="true" />{event.repeat === 'weekly' ? 'Semanal' : 'Mensal'}</span> : null}
         {location
-          ? <span title={location} className="inline-flex min-w-0 items-start gap-1 text-muted [overflow-wrap:anywhere]"><MapPin size={13} className="mt-[3px] shrink-0" aria-hidden="true" /><span className="line-clamp-2">{location}</span></span>
+          ? <span className="order-first inline-flex min-w-0 basis-full items-start gap-1 text-ink [overflow-wrap:anywhere]"><MapPin size={13} className="mt-[3px] shrink-0 text-muted" aria-hidden="true" /><span className="min-w-0">{location}</span></span>
           : <span className="inline-flex items-center gap-1 font-medium text-warning"><MapPin size={13} aria-hidden="true" />Local a definir</span>}
       </div>
     </div>
@@ -72,7 +72,7 @@ function EventRow({ event, onEdit, onDuplicate, onDelete }: AdminEventListAction
         <AdminActionMenu quiet label={title} actions={[
           { label: `Editar ${title}`, icon: Pencil, onClick: () => onEdit(event) },
           { label: `Duplicar ${title}`, icon: Copy, onClick: () => onDuplicate(event) },
-          { label: `Excluir ${title}`, icon: Trash2, danger: true, onClick: () => onDelete(event) },
+          { label: event.repeat === "none" ? `Excluir ${title}` : `Excluir série: ${title}`, icon: Trash2, danger: true, onClick: () => onDelete(event) },
         ]} />
     </div>
   </article>;

@@ -15,11 +15,11 @@ import { ChurchesExplorerPanel } from "./ChurchesExplorerPanel";
 import { ChurchCarousel } from "./ChurchCarousel";
 import { ChurchMapStylePicker, type ChurchMapStyle } from "./ChurchMapStylePicker";
 import { ChurchesMap } from "./ChurchesMap";
-import { prepareChurchMap } from "./churchMapLoading";
+import { connectToChurchTiles } from "./churchMapLoading";
 import { ChurchesBlockedState, ChurchesEmptyState, ChurchesErrorState, ChurchesLoadingState } from "./ChurchesStates";
 
 export function PublicChurchesPage() {
-  useEffect(prepareChurchMap, []);
+  useEffect(connectToChurchTiles, []);
   const { tenantSlug = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedId = searchParams.get("igreja") ?? undefined;
@@ -36,7 +36,7 @@ export function PublicChurchesPage() {
   const selectedId = requestedId ?? (overviewKey === 0 ? (churches.find(church => church.tipo === "matriz") ?? churches[0])?.id : undefined);
   const now = useMemo(() => new Date(), []);
   const rangeEnd = useMemo(() => new Date(now.getFullYear(), now.getMonth() + 2, now.getDate()), [now]);
-  const eventsQuery = useQuery({ queryKey: ["events", tenantSlug, "churches-next", toDateKey(now), toDateKey(rangeEnd)], queryFn: () => getTenantEvents(tenantSlug, toDateKey(now), toDateKey(rangeEnd)), enabled: Boolean(tenantSlug) && panelView === "details" && churchesQuery.isSuccess && churches.length > 0 });
+  const eventsQuery = useQuery({ queryKey: ["events", tenantSlug, "churches-next", toDateKey(now), toDateKey(rangeEnd)], queryFn: ({ signal }) => getTenantEvents(tenantSlug, toDateKey(now), toDateKey(rangeEnd), signal), enabled: Boolean(tenantSlug) && panelView === "details" && churchesQuery.isSuccess && churches.length > 0 });
   const distances = useMemo(() => new Map(churches.map((church) => [church.id, userLocation ? distanceKm(userLocation, church) : undefined])), [churches, userLocation]);
   const orderedChurches = useMemo(() => userLocation ? [...churches].sort((a, b) => (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity)) : [...churches].sort((a, b) => Number(b.tipo === "matriz") - Number(a.tipo === "matriz")), [churches, distances, userLocation]);
   const selectedChurch = churches.find((church) => church.id === selectedId) ?? orderedChurches[0];
@@ -62,7 +62,7 @@ export function PublicChurchesPage() {
       <h1 className="sr-only">Igrejas — {tenantName}</h1>
       <div className="relative min-h-0 flex-1 isolate" aria-label="Visão das igrejas da paróquia">
         <ChurchesMap churches={churches} mapStyle={mapStyle} selectedId={selectedChurch?.id} focusSelection={Boolean(selectedId)} carouselHeight={carouselHeight} onSelect={selectChurch} onSelectGroup={(group) => { setMapStyleOpen(false); setClusterIds(group.map((church) => church.id)); setPanelView("list"); }} userLocation={userLocation} panelExpanded={panelView === "details"} overviewKey={overviewKey} />
-        <button data-church-search hidden={panelView === "list"} type="button" onClick={() => { dismissLocationError(); setMapStyleOpen(false); setClusterIds(null); setPanelView("list"); }} aria-label={`Buscar entre ${churches.length} igrejas`} className="absolute left-3 right-16 top-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus sm:left-5 sm:right-auto sm:w-96"><Search size={17} aria-hidden="true" />Buscar igrejas</button>
+        <button data-church-search hidden={panelView === "list"} type="button" onClick={() => { dismissLocationError(); setMapStyleOpen(false); setClusterIds(null); setPanelView("list"); }} aria-label={`Buscar igrejas e capelas · ${churches.length} locais`} className="absolute left-3 right-16 top-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-xl border border-control-border bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus sm:left-5 sm:right-auto sm:w-96"><Search size={17} aria-hidden="true" />Buscar igrejas e capelas</button>
         <ChurchMapStylePicker value={mapStyle} open={mapStyleOpen} onChange={setMapStyle} onOpenChange={(open) => { setMapStyleOpen(open); if (open) { dismissLocationError(); setPanelView(null); } }} />
         {locationStatus === "error" ? <div className="absolute left-3 right-3 top-16 z-30 flex items-start gap-2 rounded-xl border border-line bg-surface py-2 pl-3 pr-1 sm:left-5 sm:right-auto sm:w-96">
           <p role="alert" className="m-0 min-w-0 flex-1 text-sm leading-5 text-ink">Não foi possível acessar sua localização. Busque pelo nome ou endereço.</p>

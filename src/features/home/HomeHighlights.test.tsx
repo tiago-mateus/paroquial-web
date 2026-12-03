@@ -81,7 +81,9 @@ describe("HomeHighlights", () => {
   it.each(["loading", "error", "ready"] as const)("trata %s sem leitura e preserva acesso à CNBB", status => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy readingStatus={status} />);
     expect(screen.getByRole("status")).toHaveTextContent(status === "loading" ? "Carregando" : status === "error" ? "Liturgia indisponível" : "ainda não disponível");
-    expect(screen.getByRole("link", { name: /Acompanhar liturgia/ })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: status === "loading" ? /Acompanhar liturgia/ : /Consultar liturgia na CNBB/ });
+    expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
+    if (status !== "loading") expect(within(link).getByRole("heading")).toHaveTextContent("Consultar liturgia na CNBB");
     expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "neutro");
   });
 });

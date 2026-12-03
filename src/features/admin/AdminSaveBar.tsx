@@ -23,14 +23,14 @@ export function AdminSaveBar({ dirty, pending, invalid, saved, error, onDiscard,
   else if (invalid) message = "Revise os campos indicados";
   else if (dirty) message = onDiscard ? "Alterações não publicadas" : "Alterações não salvas";
 
-  return <div aria-busy={pending} className={inline
+  return <div className={inline
     ? "rounded-xl border border-line bg-surface px-3 py-2 sm:px-4"
     : "admin-save-bar fixed right-0 left-[var(--admin-sidebar-width)] z-30 mx-auto max-w-316 border-t border-line bg-surface px-4 py-3 md:px-6 xl:px-8"}>
     <div className={inline ? "grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" : "flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-3"}>
       <span role={error ? "alert" : "status"} className={`flex min-w-0 flex-1 items-start gap-2 text-sm leading-5 ${error || invalid ? "text-danger" : "text-muted"}`}>{error || invalid ? <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> : null}{message}</span>
       <div className={inline ? "flex flex-wrap items-center justify-end gap-2" : "contents"}>
         {onDiscard ? <button type="button" disabled={pending || !dirty} onClick={onDiscard} className={buttonClasses.ghost.md}>Descartar</button> : null}
-        <button type="submit" disabled={pending || invalid || !dirty} className={`${buttonClasses.primary.md} disabled:bg-line disabled:text-muted ${inline ? "" : "max-[400px]:w-full"}`}>{pending ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{pending && !inline ? "Salvando..." : label}</button>
+        <button type="submit" aria-busy={pending} disabled={pending || invalid || !dirty} className={`${buttonClasses.primary.md} disabled:bg-line disabled:text-muted ${inline ? "" : "max-[400px]:w-full"}`}>{pending ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{pending && !inline ? "Salvando..." : label}</button>
       </div>
     </div>
   </div>;

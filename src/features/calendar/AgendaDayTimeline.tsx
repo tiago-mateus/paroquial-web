@@ -4,18 +4,15 @@ import { EmptyState } from "../../shared/components/PageState";
 import { getEventDisplayState, hasEventFinished } from "../events/event.utils";
 import { EventListItem } from "../events/EventListItem";
 import { EventList } from "../events/EventList";
-import { useNow } from "../events/useNow";
 
-export function AgendaDayTimeline({ events, onSelect }: { events: CalendarEvent[]; onSelect: (event: CalendarEvent) => void }) {
-  const now = useNow();
-
+export function AgendaDayTimeline({ events, now, dayFinished, onSelect }: { events: CalendarEvent[]; now: Date; dayFinished: boolean; onSelect: (event: CalendarEvent) => void }) {
   if (!events.length) {
     return (
       <EmptyState
         icon={<CalendarX2 size={20} />}
         title="Sem eventos neste dia"
         description="Nenhuma missa, encontro ou celebração cadastrada para esta data."
-        className="grid min-h-48 place-content-center rounded-xl border border-line bg-surface px-6 py-7 [&>span:first-child]:mx-auto"
+        variant="inline"
       />
     );
   }
@@ -26,7 +23,7 @@ export function AgendaDayTimeline({ events, onSelect }: { events: CalendarEvent[
     <EventList>
       {events.map((event) => (
         <li key={event.occurrenceId}>
-          <EventListItem event={event} state={getEventDisplayState(event, now, highlightedOccurrenceId)} onSelect={() => onSelect(event)} />
+          <EventListItem event={event} state={getEventDisplayState(event, now, highlightedOccurrenceId)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />
         </li>
       ))}
     </EventList>

@@ -8,6 +8,7 @@ import { addDays, getEventCountsByDate, getMonthGrid, getWeekDays, isSameDay, to
 type View = 'week' | 'month';
 type Props = {
   tenantSlug: string;
+  today: Date;
   selectedDate: Date;
   displayedDate: Date;
   onSelectDate: (date: Date) => void;
@@ -19,7 +20,7 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'sho
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const viewStorageKey = 'paroquial-public-calendar-view';
 
-export function PublicDatePicker({ tenantSlug, selectedDate, displayedDate, onSelectDate, onNavigateDate }: Props) {
+export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDate, onSelectDate, onNavigateDate }: Props) {
   const [view, setView] = useState<View>(() => {
     try {
       const saved = sessionStorage.getItem(viewStorageKey);
@@ -32,7 +33,6 @@ export function PublicDatePicker({ tenantSlug, selectedDate, displayedDate, onSe
   const focusAfterNavigation = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
-  const today = new Date();
   const cells = view === 'month'
     ? getMonthGrid(displayedDate)
     : getWeekDays(displayedDate, true).map((date) => ({ date, adjacent: false }));
@@ -54,7 +54,7 @@ export function PublicDatePicker({ tenantSlug, selectedDate, displayedDate, onSe
   const period = crossesMonth
     ? `${shortDate.format(first).replace('.', '')} – ${shortDate.format(last).replace('.', '')}`
     : month.charAt(0).toUpperCase() + month.slice(1);
-  const year = first.getFullYear() !== last.getFullYear()
+  const year = crossesMonth && first.getFullYear() !== last.getFullYear()
     ? `${first.getFullYear()} / ${last.getFullYear()}`
     : displayedDate.getFullYear();
 
@@ -96,7 +96,7 @@ export function PublicDatePicker({ tenantSlug, selectedDate, displayedDate, onSe
     <div className="min-w-0 rounded-2xl border border-line bg-surface p-4 max-[374px]:p-2 sm:p-5">
       <header className="mb-3 flex items-center justify-between gap-2">
         <div aria-live="polite" aria-atomic="true" className="min-w-0 pl-1">
-          <p className="m-0 font-display text-xl font-medium leading-6 text-ink">{period}<span className="ml-1 font-normal text-muted">{year}</span></p>
+          <p className="m-0 font-display text-xl font-medium leading-6 text-ink">{period}{crossesMonth ? ' ' : ' de '}{year}</p>
         </div>
         <div className="flex shrink-0">
           <IconButton onClick={() => changePeriod(-1)} label={view === 'week' ? 'Semana anterior' : 'Mês anterior'} icon={ChevronLeft} tone="primary" />

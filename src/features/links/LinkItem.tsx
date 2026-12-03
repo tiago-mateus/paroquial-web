@@ -51,9 +51,9 @@ const shapes: Record<LinkShape, ShapeSpec> = {
   // Institucional e Destaque: ícone à esquerda, texto, seta.
   row: {
     tall: false,
-    box: ({ showIcon }) => `grid min-h-16 items-center gap-3 px-4 py-3 ${showIcon ? "grid-cols-[2.5rem_minmax(0,1fr)_1.25rem]" : "grid-cols-[minmax(0,1fr)_1.25rem]"}`,
+    box: ({ showIcon }) => `grid min-h-16 items-center gap-2.5 px-3.5 py-2.5 ${showIcon ? "grid-cols-[2rem_minmax(0,1fr)_1.25rem]" : "grid-cols-[minmax(0,1fr)_1.25rem]"}`,
     render: (context) => <>
-      {context.showIcon ? <IconTile context={context} size="size-10" glyph={20} /> : null}
+      {context.showIcon ? <IconTile context={context} size="size-8" glyph={18} /> : null}
       <span className={context.centered ? "text-center" : ""}><Lines context={context} titleClass="text-base font-bold leading-6" /></span>
       <span className={`grid size-5 place-items-center ${context.surface.actionClassName}`}>{context.action}</span>
     </>,
@@ -144,6 +144,14 @@ export function LinkItem({ link, tenantSlug, style, shape, preview = false, wide
   if (!href) return null;
 
   const isContact = /^(mailto:|tel:)/i.test(href);
+  const description = style.showDescriptions ? link.description?.trim() ?? "" : "";
+  const destination = style.showDomains ? getLinkDestination(link.url) ?? "" : "";
+  const namedPlatform = [
+    [/\bwhatsapp\b/i, /^(wa\.me|api\.whatsapp\.com)$/i],
+    [/\binstagram\b/i, /^instagram\.com$/i],
+    [/\byoutube\b/i, /^(youtube\.com|youtu\.be)$/i],
+    [/\bfacebook\b/i, /^facebook\.com$/i],
+  ].some(([name, host]) => name.test(link.title) && host.test(destination));
   const spec = shapes[shape];
   const surface = resolveLinkSurface(link, style, { tall: spec.tall });
   const context: Context = {
@@ -151,8 +159,8 @@ export function LinkItem({ link, tenantSlug, style, shape, preview = false, wide
     surface,
     Icon: resolveLinkIcon(link),
     showIcon: style.showIcons,
-    description: style.showDescriptions ? link.description?.trim() ?? "" : "",
-    domain: style.showDomains ? getLinkDestination(link.url) ?? "" : "",
+    description,
+    domain: namedPlatform ? "" : destination,
     centered: style.align === "center",
     wide,
     action: opening

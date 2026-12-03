@@ -27,7 +27,7 @@ describe.each(LINKS_TEMPLATE_IDS)("modelo %s", (template) => {
     const nav = screen.getByRole("navigation", { name: "Mais da paróquia" });
     expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/calendario/itaitinga");
     expect(within(nav).getByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/igrejas/itaitinga");
-    expect(within(nav).getByRole("link", { name: /Portal/ })).toHaveAttribute("href", "/inicio/itaitinga");
+    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/inicio/itaitinga");
   });
 
   it("mostra o estado vazio sem links e mantém os atalhos", () => {
@@ -107,6 +107,18 @@ describe("composições próprias", () => {
     const item = screen.getByRole("link", { name: /Canal 1/ });
     expect(within(item).getByText("Notícias da semana")).toBeInTheDocument();
     expect(within(item).getByText("site1.com.br")).toBeInTheDocument();
+  });
+
+  it("omite o domínio repetido de uma plataforma já identificada no rótulo", () => {
+    renderView("institutional", [
+      link(1, { title: "WhatsApp da secretaria", url: "https://wa.me/5511999999999", description: "Segunda a sexta" }),
+      link(2, { title: "Informações", url: "https://youtube.com/@paroquia" }),
+    ], { config: { linkStyle: { showDescriptions: true, showDomains: true } } });
+    const whatsapp = screen.getByRole("link", { name: /WhatsApp da secretaria/ });
+    expect(whatsapp).toHaveAttribute("href", "https://wa.me/5511999999999");
+    expect(within(whatsapp).getByText("Segunda a sexta")).toBeInTheDocument();
+    expect(within(whatsapp).queryByText("wa.me")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: /Informações/ })).getByText("youtube.com")).toBeInTheDocument();
   });
 
   it("o estilo da página muda a aparência dos links sem modelo próprio e preserva os demais", () => {

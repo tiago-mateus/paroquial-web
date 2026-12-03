@@ -1,5 +1,7 @@
 import type { CalendarEvent } from "../../shared/api/events";
 import { toDateKey } from "../../shared/lib/date";
+import { parseWallClock, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
+import { getPublicEventDate } from "../events/event.utils";
 export { toDateKey } from "../../shared/lib/date";
 
 export const weekdayLabels = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -105,10 +107,21 @@ export function getEventsForDate(events: CalendarEvent[], date: Date) {
 
 export function getEventCountsByDate(events: CalendarEvent[]) {
   return events.reduce((counts, event) => {
-    const key = toDateKey(new Date(event.start));
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const key = getPublicEventDate(event.start);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     return counts;
   }, new Map<string, number>());
+}
+
+export function getPublicEventsForDate(events: CalendarEvent[], key: string) {
+  return events
+    .filter(event => getPublicEventDate(event.start) === key)
+    .sort((first, second) => parseWallClock(first.start)! - parseWallClock(second.start)!);
+}
+
+/** A civil date for calendar controls, based on the parish's clock. */
+export function getParishToday(now: Date) {
+  return parseDateKey(wallDateKey(wallClockNow(now)))!;
 }
 
 /** Move a data em meses preservando o dia, limitado ao último dia do mês de destino. */

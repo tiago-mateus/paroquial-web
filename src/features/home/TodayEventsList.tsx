@@ -2,7 +2,8 @@ import { CalendarClock } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../../shared/api/events";
 import { EmptyState } from "../../shared/components/PageState";
-import { getEventDisplayState, hasEventFinished } from "../events/event.utils";
+import { getEventDisplayState, getPublicEventDate, hasEventFinished } from "../events/event.utils";
+import { formatWallDate, parseWallClock } from "../../shared/lib/parishTime";
 import { EventListItem } from "../events/EventListItem";
 import { EventList } from "../events/EventList";
 import { useNow } from "../events/useNow";
@@ -18,6 +19,7 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
       <EmptyState
         icon={<CalendarClock size={20} />}
         title="Nada agendado para hoje"
+        variant="inline"
         description="Nenhuma missa, encontro ou celebração cadastrada para esta data."
       />
     );
@@ -36,7 +38,7 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
       <EventList label="Eventos de hoje" variant="home">
         {visibleEvents.map((event) => (
           <li key={`${event.occurrenceId}-${event.start}`}>
-            <EventListItem event={event} state={getEventDisplayState(event, now, highlightedOccurrenceId)} emphasized={event.occurrenceId === highlightedOccurrenceId} variant="home" href={`${agendaHref}?date=${event.start.slice(0, 10)}`} />
+            <EventListItem event={event} state={getEventDisplayState(event, now, highlightedOccurrenceId)} emphasized={event.occurrenceId === highlightedOccurrenceId} variant="home" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
           </li>
         ))}
       </EventList>
@@ -53,15 +55,11 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
 }
 
 function NextEventLink({ event, agendaHref }: { event: CalendarEvent; agendaHref: string }) {
-  const eventDate = new Date(event.start);
+  const eventTime = parseWallClock(event.start);
   return (
     <div>
-      <p className="m-0 border-b border-line/70 px-4 py-3 text-sm font-medium text-muted sm:px-5">Próximo na agenda · {formatNextDate(eventDate)}</p>
-      <EventListItem event={event} state="next" emphasized variant="home" href={`${agendaHref}?date=${event.start.slice(0, 10)}`} />
+      <p className="m-0 border-b border-line/70 px-4 py-3 text-sm font-medium text-muted sm:px-5">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
+      <EventListItem event={event} state="next" emphasized variant="home" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
     </div>
   );
-}
-
-function formatNextDate(date: Date) {
-  return new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).format(date).replace(/\./g, "");
 }

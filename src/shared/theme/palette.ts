@@ -1,8 +1,4 @@
-import { z } from "zod";
-
-const hexColor = z.string().trim().regex(/^#[0-9a-f]{6}$/i).transform(value => value.toUpperCase());
-export const themeSchema = z.object({ primary: hexColor, accent: hexColor, canvas: hexColor }).strict();
-export type ParishTheme = z.infer<typeof themeSchema>;
+export type ParishTheme = { primary: string; accent: string; canvas: string };
 
 export const defaultTheme: ParishTheme = { primary: "#17654D", accent: "#F1CA67", canvas: "#F7F7EF" };
 export const themePresets = [
@@ -47,7 +43,7 @@ export function themeTokens(theme: ParishTheme): Record<string, string> {
     "--color-primary": "#17654D", "--color-primary-hover": "#104B39", "--color-focus": "#17654D",
     "--color-accent": "#F1CA67", "--color-accent-ink": "#514019", "--color-canvas": "#F7F7EF",
     "--color-surface": "#FFFEF9", "--color-ink": "#163B31", "--color-muted": "#53685F",
-    "--color-line": "#DBE3D9", "--color-control-border": "#7D9185", "--color-selection": "#E4EDDD",
+    "--color-line": "#DBE3D9", "--color-control-border": "#718478", "--color-selection": "#E4EDDD",
   };
   const { primary, accent, canvas } = theme;
   const ink = mix(primary, "#101010", 0.65);
@@ -62,7 +58,7 @@ export function themeTokens(theme: ParishTheme): Record<string, string> {
     "--color-ink": ink,
     "--color-muted": mix(ink, canvas, 0.32),
     "--color-line": mix(canvas, ink, 0.13),
-    "--color-control-border": mix(canvas, ink, 0.49),
+    "--color-control-border": mix(canvas, ink, 0.55),
     "--color-selection": mix(canvas, primary, 0.09),
   };
 }
@@ -79,6 +75,21 @@ export function themeErrors(theme: ParishTheme): Partial<Record<keyof ParishThem
 }
 
 export function parseTheme(input: unknown) {
-  const result = themeSchema.safeParse(input);
-  return result.success && Object.keys(themeErrors(result.data)).length === 0 ? result.data : null;
+  const theme = normalizeThemeColors(input);
+  return theme && Object.keys(themeErrors(theme)).length === 0 ? theme : null;
+}
+
+export function normalizeThemeColors(input: unknown): ParishTheme | null {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== themeFields.length) return null;
+  const colors = input as Record<string, unknown>;
+  const normalized = (key: keyof ParishTheme) => {
+    if (!Object.hasOwn(colors, key)) return null;
+    const value = colors[key];
+    const hex = typeof value === "string" ? value.trim() : "";
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex.toUpperCase() : null;
+  };
+  const primary = normalized("primary");
+  const accent = normalized("accent");
+  const canvas = normalized("canvas");
+  return primary && accent && canvas ? { primary, accent, canvas } : null;
 }

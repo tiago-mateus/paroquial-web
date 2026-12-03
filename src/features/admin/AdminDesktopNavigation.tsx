@@ -23,11 +23,10 @@ export function AdminDesktopNavigation() {
           {items.length ? <ul className="m-0 mt-0.5 ml-[1.375rem] grid list-none gap-0.5 border-l border-line p-0 pl-2">{items.map((item) => <li key={item.path}><NavLink to={`${base}/${item.path}`} end className={linkStyle}>{item.label}</NavLink></li>)}</ul> : null}
         </li>)}
       </ul>
-      <div className="mt-4 grid gap-1 border-t border-line pt-3">
-        {!launchMode ? <NavLink to={`${base}/boas-vindas`} className={linkStyle}><Sparkles size={20} className="shrink-0" aria-hidden="true" />Primeiros passos</NavLink> : null}
-        {!launchMode ? <NavLink to={`${base}/assinatura`} className={linkStyle}><CreditCard size={20} className="shrink-0" aria-hidden="true" />Minha assinatura</NavLink> : null}
-        <NavLink to={`${base}/site/status`} className={linkStyle}><ExternalLink size={20} className="shrink-0" aria-hidden="true" />Situação do site</NavLink>
-      </div>
+      {!launchMode ? <div className="mt-4 grid gap-1 border-t border-line pt-3">
+        <NavLink to={`${base}/boas-vindas`} className={linkStyle}><Sparkles size={20} className="shrink-0" aria-hidden="true" />Primeiros passos</NavLink>
+        <NavLink to={`${base}/assinatura`} className={linkStyle}><CreditCard size={20} className="shrink-0" aria-hidden="true" />Minha assinatura</NavLink>
+      </div> : null}
     </nav>
     <div className="shrink-0 border-t border-line p-3 xl:p-4"><Link to={publicParishRootPath(tenantSlug)} className="inline-flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection">Ver site público<ExternalLink size={18} aria-hidden="true" /></Link></div>
   </aside>;

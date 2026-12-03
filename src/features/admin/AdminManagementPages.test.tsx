@@ -2,7 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { getTenantBanners } from "../../shared/api/banners";
+import { getTenantChurches } from "../../shared/api/churches";
+import { getAdminTenantLinks } from "../../shared/api/links";
 import { getTenant } from "../../shared/api/tenants";
+import { AppToaster } from "../../shared/components/AppToaster";
 import { baseUrl } from "../../mocks/utils";
 import { setupServer } from "msw/node";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -19,13 +22,49 @@ afterAll(() => server.close());
 afterEach(() => { server.resetHandlers(); vi.restoreAllMocks(); });
 
 describe("áreas administrativas públicas", () => {
+  it.each([
+    { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando canais", empty: "Adicione o primeiro canal da paróquia." },
+    { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "tenants/sao-jose/banners", loading: "Carregando destaques", empty: "Nenhum destaque publicado" },
+  ])("mantém o estado de carregamento de $route até a resposta", async ({ page, route, endpoint, loading, empty }) => {
+    let release = () => {};
+    const response = new Promise<void>(resolve => { release = resolve; });
+    server.use(http.get(`${baseUrl}/api/v1/${endpoint}`, async () => {
+      await response;
+      return HttpResponse.json([]);
+    }));
+    renderPage(page, `/sao-jose/admin/${route}`, route);
+
+    try {
+      expect(screen.getByRole("status", { name: loading })).toBeInTheDocument();
+      expect(screen.queryByText(empty)).not.toBeInTheDocument();
+    } finally {
+      release();
+    }
+
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: loading })).not.toBeInTheDocument();
+  });
+
   it("edita uma igreja e atualiza a lista", async () => {
+    server.use(http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/churches/:churchId`, () =>
+      HttpResponse.json({ message: "Erro temporário" }, { status: 500 }), { once: true }));
     renderPage(<AdminChurchesPage />, "/sao-jose/admin/igrejas", "igrejas");
     fireEvent.click(await screen.findByRole("button", { name: /Igreja Matriz São José/ }, { timeout: 3_000 }));
-    const name = screen.getByLabelText("Nome");
+    const dialog = within(screen.getByRole("dialog", { name: "Editar igreja" }));
+    const name = dialog.getByLabelText("Nome");
+    const save = dialog.getByRole("button", { name: "Salvar alterações" });
     fireEvent.change(name, { target: { value: "Igreja Matriz São José - Centro" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
-    expect(await screen.findByText("Igreja Matriz São José - Centro")).toBeInTheDocument();
+    fireEvent.click(save);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Seus dados foram mantidos. Tente novamente.");
+    expect(name).toHaveValue("Igreja Matriz São José - Centro");
+    expect(await getTenantChurches("sao-jose")).toEqual(expect.arrayContaining([expect.objectContaining({ nome: "Igreja Matriz São José" })]));
+
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar igreja" })).not.toBeInTheDocument());
+    const list = within(screen.getByRole("region", { name: "Locais cadastrados" }));
+    expect(list.getByRole("button", { name: "Editar Igreja Matriz São José - Centro" })).toBeInTheDocument();
+    expect(list.queryByRole("button", { name: "Editar Igreja Matriz São José" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Igreja Matriz São José - Centro" })).toBeInTheDocument();
   });
 
   it("busca igrejas pelo endereço e explica quando não há resultado", async () => {
@@ -98,7 +137,9 @@ describe("áreas administrativas públicas", () => {
     await setVisibility();
     expect(row()).not.toHaveTextContent("Oculto no site");
     fireEvent.click(screen.getByRole("button", edit));
-    expect(screen.getByRole("link", { name: /Abrir destino/ })).toHaveAttribute("href", "https://wa.me/5511988887777");
+    const editor = within(screen.getByRole("dialog", { name: "Editar canal" }));
+    expect(editor.getByRole("link", { name: "Abrir destino (nova aba)" })).toHaveAttribute("href", "https://wa.me/5511988887777");
+    expect(within(row()).getByRole("link", { name: "Abrir destino de WhatsApp pastoral em nova aba" })).toHaveAttribute("href", "https://wa.me/5511988887777");
     fireEvent.click(screen.getByRole("button", { name: "Excluir canal" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Excluir canal?" })).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(screen.queryByRole("button", edit)).not.toBeInTheDocument());
@@ -166,7 +207,7 @@ describe("áreas administrativas públicas", () => {
   it("oferece criação no estado vazio e mantém o rascunho quando o servidor falha", async () => {
     server.use(
       http.get(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/links`, () => HttpResponse.json([])),
-      http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/links`, () => HttpResponse.json({ code: "ERROR" }, { status: 500 })),
+      http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/links`, () => HttpResponse.json({ code: "ERROR" }, { status: 500 }), { once: true }),
     );
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
     expect(await screen.findByText("Adicione o primeiro canal da paróquia.")).toBeInTheDocument();
@@ -176,21 +217,50 @@ describe("áreas administrativas públicas", () => {
     fireEvent.change(within(dialog).getByLabelText("Nome do canal"), { target: { value: "Contato" } });
     fireEvent.change(within(dialog).getByLabelText("Destino"), { target: { value: "mailto:secretaria@example.org" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Criar canal" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível concluir a alteração");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível salvar o canal. Seus dados foram mantidos. Tente novamente.");
     expect(within(dialog).getByLabelText("Nome do canal")).toHaveValue("Contato");
+    expect(within(dialog).getByLabelText("Destino")).toHaveValue("mailto:secretaria@example.org");
     expect(within(dialog).getByRole("button", { name: "Criar canal" })).toBeEnabled();
+
+    server.resetHandlers();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Criar canal" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Novo canal personalizado" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "Editar canal Contato" })).toBeInTheDocument();
+    expect((await getAdminTenantLinks("sao-jose")).filter(link => link.title === "Contato").map(link => link.url))
+      .toEqual(["mailto:secretaria@example.org"]);
   });
 
   it("carrega identidade e horários existentes para edição", async () => {
+    const original = await getTenant("sao-jose");
     const parish = renderPage(<AdminParishPage />, "/sao-jose/admin/paroquia/dados", "paroquia/dados");
     expect(await screen.findByLabelText("Nome oficial")).toHaveValue("Paróquia Santo Antônio de Pádua");
-    expect(screen.getByRole("button", { name: /Salvar alterações/ })).toBeInTheDocument();
+    expect(screen.getByText("Tudo salvo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar alterações" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Cidade"), { target: { value: "Itaitinga Centro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByText("Alterações publicadas")).toBeInTheDocument();
+    expect(await getTenant("sao-jose")).toMatchObject({ cidade: "Itaitinga Centro", confessionSchedule: original.confessionSchedule });
     parish.unmount();
 
+    server.use(http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug`, () =>
+      HttpResponse.json({ message: "Erro temporário" }, { status: 500 }), { once: true }));
     renderPage(<AdminSchedulesPage />, "/sao-jose/admin/calendario/confissoes", "calendario/confissoes");
-    expect(await screen.findByDisplayValue("Quarta a Sexta")).toBeInTheDocument();
+    const period = await screen.findByDisplayValue("Quarta a Sexta");
+    expect(screen.getByText("Tudo salvo")).toBeInTheDocument();
+    fireEvent.change(period, { target: { value: "Quarta a Quinta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar horários" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Suas alterações foram mantidas. Tente novamente.");
+    expect(period).toHaveValue("Quarta a Quinta");
+    expect((await getTenant("sao-jose")).confessionSchedule).toEqual(original.confessionSchedule);
+
+    fireEvent.click(screen.getByRole("button", { name: "Salvar horários" }));
+    expect(await screen.findByText("Alterações publicadas")).toBeInTheDocument();
+    expect((await getTenant("sao-jose")).confessionSchedule).toEqual(
+      original.confessionSchedule?.map(item => item.dayLabel === "Quarta a Sexta" ? { ...item, dayLabel: "Quarta a Quinta" } : item),
+    );
+    expect((await getTenant("sao-jose")).cidade).toBe("Itaitinga Centro");
     fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
-    await waitFor(() => expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(3));
+    expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(3);
   });
 
   it("valida telefone e horários nos respectivos editores", async () => {
@@ -325,7 +395,11 @@ describe("áreas administrativas públicas", () => {
   });
 
   it("valida o destino do destaque antes de publicar e permite corrigir", async () => {
+    const before = await getTenantBanners("sao-jose");
+    server.use(http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners`, () =>
+      HttpResponse.json({ message: "Erro temporário" }, { status: 500 }), { once: true }));
     renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques", "site/destaques");
+    render(<AppToaster />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Novo destaque" }))[0]);
     fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Encontro da comunidade" } });
     const destination = screen.getByLabelText(/Para onde o destaque leva/);
@@ -335,9 +409,20 @@ describe("áreas administrativas públicas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
     expect(screen.getByRole("dialog", { name: "Novo destaque" })).toBeInTheDocument();
     fireEvent.change(destination, { target: { value: "https://example.com/encontro" } });
+    expect(destination).toHaveAttribute("aria-invalid", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Novo destaque" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível salvar o destaque. Seus dados foram mantidos. Tente novamente.");
+    expect(destination).toHaveValue("https://example.com/encontro");
+    expect(dialog.getByLabelText("Título")).toHaveValue("Encontro da comunidade");
+    expect(await getTenantBanners("sao-jose")).toEqual(before);
+
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
     expect(await screen.findByText("Destaque publicado")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Novo destaque" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Encontro da comunidade" })).toBeInTheDocument();
+    expect((await getTenantBanners("sao-jose")).filter(item => item.titulo === "Encontro da comunidade").map(item => item.link))
+      .toEqual(["https://example.com/encontro"]);
   });
 
   it("orienta a edição do destaque e oferece acesso rápido à prévia no celular", async () => {

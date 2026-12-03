@@ -98,7 +98,7 @@ export function HomeHeader({
 
   if (!compact) {
     return (
-      <PublicPageCover title={preview && onPreviewEdit ? <button type="button" onClick={() => onPreviewEdit('identity')} className="min-h-16 text-left text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-surface" aria-label="Editar nome da paróquia">{tenantName}</button> : tenantName} cityLabel={cidade} headerConfig={headerConfig} fallbackImageUrl={fallbackImageUrl} variant="home" preview={preview}>
+      <PublicPageCover titleAs={preview ? "span" : "h1"} title={preview && onPreviewEdit ? <button type="button" onClick={() => onPreviewEdit('identity')} className="min-h-16 text-left text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-surface" aria-label="Editar nome da paróquia">{tenantName}</button> : tenantName} cityLabel={cidade} headerConfig={headerConfig} fallbackImageUrl={fallbackImageUrl} variant="home" preview={preview}>
         <div className="mt-5 grid grid-cols-2 gap-3 md:max-w-xl">
           <SecretaryAction action={secretariaAction} preview={preview} onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('secretary') : undefined} />
           <ConfessionAction action={confessionAction} schedule={confessionSchedule} preview={preview} appearance="light" onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('confessions') : undefined} />
@@ -120,6 +120,7 @@ export function HomeHeader({
         <CoverImage
           src={visual.imageUrl}
           fallbackSrc={fallbackImageUrl}
+          fetchPriority={preview ? undefined : "high"}
           className="absolute inset-0 -z-20"
           imageOpacity={visual.imageOpacity}
           overlayClassName="hidden"

@@ -1,17 +1,18 @@
 import { ChevronRight } from "lucide-react";
 import type { CalendarEvent } from "../../shared/api/events";
-import { formatEventTime, type EventDisplayState } from "./event.utils";
+import { formatPublicEventTime, type EventDisplayState } from "./event.utils";
 
-type Props = { event: CalendarEvent; state: EventDisplayState; variant?: "default" | "home" };
+type Props = { event: CalendarEvent; state: EventDisplayState; variant?: "default" | "home"; hideFinishedStatus?: boolean };
 
 /** Shared content; callers keep the correct link or button interaction. */
-export function EventRowContent({ event, state, variant = "default" }: Props) {
+export function EventRowContent({ event, state, variant = "default", hideFinishedStatus = false }: Props) {
   const finished = state === "finished";
   const highlighted = state === "next" || state === "happening";
-  const status = state === "happening" ? "Acontecendo agora" : state === "next" ? "Próximo evento" : finished ? "Encerrado" : null;
+  const status = state === "happening" ? "Acontecendo agora" : state === "next" ? "Próximo evento" : finished && !hideFinishedStatus ? "Encerrado" : null;
+  const time = formatPublicEventTime(event.start);
   if (variant === "home") {
     return <>
-      <time dateTime={event.start} className={`self-start rounded-lg py-1 text-center text-base leading-6 font-bold tabular-nums ${highlighted ? "bg-primary text-white" : finished ? "text-muted" : "text-ink"}`}>{formatEventTime(event.start)}</time>
+      <time dateTime={event.start} className={`self-start rounded-lg py-1 text-center text-base leading-6 font-bold tabular-nums ${highlighted ? "bg-primary text-white" : finished ? "text-muted" : "text-ink"}`}>{time}</time>
       <span className="min-w-0 py-1">
         <strong className="block text-base font-bold leading-6 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
         <span className="mt-1 block text-sm font-medium leading-5 text-muted [overflow-wrap:anywhere]">{event.location?.trim() || "Local a confirmar"}</span>
@@ -24,7 +25,7 @@ export function EventRowContent({ event, state, variant = "default" }: Props) {
     </>;
   }
   return <>
-    <time dateTime={event.start} className={`rounded-lg py-1.5 text-center text-base leading-6 tabular-nums ${highlighted ? "bg-primary font-bold text-white" : finished ? "bg-selection/65 font-semibold text-primary" : "bg-selection font-semibold text-ink"}`}>{formatEventTime(event.start)}</time>
+    <time dateTime={event.start} className={`rounded-lg py-1.5 text-center text-base leading-6 tabular-nums ${highlighted ? "bg-primary font-bold text-white" : finished ? "bg-selection/65 font-semibold text-primary" : "bg-selection font-semibold text-ink"}`}>{time}</time>
     <span className="min-w-0">
       <strong className="block text-base font-semibold leading-6 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
       <span className="mt-1 block text-sm leading-5 text-muted [overflow-wrap:anywhere]">{event.location?.trim() || "Local a confirmar"}</span>

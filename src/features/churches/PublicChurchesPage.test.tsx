@@ -15,7 +15,7 @@ describe("PublicChurchesPage", () => {
   it("mostra os mocks, permite buscar e selecionar uma capela", async () => {
     renderPage("sao-jose");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Buscar entre 4 igrejas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Buscar igrejas e capelas · 4 locais" }));
 
     const sheet = screen.getByRole("region", { name: "Buscar igrejas" });
     const search = within(sheet).getByRole("searchbox", { name: "Buscar igreja ou endereço" });

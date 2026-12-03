@@ -9,7 +9,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 setWorkerUrl(workerUrl);
 
 /** Keep Leaflet interactions and markers while rendering the editable vector base. */
-export function ChurchLightMapLayer() {
+export function ChurchLightMapLayer({ onReady }: { onReady?: () => void } = {}) {
   const { map, layerContainer } = useLeafletContext();
 
   useEffect(() => {
@@ -26,16 +26,19 @@ export function ChurchLightMapLayer() {
       fallback = true;
       window.clearTimeout(timer);
       try { group.removeLayer(vector); } catch { vector.getContainer()?.remove(); }
-      group.addLayer(tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const streets = tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
-      }));
+      });
+      if (onReady) streets.once("load", onReady);
+      group.addLayer(streets);
     };
     group.on("add", () => {
       if (fallback) return;
       try {
         group.addLayer(vector);
         const renderer = vector.getMaplibreMap();
+        if (onReady) renderer.once("idle", onReady);
         let loaded = false;
         renderer.once("load", () => { loaded = true; window.clearTimeout(timer); });
         renderer.on("error", () => {
@@ -52,7 +55,7 @@ export function ChurchLightMapLayer() {
       map.removeLayer(group);
       group.off();
     };
-  }, [map, layerContainer]);
+  }, [map, layerContainer, onReady]);
 
   return null;
 }

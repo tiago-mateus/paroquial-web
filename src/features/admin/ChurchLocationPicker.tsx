@@ -258,7 +258,7 @@ function LocationSearch({ search, onSelect, compact = false }: { search: Locatio
             className={`${fieldClassName} mt-0 pl-10`}
           />
         </div>
-        <button type="button" aria-label="Buscar endereço" onClick={() => void run()} disabled={tooShort || status === "loading"} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+        <button type="button" aria-label="Buscar endereço" onClick={() => void run()} disabled={tooShort || status === "loading"} className={classNames("inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:bg-line disabled:text-muted", compact ? "border border-line bg-surface text-primary hover:bg-selection" : "bg-primary text-white hover:bg-primary-hover")}>
           {status === "loading" ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}<span className={compact ? "sr-only" : ""}>Buscar</span>
         </button>
       </div>

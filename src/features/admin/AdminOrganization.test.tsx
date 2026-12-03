@@ -26,11 +26,12 @@ describe("admin organization", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
     await screen.findByRole("button", { name: /Imagem de capa/ });
-    expect(screen.getByRole("heading", { name: "Aparência", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Aparência do portal", level: 1 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Tema e cores/ }));
     fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
     const save = screen.getByRole("button", { name: "Publicar alterações" });
     expect(save).toBeEnabled();
+    fireEvent.click(screen.getByText("Personalização avançada"));
     fireEvent.change(screen.getByLabelText("Cor principal"), { target: { value: "#FFFFFF" } });
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));

@@ -36,7 +36,7 @@ import { validateConfessionSchedule } from "./confessionSchedule";
 import type { Tenant } from "../../shared/api/tenants";
 import { saveParishTheme, themeQueryKey, useParishTheme } from "../../shared/theme/parishTheme";
 
-import { defaultTheme, themeSchema, themeErrors, themeTokens, type ParishTheme } from "../../shared/theme/palette";
+import { defaultTheme, normalizeThemeColors, themeErrors, themeTokens, type ParishTheme } from "../../shared/theme/palette";
 import { ThemeEditor } from "./AdminThemePage";
 import type { CSSProperties } from "react";
 
@@ -78,8 +78,8 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
   const serverDraft = useMemo(() => query.data ? coverDraft(query.data) : undefined, [query.data]);
   const { value: draft, setValue: setDraft, dirty, commit } = useAdminDraft<CoverDraft>({ homeHeader: {}, telefone: '', confessionSchedule: [] }, serverDraft);
   const { value: themeDraft, setValue: setThemeDraft, dirty: themeDirty, commit: commitTheme } = useAdminDraft<ParishTheme>(defaultTheme, theme.data?.theme);
-  const parsedTheme = themeSchema.safeParse(themeDraft);
-  const themeInvalid = !parsedTheme.success || Object.values(themeErrors(parsedTheme.data)).some(Boolean);
+  const parsedTheme = normalizeThemeColors(themeDraft);
+  const themeInvalid = !parsedTheme || Object.values(themeErrors(parsedTheme)).some(Boolean);
   const header = draft.homeHeader;
   const [saved, setSaved] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -87,8 +87,8 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
   const invalid = (themeDirty && themeInvalid) || (dirty && (Boolean(imageUrlError) || !isValidBrazilianPhone(draft.telefone) || Boolean(Object.keys(validateConfessionSchedule(draft.confessionSchedule)).length)));
   const mutation = useMutation({
     mutationFn: async () => {
-      if (themeDirty && theme.data && parsedTheme.success) {
-        const result = await saveParishTheme(tenantSlug, theme.data.storage, parsedTheme.data);
+      if (themeDirty && theme.data && parsedTheme) {
+        const result = await saveParishTheme(tenantSlug, theme.data.storage, parsedTheme);
         commitTheme(result.theme);
         queryClient.setQueryData(themeQueryKey(tenantSlug), result);
       }
@@ -231,7 +231,7 @@ export function AdminHighlightsPage() {
         ) : (
           <EmptyResource icon={<Sparkles size={21} />} title="Nenhum destaque publicado" description="Publique o primeiro comunicado para exibi-lo no carrossel da página inicial." />
         )}
-        <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p>
+        {organizing ? <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p> : null}
       </section>
     </AdminPageContent>
     <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields form={form} onChange={setForm} /></AdminFormDialog>
@@ -289,7 +289,7 @@ function ChannelsManager() {
     setEditor("new");
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams, query.isSuccess, links]);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null) return; const url = channelDestination(channelType, form.url); if (!url || !isValidDestination(url)) { setValidationError("Informe um destino válido para este canal."); return; } if (imageUrlError(form.imageUrl)) return; const input = { ...form, title: form.title.trim(), url, description: form.description?.trim() || null, imageUrl: form.imageUrl?.trim() || null }; if (!input.title) return; setValidationError(undefined); if (editor === "new") await createMutation.mutateAsync(input); else await updateMutation.mutateAsync({ id: editor.id, input }); setEditor(null); toast.success(editor === "new" ? "Canal criado" : "Canal atualizado"); }
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null) return; const url = channelDestination(channelType, form.url); if (!url || !isValidDestination(url)) { setValidationError("Informe um destino válido para este canal."); return; } if (imageUrlError(form.imageUrl)) return; const input = { ...form, title: form.title.trim(), url, description: form.description?.trim() || null, imageUrl: form.imageUrl?.trim() || null }; if (!input.title) return; setValidationError(undefined); if (editor === "new") await createMutation.mutateAsync(input); else await updateMutation.mutateAsync({ id: editor.id, input }); setEditor(null); toast.success(editor === "new" ? "Canal criado" : (editor.isActive !== false) !== input.isActive ? input.isActive ? "Canal exibido no site" : "Canal ocultado do site" : "Canal atualizado"); }
   async function confirmDelete() { if (!deleteItem) return; await deleteMutation.mutateAsync(deleteItem.id); setDeleteItem(null); setEditor(null); toast.success("Canal excluído"); }
   const busy = pending || reorderMutation.isPending;
   const dirty = JSON.stringify(form) !== JSON.stringify(initialForm);
@@ -396,7 +396,7 @@ function DragHandle({ label, handleProps, onKeyDown, disabled = false }: { label
 function BannerList({ banners, organizing, disabled, reordering, onEdit, onReorder }: { banners: PublicHomeBanner[]; organizing: boolean; disabled: boolean; reordering: boolean; onEdit: (item: PublicHomeBanner) => void; onReorder: (from: number, to: number) => void }) {
   const { handleProps, draggingIndex, overIndex } = useDragReorder(banners.length, (from, to) => { if (organizing && !disabled && !reordering) onReorder(from, to); }, "grid");
   return <>
-    <div id="highlight-gallery" className="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-label="Destaques publicados" aria-busy={reordering}>
+    <div id="highlight-gallery" className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-label="Destaques publicados" aria-busy={reordering}>
       {banners.map((banner, index) => (
         <article key={banner.id} data-drag-item aria-label={banner.titulo} className={`flex w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-2xl border bg-surface transition-colors motion-reduce:transition-none ${draggingIndex === index ? "border-primary bg-selection/40" : overIndex === index && draggingIndex !== null ? "border-primary ring-2 ring-focus/20" : "border-line"}`}>
           {organizing ? <header className="flex min-h-14 items-center gap-2 border-b border-line/60 bg-selection/30 px-2 py-1">
@@ -465,7 +465,7 @@ function ChannelList({ links, disabled, onEdit, onReorder }: {
               {summary}
             </> : <button type="button" disabled={disabled} onClick={() => onEdit(link)} aria-label={`Editar canal ${link.title}`}
               className="block w-full min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-focus lg:hover:bg-selection/40 lg:disabled:opacity-60">
-              <span className={`block lg:hidden ${hidden ? "opacity-90 grayscale" : ""}`}><PublicLinkPreview link={link} /></span>
+              <span className={`block lg:hidden ${hidden ? "opacity-90 grayscale" : ""}`}><PublicLinkPreview link={link} editing /></span>
               {summary}
             </button>}
           </div>

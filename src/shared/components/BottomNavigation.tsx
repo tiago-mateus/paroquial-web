@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Church } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
-type NavigationItem = { label: string; href: string; icon: LucideIcon; end?: boolean; onIntent?: () => void };
+type NavigationItem = { label: string; href: string; icon: LucideIcon; end?: boolean };
 
 /** Native page links, with a quieter mobile treatment for public pages. */
 export function BottomNavigation({ items, label, variant = 'default' }: { items: NavigationItem[]; label: string; variant?: 'default' | 'public' }) {
@@ -12,14 +12,11 @@ export function BottomNavigation({ items, label, variant = 'default' }: { items:
       <div className="mx-auto flex min-h-[71px] max-w-6xl items-center justify-center gap-4">
       <span aria-hidden="true" className="mr-auto hidden items-center gap-2 text-lg font-bold tracking-tight text-primary lg:inline-flex"><Church size={23} strokeWidth={1.7} />paroquial.</span>
       <div className="grid w-full max-w-xl grid-cols-4 items-center gap-1 py-1.5 md:gap-2">
-        {items.map(({ label: text, href, icon: Icon, end, onIntent }) => (
+        {items.map(({ label: text, href, icon: Icon, end }) => (
           <NavLink
             key={href}
             to={href}
             end={end}
-            onPointerEnter={onIntent}
-            onPointerDown={onIntent}
-            onFocus={onIntent}
             className={({ isActive }) => `group flex min-h-14 min-w-11 flex-col items-center justify-center rounded-xl text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none md:min-h-12 md:flex-row ${isPublic
               ? `gap-1 px-1 font-medium leading-[18px] md:gap-2 md:px-3 md:py-0 md:leading-5 ${isActive ? 'text-ink md:bg-primary md:text-white md:font-bold' : 'text-muted hover:text-ink md:hover:bg-selection'}`
               : `gap-1 px-2 ${isActive ? 'bg-selection font-bold text-primary' : 'text-muted hover:bg-canvas hover:text-ink'}`}`}

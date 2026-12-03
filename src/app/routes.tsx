@@ -1,11 +1,12 @@
 import { CalendarDays, Home, Link2 } from 'lucide-react';
 import { ChurchIcon } from '../features/churches/ChurchIcon';
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { registerPageView } from '../shared/api/analytics';
 import { usePublicTenant } from '../shared/hooks/usePublicTenant';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
 import { BottomNavigation } from '../shared/components/BottomNavigation';
-import { prepareChurchMap } from '../features/churches/churchMapLoading';
+import { LaunchDataBoundary } from './LaunchDataBoundary';
+import { RouteLoading } from './RouteLoading';
 import { useApplyParishTheme } from '../shared/theme/parishTheme';
 import { matchPublicParishPage, publicParishPath, type PublicParishPage } from '../shared/lib/publicParishRoutes';
 
@@ -16,6 +17,11 @@ export function LegacyPublicParishRedirect({ page }: { page: PublicParishPage })
 }
 
 export function PublicLayout() {
+  const { tenantSlug = '' } = useParams();
+  return <LaunchDataBoundary tenant={tenantSlug}><PublicShell key={tenantSlug} /></LaunchDataBoundary>;
+}
+
+function PublicShell() {
   const { tenantSlug = '' } = useParams();
   useApplyParishTheme(tenantSlug);
   const page = matchPublicParishPage(useLocation().pathname);
@@ -32,12 +38,12 @@ export function PublicLayout() {
     void registerPageView(tenantSlug, page).catch(() => undefined);
   }, [page, tenant.isSuccess, tenantSlug]);
 
-  return <div className="app-shell min-h-dvh bg-canvas pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] text-ink public-home-theme">
-    <Outlet />
+  return <div data-public-shell className="app-shell min-h-dvh bg-canvas pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] text-ink public-home-theme">
+    <Suspense fallback={<RouteLoading standalone />}><Outlet /></Suspense>
     <BottomNavigation variant="public" label="Navegação principal da paróquia" items={[
       {label:'Início',href:publicParishPath('home', tenantSlug),icon:Home},
       {label:'Agenda',href:publicParishPath('calendar', tenantSlug),icon:CalendarDays},
-      {label:'Igrejas',href:publicParishPath('churches', tenantSlug),icon:ChurchIcon,onIntent:prepareChurchMap},
+      {label:'Igrejas',href:publicParishPath('churches', tenantSlug),icon:ChurchIcon},
       {label:'Links',href:publicParishPath('links', tenantSlug),icon:Link2,end:true},
     ]} />
   </div>;

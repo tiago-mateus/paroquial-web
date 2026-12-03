@@ -1,10 +1,10 @@
 import { Check } from "lucide-react";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
-import { defaultTheme, sameTheme, themeErrors, themeFields, themePresets, themeSchema, type ParishTheme } from "../../shared/theme/palette";
+import { defaultTheme, normalizeThemeColors, sameTheme, themeErrors, themeFields, themePresets, type ParishTheme } from "../../shared/theme/palette";
 
 export function ThemeEditor({ draft, change, pending, shared }: { draft: ParishTheme; change: (theme: ParishTheme) => void; pending: boolean; shared: boolean }) {
-  const colors = themeSchema.safeParse(draft);
-  const contrastErrors = colors.success ? themeErrors(colors.data) : {};
+  const colors = normalizeThemeColors(draft);
+  const contrastErrors = colors ? themeErrors(colors) : {};
   const issues = themeFields.map(({ key }) => !/^#[0-9a-f]{6}$/i.test(draft[key]) ? "Use um código hexadecimal como #17654D." : contrastErrors[key]);
   return <fieldset disabled={pending} className="m-0 grid min-w-0 gap-6 border-0 p-0 pt-4">
       <fieldset className="m-0 min-w-0 border-0 p-0">
@@ -23,8 +23,8 @@ export function ThemeEditor({ draft, change, pending, shared }: { draft: ParishT
           })}
         </div>
       </fieldset>
-      <fieldset className="m-0 min-w-0 border-0 border-t border-line p-0 pt-3">
-        <legend className="pr-2 font-display text-xl">Personalização avançada</legend>
+      <details className="min-w-0 border-t border-line">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Personalização avançada</summary>
         <div className="divide-y divide-line">
           {themeFields.map(({ key, label, description }, index) => {
             const issue = issues[index];
@@ -42,7 +42,7 @@ export function ThemeEditor({ draft, change, pending, shared }: { draft: ParishT
             </div>;
           })}
         </div>
-      </fieldset>
+      </details>
       <div className="grid gap-3 border-t border-line pt-4">
         <p className="m-0 text-sm text-muted">{shared ? "Ao publicar, visitantes e administradores verão a nova paleta." : "O tema salvo será aplicado ao painel e ao site público neste navegador."}</p>
         <div className="flex flex-wrap gap-2">

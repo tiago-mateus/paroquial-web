@@ -33,12 +33,12 @@ export type CreateEventRequest = {
   repeatMonthDay?: number;
 };
 
-export function getTenantEvents(tenantSlug: string, start: string, end: string) {
-  return apiFetch<CalendarEvent[]>(`/api/v1/tenants/${tenantSlug}/events?start=${start}&end=${end}`);
+export function getTenantEvents(tenantSlug: string, start: string, end: string, signal?: AbortSignal) {
+  return apiFetch<CalendarEvent[]>(`/api/v1/tenants/${tenantSlug}/events?start=${start}&end=${end}`, { signal });
 }
 
-export function getAdminTenantEvents(tenantSlug: string, start: string, end: string) {
-  return apiFetch<CalendarEvent[]>(`/api/v1/admin/tenants/${tenantSlug}/events?start=${start}&end=${end}`);
+export function getAdminTenantEvents(tenantSlug: string, start: string, end: string, signal?: AbortSignal) {
+  return apiFetch<CalendarEvent[]>(`/api/v1/admin/tenants/${tenantSlug}/events?start=${start}&end=${end}`, { signal });
 }
 
 export function createEvent(tenantSlug: string, input: CreateEventRequest) {

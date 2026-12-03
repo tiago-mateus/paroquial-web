@@ -9,7 +9,7 @@ function publicBanner(banner: (typeof banners)[number]) {
 
 export const bannerHandlers = [
   http.get(`${baseUrl}/api/v1/tenants/:tenantSlug/banners`, async ({ params }) => {
-    await delay(250);
+    if (import.meta.env.MODE !== "test") await delay(250);
     const tenantSlug = String(params.tenantSlug);
 
     if (!tenantExists(tenantSlug)) {
@@ -25,7 +25,7 @@ export const bannerHandlers = [
   }),
 
   http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners`, async ({ params, request }) => {
-    await delay(250);
+    if (import.meta.env.MODE !== "test") await delay(250);
     const tenantSlug = String(params.tenantSlug);
     const input = await request.json() as UpsertBannerRequest;
     const banner = { ...input, id: createMockId(), tenantSlug };
@@ -34,7 +34,7 @@ export const bannerHandlers = [
   }),
 
   http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners/:bannerId`, async ({ params, request }) => {
-    await delay(250);
+    if (import.meta.env.MODE !== "test") await delay(250);
     const banner = banners.find((item) => item.tenantSlug === String(params.tenantSlug) && item.id === String(params.bannerId));
     if (!banner) return HttpResponse.json({ code: "BANNER_NOT_FOUND", message: "Destaque não encontrado." }, { status: 404 });
     Object.assign(banner, await request.json() as UpsertBannerRequest);
@@ -42,7 +42,7 @@ export const bannerHandlers = [
   }),
 
   http.delete(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners/:bannerId`, async ({ params }) => {
-    await delay(180);
+    if (import.meta.env.MODE !== "test") await delay(180);
     const index = banners.findIndex((item) => item.tenantSlug === String(params.tenantSlug) && item.id === String(params.bannerId));
     if (index < 0) return HttpResponse.json({ code: "BANNER_NOT_FOUND", message: "Destaque não encontrado." }, { status: 404 });
     banners.splice(index, 1);

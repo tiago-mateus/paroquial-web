@@ -25,8 +25,8 @@ const scopeText = {
   month: { search: 'Buscar eventos neste mês', applies: 'ao mês exibido' },
 } as const;
 
-// Busca e tipo usam a geometria compartilhada de barras de ferramentas (md, 44 px) e a borda de
-// controle (3,3:1). O estado "filtro aplicado" troca a borda para a cor primária.
+// Busca e tipo usam a geometria compartilhada de barras de ferramentas (md, 44 px).
+// O estado "filtro aplicado" troca a borda de controle pela cor primária.
 const fieldClass = fieldClasses.md;
 const idleFieldClass = '';
 const activeFieldClass = fieldActiveClass;
@@ -34,7 +34,7 @@ const activeFieldClass = fieldActiveClass;
 function FilterFields({ search, type, scope = 'day', onSearchChange, onTypeChange, inline = false }: Pick<AdminEventFiltersProps, 'search' | 'type' | 'scope' | 'onSearchChange' | 'onTypeChange' | 'inline'>) {
   return (
     <div className={inline ? 'agenda-filter-fields grid min-w-0 flex-1 gap-2 md:grid-cols-[minmax(0,1fr)_11rem]' : 'grid gap-4 md:grid-cols-[minmax(0,1fr)_11rem]'}>
-      <label className="block min-w-0"><span className={inline ? 'sr-only' : 'mb-2 block text-base font-medium text-ink'}>{scopeText[scope].search}</span><span className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={18} aria-hidden="true" /><input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} aria-label={scopeText[scope].search} className={`${fieldClass} pl-10 pr-3 placeholder:text-muted ${search.trim() ? activeFieldClass : idleFieldClass}`} placeholder="Título, local ou descrição" /></span></label>
+      <label className="block min-w-0"><span className={inline ? 'sr-only' : 'mb-2 block text-base font-medium text-ink'}>{scopeText[scope].search}</span><span className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={18} aria-hidden="true" /><input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} aria-label={scopeText[scope].search} className={`${fieldClass} pl-10 pr-3 placeholder:text-muted ${search.trim() ? activeFieldClass : idleFieldClass}`} placeholder="Buscar eventos" /></span></label>
       <label className={inline ? 'agenda-inline-type hidden md:block' : 'block min-w-0'}><span className={inline ? 'sr-only' : 'mb-2 block text-base font-medium text-ink'}>Tipo de evento</span><span className="relative block"><select value={type} onChange={(event) => onTypeChange(event.target.value)} className={`${fieldClass} appearance-none pl-3 pr-9 ${type !== 'all' ? `${activeFieldClass} font-semibold` : idleFieldClass}`} aria-label="Filtrar por tipo">{options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" size={16} aria-hidden="true" /></span></label>
     </div>
   );

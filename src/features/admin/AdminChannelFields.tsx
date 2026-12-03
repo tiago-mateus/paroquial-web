@@ -41,12 +41,16 @@ export function AdminChannelFields({ form, type, appearance, setAppearance, onCh
   const suggested = channelTypes[type ?? (Object.keys(channelTypes) as ChannelType[]).find(key => channelTypes[key].icon === form.iconKey) ?? "link"];
   const config = type ? channelTypes[type] : null;
 
-  return <div className="grid min-w-0 gap-4">
-    <aside aria-labelledby={id + "-preview"} className="rounded-xl bg-canvas p-3">
+  const channelPreview = (
+    <aside aria-labelledby={id + "-preview"}>
       <h3 id={id + "-preview"} className="mb-2 mt-0 text-sm font-semibold">Prévia do canal</h3>
       <PublicLinkPreview link={preview} />
     </aside>
+  );
+
+  return <div className="grid min-w-0 gap-4">
     {appearance ? <>
+      {channelPreview}
       <fieldset className="m-0 min-w-0 border-0 p-0">
         <legend className="mb-2 text-sm font-semibold">Ícone</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -96,6 +100,9 @@ export function AdminChannelFields({ form, type, appearance, setAppearance, onCh
         <input maxLength={LINKS_PAGE_LIMITS.linkDescription} value={form.description ?? ""} onChange={event => change("description", event.target.value)} aria-describedby={id + "-description-help"} className={fieldClassName} />
         <span id={id + "-description-help"} className="mt-1.5 block text-sm font-normal text-muted">Texto curto exibido nos modelos que mostram descrições.</span>
       </label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+        <input role="switch" type="checkbox" checked={visible} onChange={event => change("isActive", event.target.checked)} className="size-5 accent-primary" />Mostrar no site
+      </label>
       <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-semibold">
         <input role="switch" type="checkbox" checked={Boolean(form.featured)} onChange={event => change("featured", event.target.checked)} className="mt-0.5 size-5 accent-primary" />
         <span>Destacar na página<span className="block font-normal text-muted">Ganha cartão maior nos modelos Destaque e Mosaico.</span></span>
@@ -107,9 +114,7 @@ export function AdminChannelFields({ form, type, appearance, setAppearance, onCh
       <button type="button" onClick={() => setAppearance(true)} className="flex min-h-14 w-full items-center gap-3 border-y border-line px-2 text-left text-sm hover:bg-selection/50">
         <Palette size={18} aria-hidden="true" /><span className="flex-1"><strong className="block">Aparência</strong><span className="text-muted">{colors[form.colorKey as keyof typeof colors] ?? "Cor atual"} · {LINK_TEMPLATE_LABELS[variant]}</span></span><ChevronRight size={18} aria-hidden="true" />
       </button>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
-        <input role="switch" type="checkbox" checked={visible} onChange={event => change("isActive", event.target.checked)} className="size-5 accent-primary" />Mostrar no site
-      </label>
+      {channelPreview}
     </>}
   </div>;
 }

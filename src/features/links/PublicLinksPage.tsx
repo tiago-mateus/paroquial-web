@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useParams } from "react-router-dom";
-import { getTenantLinks } from "../../shared/api/links";
 import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
+import { publicLinksOptions } from "../../shared/hooks/publicLinksOptions";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { PublicPageCoverSkeleton } from "../../shared/components/PublicPageCover";
 import { SkeletonStatus } from "../../shared/components/PublicSkeleton";
@@ -17,7 +17,7 @@ export function PublicLinksPage() {
   const { tenantSlug = "" } = useParams();
   const tenantQuery = usePublicTenant(tenantSlug);
   const churchesQuery = usePublicChurches(tenantSlug, { enabled: tenantQuery.isSuccess, retry: false });
-  const linksQuery = useQuery({ queryKey: ["links", tenantSlug], queryFn: () => getTenantLinks(tenantSlug), enabled: Boolean(tenantSlug) && tenantQuery.isSuccess });
+  const linksQuery = useQuery(publicLinksOptions(tenantSlug));
   useDocumentTitle("Links", tenantQuery.data?.name);
 
   if (tenantQuery.isLoading) return <LinksPageSkeleton />;

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import type { CalendarEvent, CreateEventRequest } from '../../shared/api/events';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../shared/api/events';
 import { getTenantChurches } from '../../shared/api/churches';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
-import { AdminCreateAction } from '../admin/AdminCreateAction';
+import { buttonClasses } from '../../shared/styles/controls';
 import { AdminCalendarNavigator } from './admin/components/AdminCalendarNavigator';
 import { AdminEventFilters } from './admin/components/AdminEventFilters';
 import { eventTypeOptions, parseCalendarView, type CalendarViewMode } from './admin/calendarAdmin.constants';
@@ -21,10 +21,10 @@ import { AdminMonthSheet } from './admin/components/AdminMonthSheet';
 import { AdminMonthView } from './admin/components/AdminMonthView';
 import { AdminWeekBoard } from './admin/components/AdminWeekBoard';
 import { Agenda } from './components/Agenda';
-import { AdminEventFormDialog, type EventEditor, type EventFormError } from './admin/components/AdminEventFormDialog';
+import type { EventEditor, EventFormError } from './admin/components/AdminEventFormDialog';
 import { DeleteEventDialog } from './admin/components/DeleteEventDialog';
 import { AdminPage, AdminPageContent } from '../admin/AdminPage';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import {
   addDays,
   getMonthGridBounds,
@@ -34,6 +34,8 @@ import {
   startOfMonth,
   toDateKey,
 } from './calendar.utils';
+
+const AdminEventFormDialog = lazy(() => import('./admin/components/AdminEventFormDialog').then(m => ({ default: m.AdminEventFormDialog })));
 
 export function AdminCalendarPage() {
   const { tenantSlug = '' } = useParams();
@@ -66,8 +68,8 @@ export function AdminCalendarPage() {
   const [offline, setOffline] = useState(() => !navigator.onLine);
   const actionParam = searchParams.get('action');
   const handledActionRef = useRef<string | null>(null);
-  const mobileCreateButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreMobileCreateFocusRef = useRef(false);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreCreateFocusRef = useRef(false);
 
   useEffect(() => {
     const updateConnection = () => setOffline(!navigator.onLine);
@@ -98,6 +100,7 @@ export function AdminCalendarPage() {
     const actionKey = `${actionParam}:${dateParam ?? ''}`;
     if (handledActionRef.current === actionKey) return;
     handledActionRef.current = actionKey;
+    restoreCreateFocusRef.current = true;
     setEditor({ kind: 'create', date: parseDateKey(dateParam) ?? today });
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('action');
@@ -106,9 +109,9 @@ export function AdminCalendarPage() {
 
   const eventsQuery = useQuery({
     queryKey: ['admin', 'events', tenantSlug, rangeStart, rangeEnd],
-    queryFn: () => getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd),
+    queryFn: ({ signal }) => getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd, signal),
     enabled: Boolean(tenantSlug),
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === tenantSlug ? previous : undefined,
   });
   const churchesQuery = useQuery({
     queryKey: ['churches', tenantSlug],
@@ -207,8 +210,8 @@ export function AdminCalendarPage() {
     return () => cancelAnimationFrame(frame);
   }, [dateNavigation, selectedDateKey, eventsQuery.isFetching, monthSheetOpen, view]);
   const openCreate = () => setEditor({ kind: 'create', date: selectedDate });
-  const openMobileCreate = () => {
-    restoreMobileCreateFocusRef.current = true;
+  const openCreateFromToolbar = () => {
+    restoreCreateFocusRef.current = true;
     openCreate();
   };
   const openDuplicate = (event: CalendarEvent) =>
@@ -236,10 +239,10 @@ export function AdminCalendarPage() {
   const openDayInWeek = (date: Date) => updateParams({ date: toDateKey(date), view: 'week' });
 
   useEffect(() => {
-    if (editor || !restoreMobileCreateFocusRef.current) return;
-    mobileCreateButtonRef.current?.focus();
-    restoreMobileCreateFocusRef.current = false;
-  }, [editor]);
+    if (editor || actionParam === 'new' || !restoreCreateFocusRef.current) return;
+    createButtonRef.current?.focus({ preventScroll: true });
+    restoreCreateFocusRef.current = false;
+  }, [actionParam, editor]);
 
   async function saveEvent(input: CreateEventRequest) {
     if (!editor) return;
@@ -304,8 +307,8 @@ export function AdminCalendarPage() {
             onChangePeriod={changePeriod}
             onOpenMonth={() => setMonthSheetOpen(true)}
           />
-          <div className="mt-3 flex justify-end">
-            <AdminCreateAction label="Novo evento" onClick={openMobileCreate} buttonRef={mobileCreateButtonRef} />
+          <div className="mt-3 flex justify-start md:justify-end">
+            <button type="button" ref={createButtonRef} onClick={openCreateFromToolbar} className={buttonClasses.primary.md}><Plus size={18} aria-hidden="true" />Novo evento</button>
           </div>
           {/* Só a lista tem o minicalendário ao lado; mês e semana usam a largura toda. */}
           <div className={`agenda-content-columns mt-3 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
@@ -380,7 +383,8 @@ export function AdminCalendarPage() {
       />
 
       <div ref={dialogContainerRef}>
-      <AdminEventFormDialog
+      {editor ? <Suspense fallback={<p role="status" className="fixed left-1/2 top-6 z-50 m-0 -translate-x-1/2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink">Carregando formulário…</p>}>
+        <AdminEventFormDialog
         editor={editor}
         churches={churches}
         churchesStatus={churchesStatus}
@@ -389,7 +393,8 @@ export function AdminCalendarPage() {
         onClose={() => setEditor(null)}
         onSubmit={saveEvent}
         onDelete={() => { deleteMutation.reset(); if (editor?.kind === 'edit') setDeleteCandidate(editor.event); }}
-      />
+        />
+      </Suspense> : null}
       <DeleteEventDialog
         event={deleteCandidate}
         pending={deleteMutation.isPending || closingDialog}

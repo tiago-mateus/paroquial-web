@@ -4,6 +4,7 @@ import type { PublicChurch } from "../../shared/api/churches";
 import { getChurchDirectionsHref, hasValidChurchCoordinates } from "../../shared/api/churches";
 import { DirectionsLink } from "../../shared/components/DirectionsLink";
 import { IconButton } from "../../shared/components/IconButton";
+import { buttonClasses } from "../../shared/styles/controls";
 
 type Props = {
   churches: PublicChurch[];
@@ -11,6 +12,7 @@ type Props = {
   hidden?: boolean;
   locating?: boolean;
   detailsLabel?: string;
+  prioritizeDetails?: boolean;
   className?: string;
   onSelect: (church: PublicChurch) => void;
   onDetails: () => void;
@@ -19,7 +21,7 @@ type Props = {
   onHeightChange: (height: number) => void;
 };
 
-export function ChurchCarousel({ churches, selectedId, hidden = false, locating = false, detailsLabel = "Ver detalhes", className = "", onSelect, onDetails, onOverview, onLocate, onHeightChange }: Props) {
+export function ChurchCarousel({ churches, selectedId, hidden = false, locating = false, detailsLabel = "Ver detalhes", prioritizeDetails = false, className = "", onSelect, onDetails, onOverview, onLocate, onHeightChange }: Props) {
   const rootRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef<number | undefined>(undefined);
@@ -95,13 +97,15 @@ export function ChurchCarousel({ churches, selectedId, hidden = false, locating 
       {churches.map((church, cardIndex) => {
         const active = church.id === selectedId;
         const coordinates = hasValidChurchCoordinates(church);
+        const details = <button type="button" data-church-details onClick={onDetails} className={buttonClasses[prioritizeDetails ? "primary" : "ghost"].md}>{detailsLabel}</button>;
         return <article key={church.id} inert={!active} aria-hidden={!active} aria-roledescription="slide" aria-label={`${cardIndex + 1} de ${churches.length}`} className="w-full min-w-0 shrink-0 snap-center px-4 pb-2 pt-3">
           <h2 className="m-0 font-display text-xl font-medium leading-6 text-primary [overflow-wrap:anywhere]">{church.nome}</h2>
           <p className="mb-0 mt-0.5 text-sm leading-5 text-muted [overflow-wrap:anywhere]">{church.endereco?.trim() || "Endereço a confirmar"}</p>
-          {!coordinates ? <p className="mb-0 mt-1 text-[13px] leading-5 text-muted">Sem localização no mapa.</p> : null}
+          {!coordinates && church.endereco?.trim() ? <p className="mb-0 mt-1 text-[13px] leading-5 text-muted">Sem localização no mapa.</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <DirectionsLink href={getChurchDirectionsHref(church)} destination={church.nome} />
-            <button type="button" data-church-details onClick={onDetails} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">{detailsLabel}</button>
+            {prioritizeDetails ? details : null}
+            <DirectionsLink href={getChurchDirectionsHref(church)} destination={church.nome} variant={prioritizeDetails ? "text" : "primary"} />
+            {prioritizeDetails ? null : details}
           </div>
         </article>;
       })}

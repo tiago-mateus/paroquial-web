@@ -24,7 +24,7 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
   const imageUrl = resolveParishCover({ headerConfig, fallbackImageUrl });
   const imageOpacity = Math.min(1, Math.max(0, headerConfig?.imageOpacity ?? 1));
   const size = variant === "home"
-    ? preview ? "min-h-72 p-5" : imageUrl ? "min-h-68 p-5 sm:min-h-80 sm:p-8 lg:p-10" : "p-5 sm:p-8 lg:p-10"
+    ? preview ? "min-h-72 p-5" : imageUrl ? "min-h-60 p-5 sm:min-h-68 sm:p-7 lg:p-8" : "p-5 sm:p-7 lg:p-8"
     : "min-h-40 p-5 sm:min-h-64 sm:p-8 lg:p-10 text-md";
 
   return (
@@ -34,6 +34,7 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
         {imageUrl ? <CoverImage
           src={imageUrl}
           fallbackSrc={fallbackImageUrl}
+          fetchPriority={preview ? undefined : "high"}
           imageOpacity={imageOpacity}
           className="absolute inset-0 -z-20"
           imageClassName="object-[center_55%]"

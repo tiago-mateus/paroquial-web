@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { LaunchDataBoundary } from '../../app/LaunchDataBoundary';
+import { RouteLoading } from '../../app/RouteLoading';
+import { RequireAdmin } from '../auth/RequireAdmin';
 import { logoutLaunch } from '../auth/auth.api';
 import { launchMode, localAdminAccess } from '../../shared/launchMode';
 import { Outlet, useParams } from 'react-router-dom';
@@ -9,6 +12,11 @@ import { SubscriptionBanner } from '../subscription/SubscriptionBanner';
 import { AdminDesktopNavigation } from './AdminDesktopNavigation';
 import { useApplyParishTheme } from '../../shared/theme/parishTheme';
 
+export function AdminRoute() {
+  const { tenantSlug = '' } = useParams();
+  return <RequireAdmin><LaunchDataBoundary tenant={tenantSlug}><AdminLayout key={tenantSlug} /></LaunchDataBoundary></RequireAdmin>;
+}
+
 export function AdminLayout() {
   const { tenantSlug = '' } = useParams();
   useApplyParishTheme(tenantSlug);
@@ -17,7 +25,7 @@ export function AdminLayout() {
     <div className="admin-workspace min-h-dvh min-w-0 bg-canvas text-ink lg:pl-[var(--admin-sidebar-width)]">
       <AdminDesktopNavigation />
       {localAdminAccess ? null : launchMode ? <LaunchAdminNotice /> : <SubscriptionBanner />}
-      <main id="admin-main" tabIndex={-1} className="@container/admin m-0 min-w-0 max-w-none p-0 pb-[var(--admin-nav-offset)] focus:outline-none"><Outlet /></main>
+      <main id="admin-main" tabIndex={-1} className="@container/admin m-0 min-w-0 max-w-none p-0 pb-[var(--admin-nav-offset)] focus:outline-none"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
       <div className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon}) => ({label,icon,href:path ? `${base}/${path}` : base,end:!path}))} /></div>
     </div>
     <AppToaster />

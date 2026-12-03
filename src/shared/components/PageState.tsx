@@ -7,25 +7,27 @@ type PageStateProps = {
   action?: ReactNode;
   className?: string;
   compact?: boolean;
+  variant?: "card" | "inline";
 };
 
-export function PageState({ title, description, icon, action, className, compact = false }: PageStateProps) {
+export function PageState({ title, description, icon, action, className, compact = false, variant = "card" }: PageStateProps) {
   return (
     <div
       className={[
-        "rounded-2xl bg-surface px-5 py-6 text-center",
-        compact ? "py-4" : "",
+        "px-5 text-center",
+        compact ? "py-4" : "py-6",
+        variant === "card" ? "rounded-2xl bg-surface" : "",
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
       {icon ? (
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-canvas text-muted">
+        <span aria-hidden="true" className="inline-flex size-8 items-center justify-center text-muted">
           {icon}
         </span>
       ) : null}
-      <strong className={icon ? "mt-3 block text-sm font-bold text-ink" : "block text-sm font-bold text-ink"}>
+      <strong className={icon ? "mt-2 block text-base font-semibold text-ink" : "block text-base font-semibold text-ink"}>
         {title}
       </strong>
       {description ? <p className="mx-auto mt-1 max-w-[26rem] text-sm leading-relaxed text-muted">{description}</p> : null}
@@ -34,16 +36,16 @@ export function PageState({ title, description, icon, action, className, compact
   );
 }
 
-export function LoadingState({ title = "Carregando...", description }: Partial<PageStateProps>) {
-  return <div role="status"><PageState title={title} description={description} compact /></div>;
+export function LoadingState({ title = "Carregando…", ...props }: Partial<PageStateProps>) {
+  return <div role="status"><PageState {...props} title={title} compact /></div>;
 }
 
 export function ErrorState({
-  title = "Nao foi possivel carregar",
+  title = "Não foi possível carregar",
   description = "Tente novamente mais tarde.",
-  action,
+  ...props
 }: Partial<PageStateProps>) {
-  return <div role="alert"><PageState title={title} description={description} action={action} compact /></div>;
+  return <div role="alert"><PageState {...props} title={title} description={description} compact /></div>;
 }
 
 export function EmptyState(props: PageStateProps) {

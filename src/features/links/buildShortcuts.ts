@@ -15,6 +15,6 @@ export function buildShortcuts(tenantSlug: string, config: ResolvedLinksPage["sh
   const items: ShortcutItem[] = [];
   if (config.agenda) items.push({ id: "agenda", label: "Agenda", hint: "Missas e eventos", href: publicParishPath("calendar", tenantSlug), icon: CalendarDays });
   if (config.churches && churchesAvailable) items.push({ id: "churches", label: "Igrejas", hint: "Capelas e como chegar", href: publicParishPath("churches", tenantSlug), icon: ChurchIcon });
-  if (config.portal) items.push({ id: "portal", label: "Portal", hint: "Avisos e liturgia do dia", href: publicParishPath("home", tenantSlug), icon: Home });
+  if (config.portal) items.push({ id: "portal", label: "Início", hint: "Avisos e liturgia do dia", href: publicParishPath("home", tenantSlug), icon: Home });
   return items;
 }

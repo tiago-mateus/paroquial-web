@@ -60,7 +60,7 @@ function AnnouncementCarousel({ banners, loading }: { banners: PublicHomeBanner[
     return () => window.clearInterval(timer);
   }, [activeIndex, goToSlide, hovered, paused, slides.length]);
 
-  const slideLayout = "flex min-h-52 min-w-0 basis-full shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl lg:min-h-60";
+  const slideLayout = "flex min-w-0 basis-full shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl";
 
   const selectSlide = (index: number) => {
     setPaused(true);

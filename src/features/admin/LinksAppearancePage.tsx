@@ -203,7 +203,7 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
               {page.shortcuts.enabled ? <div className="grid pl-8">
                 <Switch label="Agenda" hint="Horários de missas e eventos." checked={page.shortcuts.agenda} onChange={(value) => setShortcuts({ agenda: value })} />
                 <Switch label="Igrejas" hint={churches === null || (churches && !churches.length) ? "Oculto no site enquanto o mapa estiver indisponível ou sem igrejas." : "Comunidades, localização e mapa."} checked={page.shortcuts.churches} onChange={(value) => setShortcuts({ churches: value })} />
-                <Switch label="Portal" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
+                <Switch label="Início" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
               </div> : null}
             </div>
           </AdminFormSection>
@@ -234,7 +234,7 @@ function Shell({ children, dirty = false }: { children: ReactNode; dirty?: boole
       <UnsavedChanges dirty={dirty} />
       <div className="w-full min-w-0">
         <LinksViewTabs active="appearance" />
-        <h1 className="sr-only">Aparência da página de links</h1>
+        <h1 className="sr-only">Aparência dos links</h1>
         {children}
       </div>
     </AdminPageContent>

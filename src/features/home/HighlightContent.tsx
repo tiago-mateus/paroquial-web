@@ -15,7 +15,8 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
   const amber = background === DEFAULT_HIGHLIGHT_BACKGROUND;
 
   const compact = variant === "compact";
-  return <div className={`relative isolate flex min-w-0 flex-1 flex-col justify-end overflow-hidden bg-primary text-white ${showImage && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background }}>
+  const layout = compact ? showImage ? "min-h-52 justify-end lg:min-h-60" : "justify-center" : "justify-end";
+  return <div className={`relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-primary text-white ${layout} ${showImage && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background }}>
     {showImage ? <img key={image} src={image} alt="" onError={() => setFailedImage(image ?? null)} className="absolute inset-0 h-full w-full object-cover" /> : null}
     <div className={`relative min-w-0 p-4 ${showImage ? "mt-auto bg-linear-to-t from-black/85 to-black/55" : amber ? "bg-black/35" : ""}`}>
       {showImage ? <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-linear-to-t from-black/55 to-transparent" /> : null}

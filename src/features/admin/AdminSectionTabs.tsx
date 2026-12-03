@@ -28,7 +28,7 @@ export function AdminSectionTabs({ compact = false }: { compact?: boolean }) {
   const section = adminNavigation.find(item => item.path === pathname.slice(base.length).split('/').filter(Boolean)[0]);
   if (!section?.items.length) return null;
   return <nav ref={navRef} aria-label={section.navigationLabel} className={`mx-auto max-w-316 px-4 md:px-6 lg:hidden xl:px-8 ${compact ? '' : 'pt-1'}`}>
-    <div className="flex gap-5 overflow-x-auto [scrollbar-width:thin]">
+    <div className={section.path === 'site' ? 'grid grid-cols-2 gap-x-3 sm:flex sm:flex-wrap md:gap-x-5' : 'flex gap-2 overflow-x-auto [scrollbar-width:thin] min-[375px]:gap-5'}>
       {section.items.map(({label,path}) => <NavLink key={path} end to={`${base}/${path}`} className={({isActive}) => `flex min-h-11 flex-none items-center border-b-2 py-2 text-sm transition-colors focus-visible:-outline-offset-2 motion-reduce:transition-none ${isActive ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:border-line hover:text-primary'}`}>{label}</NavLink>)}
     </div>
   </nav>;

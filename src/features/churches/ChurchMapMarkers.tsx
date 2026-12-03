@@ -25,7 +25,14 @@ function ChurchPin({ church, selected, onSelect }: { church: PublicChurch; selec
   </Marker>;
 }
 
-export function ChurchMapMarkers({ churches, selectedId, onSelect, onSelectGroup, cluster = true }: { cluster?: boolean; churches: PublicChurch[]; selectedId?: string; onSelect: (church: PublicChurch) => void; onSelectGroup: (churches: PublicChurch[]) => void }) {
+type MarkerProps = { cluster?: boolean; churches: PublicChurch[]; selectedId?: string; onSelect: (church: PublicChurch) => void; onSelectGroup: (churches: PublicChurch[]) => void };
+
+export function ChurchMapMarkers({ cluster = true, ...props }: MarkerProps) {
+  if (cluster) return <ClusteredChurchMarkers {...props} />;
+  return props.churches.map(church => <ChurchPin key={church.id} church={church} selected={church.id === props.selectedId} onSelect={props.onSelect} />);
+}
+
+function ClusteredChurchMarkers({ churches, selectedId, onSelect, onSelectGroup }: Omit<MarkerProps, "cluster">) {
   const map = useMap();
   const subscribe = useCallback((update: () => void) => {
     map.on("zoomend", update);
@@ -33,7 +40,6 @@ export function ChurchMapMarkers({ churches, selectedId, onSelect, onSelectGroup
   }, [map]);
   const zoom = useSyncExternalStore(subscribe, () => map.getZoom());
   const groups = useMemo(() => {
-    if (!cluster) return churches.map(church => [church]);
     const points = churches.map((church) => map.project([church.latitude, church.longitude], zoom));
     const parents = churches.map((_, index) => index);
     const find = (index: number): number => parents[index] === index ? index : (parents[index] = find(parents[index]));
@@ -51,7 +57,7 @@ export function ChurchMapMarkers({ churches, selectedId, onSelect, onSelectGroup
       result.set(root, group);
     });
     return Array.from(result.values());
-  }, [churches, cluster, map, zoom]);
+  }, [churches, map, zoom]);
 
   return groups.map((group) => {
     const selected = group.some((church) => church.id === selectedId);

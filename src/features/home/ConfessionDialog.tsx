@@ -28,7 +28,7 @@ export function ConfessionAction({ action, schedule, preview = false, appearance
         {items.length ? items.map((item, index) => <div className="flex items-center gap-3 rounded-2xl border border-line bg-canvas px-3 py-3" key={`${item.dayLabel}-${item.startTime}-${index}`}>
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-ink"><Clock size={16} aria-hidden="true" /></span>
           <span><strong className="block text-ink">{item.dayLabel}</strong><small className="mt-0.5 block text-muted">{item.startTime} às {item.endTime}</small></span>
-        </div>) : <EmptyState icon={<CalendarDays size={24} />} title="Nenhum horário publicado" description="Entre em contato com a secretaria para consultar a disponibilidade de confissões." className="border-0 px-0" />}
+        </div>) : <EmptyState icon={<CalendarDays size={24} />} title="Nenhum horário publicado" description="Entre em contato com a secretaria para consultar a disponibilidade de confissões." variant="inline" />}
       </div>
     </PublicDialog>
   </>;

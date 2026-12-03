@@ -59,6 +59,21 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ["PAROQUIAL_", "BLOB_", "DATABASE_URL"]));
   return {
     plugins: [react(), tailwindcss(), localLaunchSession(), localDemoData()],
+    build: {
+      rollupOptions: {
+        output: {
+          onlyExplicitManualChunks: true,
+          manualChunks(id) {
+            if (/\/node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|@tanstack\/(?:query-core|react-query))\//.test(id)) return "react-runtime";
+            if (id.includes("/node_modules/lucide-react/")) return "icons";
+            if (/\/src\/shared\/(?:api\/http|lib\/(?:classNames|publicParishRoutes))\.ts$/.test(id)) return "app-core";
+            if (id.includes("/src/features/links/") && !/\/(?:PublicLinksPage\.tsx|linkPresentation\.ts)$/.test(id)) return "links-ui";
+            if (/\/src\/shared\/(?:components\/(?:CoverImage|PageState|PublicPageCover)|hooks\/(?:useDocumentTitle|usePublicChurches)|lib\/(?:parishCover|phone))\.[jt]sx?$/.test(id)) return "public-content";
+            if (/\/src\/features\/admin\/Admin(?:ActionMenu|ConfirmDialog|CreateAction|FormDialog|FormStyles|Notice|Page|PageHeader|SaveBar|SectionTabs)\.[jt]sx?$/.test(id)) return "admin-ui";
+          },
+        },
+      },
+    },
     server: {
       host: "0.0.0.0",
       port: 5190,

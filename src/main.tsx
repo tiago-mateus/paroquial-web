@@ -5,34 +5,35 @@ import { RouterProvider } from "react-router-dom";
 import { AppProviders } from "./app/providers";
 import { queryClient } from "./app/queryClient";
 import { parishThemeOptions } from "./shared/theme/parishTheme";
-import { router } from "./app/router";
+import { preloadPublicPage, router } from "./app/router";
+import { prepareLaunchData, startDemoData } from "./app/launchData";
+import { matchPublicParishPage } from "./shared/lib/publicParishRoutes";
+import { publicTenantOptions } from "./shared/hooks/usePublicTenant";
+import { publicLinksOptions } from "./shared/hooks/publicLinksOptions";
 import "./shared/styles/index.css";
-import { demoMode, launchMode, localAdminAccess } from "./shared/launchMode";
+import { launchMode } from "./shared/launchMode";
 
 installChunkRecovery();
 
 const publicMatch = router.state.matches.find(match => match.route.id === "public-parish");
 const publicTenant = publicMatch?.params.tenantSlug;
+const parishMatch = publicMatch ?? router.state.matches.find(match => match.route.id === "admin-parish");
+const launchData = parishMatch?.params.tenantSlug ? prepareLaunchData(parishMatch.params.tenantSlug) : undefined;
+const publicPage = publicTenant && matchPublicParishPage(router.state.location.pathname);
+if (publicPage) preloadPublicPage(publicPage);
 if (launchMode && publicTenant) {
   void queryClient.prefetchQuery(parishThemeOptions(publicTenant));
-}
-
-async function enableMocks() {
-  if (localAdminAccess && launchMode) return;
-  if (!launchMode && !demoMode) {
-    return;
+  if (publicPage === "links" || publicPage === "home") {
+    const prefetchContent = () => {
+      void queryClient.prefetchQuery(publicTenantOptions(publicTenant));
+      if (publicPage === "links") void queryClient.prefetchQuery(publicLinksOptions(publicTenant));
+    };
+    if (launchData) void launchData.then(prefetchContent);
+    else prefetchContent();
   }
-
-  const { worker } = await import("./mocks/browser");
-  await worker.start({
-    onUnhandledRequest: "bypass",
-    quiet: launchMode,
-  });
 }
 
-void enableMocks().catch(error => {
-  console.error("Não foi possível inicializar os dados de demonstração.", error);
-}).then(() => {
+function render() {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <AppProviders>
@@ -40,4 +41,8 @@ void enableMocks().catch(error => {
       </AppProviders>
     </React.StrictMode>,
   );
-});
+}
+
+const demoData = startDemoData();
+if (demoData) void demoData.then(render);
+else render();

@@ -43,7 +43,7 @@ describe("PublicLinksPage", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Mais da paróquia" });
     expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/calendario/sao-jose");
-    expect(within(nav).getByRole("link", { name: /Portal/ })).toHaveAttribute("href", "/inicio/sao-jose");
+    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/inicio/sao-jose");
     expect(await within(nav).findByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/igrejas/sao-jose");
   });
 
@@ -66,7 +66,7 @@ describe("PublicLinksPage", () => {
     expect(container.querySelector("[data-template]")).toHaveAttribute("data-template", "mosaic");
     const nav = await screen.findByRole("navigation", { name: "Mais da paróquia" });
     expect(within(nav).queryByRole("link", { name: /Agenda/ })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: /Portal/ })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /Início/ })).toBeInTheDocument();
   });
 
   it("registra uma tentativa de clique sem bloquear o destino", async () => {

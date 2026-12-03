@@ -26,9 +26,9 @@ export function ChurchSummary({ church, distanceKm, nextEvent, tenantSlug, onBac
   return (
     <section aria-label="Informações da igreja" className={plain ? "min-w-0 p-4" : "min-w-0 rounded-xl border border-line bg-surface p-4"}>
       {onBackToList ? <button type="button" onClick={onBackToList} className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus lg:hidden"><ArrowLeft size={16} aria-hidden="true" />Voltar à lista</button> : null}
-      <h2 tabIndex={-1} className="m-0 text-xl font-bold leading-7 text-primary focus-visible:outline-2 focus-visible:outline-focus">{church.nome}</h2>
+      <h2 tabIndex={-1} className="m-0 text-xl font-bold leading-7 text-primary [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-focus">{church.nome}</h2>
       <p className="mb-0 mt-1 text-[13px] leading-5 text-muted">{church.tipo === "matriz" ? "Matriz" : church.tipo === "capela" ? "Capela" : "Comunidade"}{distanceKm !== undefined ? ` · ${formatDistance(distanceKm)} de você` : ""}</p>
-      <p className="mb-0 mt-3 text-base leading-6 text-ink">{address}</p>
+      <p className="mb-0 mt-3 text-base leading-6 text-ink [overflow-wrap:anywhere]">{address}</p>
       <div className="mt-4 grid gap-2">
         <DirectionsLink href={directionsHref} destination={church.nome} trailingIcon className="justify-center py-2" />
         <div className="flex flex-wrap gap-x-4">

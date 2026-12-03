@@ -1,4 +1,5 @@
 import type { CalendarEvent } from "../../shared/api/events";
+import { parseWallClock, wallClockNow, wallDateKey, wallTimeLabel } from "../../shared/lib/parishTime";
 
 export type EventDisplayState = "scheduled" | "next" | "happening" | "finished";
 
@@ -9,26 +10,31 @@ export function getEventDisplayState(event: CalendarEvent, now: Date, nextOccurr
 }
 
 export function hasEventFinished(event: CalendarEvent, now: Date) {
-  const end = event.end ? new Date(event.end) : null;
-  const start = new Date(event.start);
-
-  if (end && !Number.isNaN(end.getTime())) return end.getTime() < now.getTime();
-  if (Number.isNaN(start.getTime())) return true;
-  return start.getTime() < now.getTime();
+  const cutoff = parseWallClock(event.end) ?? parseWallClock(event.start);
+  return cutoff === null || cutoff < wallClockNow(now);
 }
 
 export function isEventHappeningNow(event: CalendarEvent, now: Date) {
-  const start = new Date(event.start);
-  const end = event.end ? new Date(event.end) : null;
+  const start = parseWallClock(event.start);
+  const end = parseWallClock(event.end);
+  const current = wallClockNow(now);
+  return start !== null && end !== null && start <= current && end >= current;
+}
 
-  if (Number.isNaN(start.getTime()) || !end || Number.isNaN(end.getTime())) return false;
-  return start.getTime() <= now.getTime() && end.getTime() >= now.getTime();
+export function getPublicEventDate(value: string) {
+  const time = parseWallClock(value);
+  return time === null ? null : wallDateKey(time);
+}
+
+export function formatPublicEventTime(value: string) {
+  const time = parseWallClock(value);
+  return time === null ? "--:--" : wallTimeLabel(time);
 }
 
 export function formatEventTimeRange(event: CalendarEvent, separator = " - ") {
   return event.end
-    ? `${formatEventTime(event.start)}${separator}${formatEventTime(event.end)}`
-    : formatEventTime(event.start);
+    ? `${formatPublicEventTime(event.start)}${separator}${formatPublicEventTime(event.end)}`
+    : formatPublicEventTime(event.start);
 }
 
 export function formatEventTime(value: string) {

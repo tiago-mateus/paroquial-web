@@ -32,7 +32,7 @@ describe('cover editor', () => {
     const photo = await screen.findByRole('button', { name: /Capela Nossa Senhora de Fátima/ });
     fireEvent.click(photo);
     expect(photo).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência do portal' }));
     fireEvent.click(screen.getByRole('button', { name: /Imagem de capa/ }));
     expect(screen.getByRole('button', { name: /Capela Nossa Senhora de Fátima/ })).toHaveAttribute('aria-pressed', 'true');
     expect(publish).toBeEnabled();
@@ -86,7 +86,7 @@ describe('cover editor', () => {
     fireEvent.change(screen.getByLabelText('Telefone ou WhatsApp'), { target: { value: '123' } });
     expect(screen.getByLabelText('Telefone ou WhatsApp')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência do portal' }));
     fireEvent.click(screen.getByRole('button', { name: /Botões de ação/ }));
     if (!screen.queryByLabelText('Telefone ou WhatsApp')) fireEvent.click(screen.getByRole('button', { name: /Secretaria.*Editar/ }));
     expect(screen.getByLabelText('Telefone ou WhatsApp')).toHaveValue('(12) 3');

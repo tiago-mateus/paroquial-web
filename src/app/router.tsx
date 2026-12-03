@@ -1,30 +1,43 @@
-import { RouteErrorPage } from "./RouteErrorPage";
-import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import { AdminLayout } from "../features/admin/AdminLayout";
-import { AdminChannelsPage, AdminChurchesPage, AdminDashboardPage, AdminHighlightsPage, AdminHomePage, AdminParishPage, AdminSchedulesPage, AdminSettingsPage } from "../features/admin/AdminPages";
-import { AdminCalendarPage } from "../features/calendar/AdminCalendarPage";
-import { PublicCalendarPage } from "../features/calendar/PublicCalendarPage";
-import { PublicChurchesPage } from "../features/churches/PublicChurchesPage";
-import { PublicHomePage } from "../features/home/PublicHomePage";
-import { LoginPage } from "../features/auth/LoginPage";
-import { PublicLinksPage } from "../features/links/PublicLinksPage";
+import { RouteErrorPage } from "./RouteErrorPage";
+import { RouteLoading } from "./RouteLoading";
 import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
+import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
 import { legacyParishPatterns, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
-import { LandingPage } from "../features/marketing/LandingPage";
-import { SignupPage } from "../features/subscription/SignupPage";
-import { PaymentStatusPage } from "../features/subscription/PaymentStatusPage";
-import { SubscriptionPage } from "../features/subscription/SubscriptionPage";
-import { WelcomePage } from "../features/subscription/WelcomePage";
-import { LegalPage } from "../features/subscription/LegalPage";
-import DemoCheckoutPage from "../features/subscription/DemoCheckoutPage";
-import { PasswordRecoveryPage } from "../features/auth/PasswordRecoveryPage";
-import { RequireAdmin } from "../features/auth/RequireAdmin";
-
 import { demoMode, launchMode } from "../shared/launchMode";
-import { LaunchSignupPage } from "../features/subscription/LaunchSignupPage";
 
-const publicPages = { home: <PublicHomePage />, calendar: <PublicCalendarPage />, churches: <PublicChurchesPage />, links: <PublicLinksPage /> };
+const LandingPage = lazy(() => import("../features/marketing/LandingPage").then(m => ({ default: m.LandingPage })));
+const LoginPage = lazy(() => import("../features/auth/LoginPage").then(m => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import("../features/subscription/SignupPage").then(m => ({ default: m.SignupPage })));
+const LaunchSignupPage = lazy(() => import("../features/subscription/LaunchSignupPage").then(m => ({ default: m.LaunchSignupPage })));
+const PaymentStatusPage = lazy(() => import("../features/subscription/PaymentStatusPage").then(m => ({ default: m.PaymentStatusPage })));
+const SubscriptionPage = lazy(() => import("../features/subscription/SubscriptionPage").then(m => ({ default: m.SubscriptionPage })));
+const WelcomePage = lazy(() => import("../features/subscription/WelcomePage").then(m => ({ default: m.WelcomePage })));
+const LegalPage = lazy(() => import("../features/subscription/LegalPage").then(m => ({ default: m.LegalPage })));
+const PasswordRecoveryPage = lazy(() => import("../features/auth/PasswordRecoveryPage").then(m => ({ default: m.PasswordRecoveryPage })));
+const DemoCheckoutPage = lazy(() => import("../features/subscription/DemoCheckoutPage"));
+const AdminRoute = lazy(() => import("../features/admin/AdminLayout").then(m => ({ default: m.AdminRoute })));
+const AdminDashboardPage = lazy(() => import("../features/admin/AdminDashboardPage").then(m => ({ default: m.AdminDashboardPage })));
+const AdminCalendarPage = lazy(() => import("../features/calendar/AdminCalendarPage").then(m => ({ default: m.AdminCalendarPage })));
+const AdminChurchesPage = lazy(() => import("../features/admin/AdminChurchesPage").then(m => ({ default: m.AdminChurchesPage })));
+const AdminHomePage = lazy(() => import("../features/admin/AdminContentPage").then(m => ({ default: m.AdminHomePage })));
+const AdminHighlightsPage = lazy(() => import("../features/admin/AdminContentPage").then(m => ({ default: m.AdminHighlightsPage })));
+const AdminChannelsPage = lazy(() => import("../features/admin/AdminContentPage").then(m => ({ default: m.AdminChannelsPage })));
+const AdminParishPage = lazy(() => import("../features/admin/AdminParishPage").then(m => ({ default: m.AdminParishPage })));
+const AdminSchedulesPage = lazy(() => import("../features/admin/AdminSchedulesPage").then(m => ({ default: m.AdminSchedulesPage })));
+const AdminSettingsPage = lazy(() => import("../features/admin/AdminSettingsPage").then(m => ({ default: m.AdminSettingsPage })));
+
+const publicPageLoaders = {
+  home: () => import("../features/home/PublicHomePage").then(m => ({ default: m.PublicHomePage })),
+  calendar: () => import("../features/calendar/PublicCalendarPage").then(m => ({ default: m.PublicCalendarPage })),
+  churches: () => import("../features/churches/PublicChurchesPage").then(m => ({ default: m.PublicChurchesPage })),
+  links: () => import("../features/links/PublicLinksPage").then(m => ({ default: m.PublicLinksPage })),
+};
+const publicPages = {
+  home: lazy(publicPageLoaders.home), calendar: lazy(publicPageLoaders.calendar),
+  churches: lazy(publicPageLoaders.churches), links: lazy(publicPageLoaders.links),
+};
 
 const routes = [
   { path: "/", element: <LandingPage /> },
@@ -38,8 +51,9 @@ const routes = [
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),
   ...(demoMode ? [{ path: "/__demo/pagamento", element: <DemoCheckoutPage /> }] : []),
   {
+    id: "admin-parish",
     path: "/:tenantSlug/admin",
-    element: <RequireAdmin><AdminLayout /></RequireAdmin>,
+    element: <AdminRoute />,
     children: [
       { index: true, element: <AdminDashboardPage /> },
       { path: "boas-vindas", element: launchMode ? <Navigate to=".." replace /> : <WelcomePage /> },
@@ -65,9 +79,20 @@ const routes = [
   {
     id: "public-parish",
     element: <PublicLayout />,
-    children: publicParishPages.map(page => ({ path: publicParishPattern(page), element: publicPages[page] })),
+    children: publicParishPages.map(page => {
+      const Page = publicPages[page];
+      return { path: publicParishPattern(page), element: <Page /> };
+    }),
   },
   ...publicParishPages.flatMap(page => legacyParishPatterns(page).map(path => ({ path, element: <LegacyPublicParishRedirect page={page} /> }))),
 ];
 
-export const router = createBrowserRouter(routes.map(route => ({ ...route, errorElement: <RouteErrorPage /> })));
+export const router = createBrowserRouter(routes.map(route => ({
+  ...route,
+  element: <Suspense fallback={<RouteLoading standalone />}>{route.element}</Suspense>,
+  errorElement: <RouteErrorPage />,
+})));
+
+export function preloadPublicPage(page: keyof typeof publicPageLoaders) {
+  void publicPageLoaders[page]().catch(() => undefined);
+}
