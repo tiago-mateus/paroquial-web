@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import type { PublicLink } from "../../shared/api/links";
 import { EmptyState } from "../../shared/components/PageState";
 
-export function EmptyLinks() {
-  return <EmptyState icon={<ExternalLink size={20} />} title="Nenhum link disponível no momento." description="Os canais oficiais aparecerão aqui quando forem publicados pela paróquia." />;
+function EmptyLinks() {
+  return <EmptyState icon={<ExternalLink size={20} />} title="Nenhum link disponível no momento." className="col-span-full" description="Os canais oficiais aparecerão aqui quando forem publicados pela paróquia." />;
 }
 
 type Props = {
@@ -19,7 +19,7 @@ type Props = {
 
 /** Lista semântica compartilhada por todos os modelos. */
 export function LinkList({ links, label, className, itemClassName, empty = true, children }: Props) {
-  if (!links.length) return empty ? <EmptyLinks /> : null;
+  if (!links.length) return empty ? <div className={className}><EmptyLinks /></div> : null;
   return <ul aria-label={label} className={`m-0 list-none p-0 ${className}`}>
     {links.map((link, index) => <li key={link.id} className={`min-w-0 ${itemClassName?.(link, index) ?? ""}`}>{children(link, index)}</li>)}
   </ul>;

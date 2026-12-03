@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { getAdminTenantLinks, updateTenantLink, type PublicLink } from "../../shared/api/links";
 import {
-  imageUrlError, LEGACY_LINKS_TEMPLATE, LINK_RADII, LINKS_PAGE_LIMITS,
+  imageUrlError, safeImageUrl, LEGACY_LINKS_TEMPLATE, LINK_RADII, LINKS_PAGE_LIMITS,
   type LinkAppearance, type LinkRadius, type LinksPageConfig, type LinksPageHeaderConfig, type LinksPageShortcutsConfig, type LinksPageStyleConfig,
 } from "../../shared/api/linksPage";
 import type { PublicChurch } from "../../shared/api/churches";
@@ -14,8 +14,10 @@ import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
 import { contrastRatio } from "../../shared/lib/color";
 import { buttonClasses } from "../../shared/styles/controls";
 import { resolveLinkVariant } from "../links/linkPresentation";
+import { LinkItem } from "../links/LinkItem";
 import { publicLinksOf } from "../links/publicLinks";
 import { linksTemplates } from "../links/templates/registry";
+import type { ResolvedLinkStyle } from "../links/templates/types";
 import { resolveLinksPage } from "../links/templates/resolve";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { AdminFormSection, AdminPage, AdminPageContent } from "./AdminPage";
@@ -98,11 +100,16 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
       }));
       const failed = results.find((result) => result.status === "rejected");
       if (failed) throw failed.reason;
-      return updated;
+      const updatedLinks = results.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : []);
+      return { updated, updatedLinks };
     },
-    onSuccess: async (updated) => {
+    onSuccess: async ({ updated, updatedLinks }) => {
       commit({ config: updated.linksPage ?? { template: LEGACY_LINKS_TEMPLATE }, edits: {} });
       queryClient.setQueryData(["tenant", tenantSlug], updated);
+      if (updatedLinks.length) {
+        const byId = new Map(updatedLinks.map((link) => [link.id, link]));
+        queryClient.setQueryData<PublicLink[]>(["admin", "links", tenantSlug], (current) => current?.map((link) => byId.get(link.id) ?? link));
+      }
       setSaved(true);
       toast.success("Aparência publicada");
       await Promise.all([
@@ -126,6 +133,7 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
     change({ ...draft, edits });
   }
 
+  const visibleLinks = publicLinksOf(links);
   const customLinks = links.filter((link) => link.isActive !== false && resolveLinkVariant(link.variant) !== "default").length;
   const background = style.background ?? (page.style.appearance === "outline" || page.style.appearance === "default" ? "#ffffff" : null);
   const contrastIssues = !can.colors ? [] : [
@@ -138,8 +146,8 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
       <AdminSaveBar placement="inline" dirty={dirty} pending={mutation.isPending} invalid={invalid} saved={saved} error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
       <button type="button" onClick={() => document.getElementById("links-preview-heading")?.scrollIntoView({ block: "start" })} className={`${buttonClasses.secondary.md} justify-self-start @3xl/admin:hidden`}><Eye size={17} aria-hidden="true" />Ver prévia</button>
       <div className="grid min-w-0 items-start gap-6 @3xl/admin:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl/admin:gap-8">
-        <div className="min-w-0 divide-y divide-line">
-          <AdminFormSection title="Layout" description="Escolha a composição da página. Os ajustes de cada modelo ficam guardados ao trocar.">
+        <fieldset disabled={mutation.isPending} className="m-0 min-w-0 divide-y divide-line border-0 p-0">
+          <AdminFormSection title="Modelo da página" description="Escolha como organizar a página. Os ajustes ficam guardados ao trocar de modelo.">
             <TemplatePicker value={page.template} published={published.template} disabled={mutation.isPending} onChange={(id) => updateConfig({ template: id })} />
             <p className="m-0 mt-3 text-sm text-muted">Atalhos internos: {template.shortcutsStyle.toLowerCase()}.</p>
           </AdminFormSection>
@@ -180,19 +188,21 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
             </div>
           </AdminFormSection>
 
-          <AdminFormSection title="Destaques" description="Links destacados ganham cartões maiores.">
+          <AdminFormSection title="Destaques" description="Dê mais espaço a inscrições, avisos ou outros canais importantes.">
+            {errors.linkImages && !can.featuredImage ? <p role="status" className="m-0 mb-3 text-sm text-danger">Selecione o modelo Destaque para corrigir o endereço da imagem antes de publicar.</p> : null}
             {can.featured ? <>
               <ul aria-label="Canais para destacar" className="m-0 list-none divide-y divide-line p-0">
-                {publicLinksOf(links).map((link) => {
+                {visibleLinks.map((link) => {
                   const edit = effective(link);
-                  const error = edit.featured && can.featuredImage ? imageUrlError(edit.imageUrl) : undefined;
                   return <li key={link.id} className="py-1">
-                    <Switch label={<><span className="sr-only">Destacar</span>{" "}{link.title}</>} checked={edit.featured} onChange={(value) => setEdit(link, { featured: value })} />
-                    {edit.featured && can.featuredImage ? <div className="pb-3 pl-8"><UrlField label="Imagem do destaque (opcional)" value={edit.imageUrl} error={error} help="Link direto de uma imagem horizontal." onChange={(value) => setEdit(link, { imageUrl: value })} /></div> : null}
+                    <Switch label={<><span className="sr-only">Destacar</span>{" "}{link.title}</>} checked={edit.featured}
+                      onChange={(featured) => setEdit(link, !featured && imageUrlError(edit.imageUrl) ? { featured, imageUrl: originalOf(link).imageUrl } : { featured })} />
+                    {edit.featured ? <HighlightPreview link={link} tenantSlug={tenantSlug} style={page.style}
+                      withImage={can.featuredImage} imageInput={edit.imageUrl} onImageChange={(value) => setEdit(link, { imageUrl: value })} /> : null}
                   </li>;
                 })}
               </ul>
-              {!publicLinksOf(links).length ? <p className="m-0 text-sm text-muted">Adicione canais para poder destacá-los.</p> : null}
+              {!visibleLinks.length ? <p className="m-0 text-sm text-muted">Adicione canais para poder destacá-los.</p> : null}
               <p className="m-0 mt-3 text-sm text-muted">A ordem segue a lista de canais. <Link to={{ search: "" }} className="font-semibold text-primary underline underline-offset-2">Reordenar canais</Link></p>
             </> : <p className="m-0 text-sm text-muted">O modelo {template.name} não destaca links. Escolha Destaque ou Mosaico para usar este recurso.</p>}
           </AdminFormSection>
@@ -207,7 +217,7 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
               </div> : null}
             </div>
           </AdminFormSection>
-        </div>
+        </fieldset>
 
         <LinksPreview
           tenantSlug={tenantSlug}
@@ -227,6 +237,49 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
     </form>
   </Shell>;
 }
+
+function HighlightPreview({ link, tenantSlug, style, withImage, imageInput, onImageChange }: {
+  link: PublicLink;
+  tenantSlug: string;
+  style: ResolvedLinkStyle;
+  withImage: boolean;
+  imageInput: string;
+  onImageChange: (value: string) => void;
+}) {
+  const error = withImage ? imageUrlError(imageInput) : undefined;
+  const image = withImage ? safeImageUrl(imageInput) : null;
+  return <fieldset className="m-0 mb-3 ml-8 grid min-w-0 gap-3 rounded-xl border border-line bg-surface px-3 py-3 sm:px-4">
+    <legend className="sr-only">{`Prévia do destaque de ${link.title}`}</legend>
+    {withImage ? <UrlField label="Imagem do destaque (opcional)" value={imageInput} error={error}
+      help="Use um link direto para uma imagem horizontal. O recorte é central, na proporção 16:7. Mantenha o assunto no centro."
+      onChange={onImageChange} /> : null}
+    <HighlightCard key={image} link={{ ...link, imageUrl: image }} tenantSlug={tenantSlug} style={style} withImage={withImage} invalidImage={Boolean(error)} />
+  </fieldset>;
+}
+
+function HighlightCard({ link, tenantSlug, style, withImage, invalidImage }: {
+  link: PublicLink;
+  tenantSlug: string;
+  style: ResolvedLinkStyle;
+  withImage: boolean;
+  invalidImage: boolean;
+}) {
+  const [imageStatus, setImageStatus] = useState<"loaded" | "unavailable">();
+  const message = invalidImage ? "A prévia usa a apresentação sem imagem até o endereço ser corrigido."
+    : !link.imageUrl ? "Sem imagem. Confira a apresentação em texto."
+    : imageStatus === "loaded" ? "Imagem carregada. Confira o recorte abaixo."
+    : imageStatus === "unavailable" ? "Não foi possível carregar a imagem. Confira o endereço ou remova a imagem."
+    : "Carregando imagem…";
+  return <>
+    {withImage ? <p role="status" className={`m-0 text-sm ${imageStatus === "unavailable" ? "text-danger" : "text-muted"}`}>{message}</p>
+      : <p className="m-0 text-sm text-muted">Este destaque usa um cartão em largura total no Mosaico.</p>}
+    <div inert aria-hidden="true" className="max-w-md">
+      <LinkItem link={link} tenantSlug={tenantSlug} style={style} shape={withImage ? "promo" : "tile"}
+        wide={!withImage} preview onPreviewImageStatus={setImageStatus} />
+    </div>
+  </>;
+}
+
 
 function Shell({ children, dirty = false }: { children: ReactNode; dirty?: boolean }) {
   return <AdminPage header={<AdminSectionTabs compact />}>

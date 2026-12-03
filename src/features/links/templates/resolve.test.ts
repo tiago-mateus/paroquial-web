@@ -24,7 +24,7 @@ describe("resolveLinksPage", () => {
 
   it("aplica os padrões de cada modelo e preserva o que a paróquia configurou", () => {
     expect(resolveLinksPage({ template: "classic" }, "P").style).toMatchObject({ radius: "full", align: "center", showDomains: false });
-    expect(resolveLinksPage({ template: "institutional" }, "P").style).toMatchObject({ showDomains: true, showDescriptions: true });
+    expect(resolveLinksPage({ template: "institutional" }, "P").style).toMatchObject({ showDomains: false, showDescriptions: true });
     expect(resolveLinksPage({ template: "minimal" }, "P").style.appearance).toBe("minimal");
     expect(resolveLinksPage({ template: "compact", linkStyle: { radius: "sm", showDomains: true } }, "P").style).toMatchObject({ radius: "sm", showDomains: true });
   });
@@ -64,6 +64,7 @@ describe("resolveLinkSurface", () => {
 
   it("respeita o modelo de botão próprio do link", () => {
     expect(resolveLinkSurface({ ...link, variant: "filled" }, { ...style, appearance: "outline" }).kind).toBe("own");
+    expect(resolveLinkSurface({ ...link, variant: "pill" }, style, { tall: true }).style.borderRadius).toBe(28);
   });
 
   it("aplica o estilo da página quando o link usa o modelo padrão ou quando a paróquia pede", () => {
@@ -77,6 +78,14 @@ describe("resolveLinkSurface", () => {
     const custom = resolveLinkSurface(link, { ...style, appearance: "filled", background: "#f1ca67" });
     expect(custom.style.color).toBe("#10231d");
     expect(contrastRatio("#f1ca67", custom.style.color as string)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("preserva cores personalizadas legíveis e usa uma cor de leitura quando necessário", () => {
+    const filled = { ...style, appearance: "filled" as const, background: "#777777" };
+    const lowContrast = resolveLinkSurface(link, { ...filled, text: "#888888", icon: "#888888" });
+    expect(contrastRatio("#777777", lowContrast.style.color as string)).toBeGreaterThanOrEqual(4.5);
+    expect(lowContrast.iconStyle.color).toBe(lowContrast.style.color);
+    expect(resolveLinkSurface(link, { ...filled, background: "#ffffff", text: "#264d78" }).style.color).toBe("#264d78");
   });
 });
 

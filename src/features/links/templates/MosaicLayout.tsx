@@ -12,15 +12,17 @@ export function MosaicLayout({ tenantSlug, page, location, links, shortcuts, pre
   const style = { ...page.style, showIcons: true };
   const wide = mosaicSpans(links);
   return <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-6">
-    <header className="flex flex-col items-center text-center">
-      <ProfileAvatar url={header.avatarUrl} size={80} />
-      <h1 id="public-links-heading" className="m-0 mt-3 font-display text-[28px] font-medium leading-[1.1] tracking-tight text-balance [overflow-wrap:anywhere]">{header.title}</h1>
-      {header.showLocation ? <LocationLine location={location} className="mt-1.5 justify-center text-muted" /> : null}
-      {header.description ? <p className="m-0 mt-2 max-w-sm text-sm leading-5 text-muted [overflow-wrap:anywhere]">{header.description}</p> : null}
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-line pb-4">
+      <div className="min-w-0">
+        <h1 id="public-links-heading" className="m-0 max-w-[22ch] font-display text-3xl font-medium leading-[1.1] tracking-tight [overflow-wrap:anywhere] @lg/links:text-4xl">{header.title}</h1>
+        {header.showLocation ? <LocationLine location={location} className="mt-2 text-muted" /> : null}
+        {header.description ? <p className="m-0 mt-2 max-w-sm text-sm leading-5 text-muted [overflow-wrap:anywhere]">{header.description}</p> : null}
+      </div>
+      <ProfileAvatar url={header.avatarUrl} size={64} rounded="rounded-2xl" />
     </header>
-    <Shortcuts items={shortcuts} variant="tiles" className="mt-4" />
-    <LinkList links={links} label="Links" className="mt-3 grid grid-cols-1 gap-3 @[21rem]/links:grid-cols-2" itemClassName={(_, index) => wide[index] ? "@[21rem]/links:col-span-2" : ""}>
+    <LinkList links={links} label="Links" className="mt-4 grid grid-cols-1 gap-3 @[21rem]/links:grid-cols-2" itemClassName={(_, index) => wide[index] ? "@[21rem]/links:col-span-2" : ""}>
       {(link, index) => <LinkItem link={link} tenantSlug={tenantSlug} style={style} shape="tile" wide={wide[index]} preview={preview} />}
     </LinkList>
+    <Shortcuts items={shortcuts} align="start" variant="tiles" className="mt-6" />
   </div>;
 }

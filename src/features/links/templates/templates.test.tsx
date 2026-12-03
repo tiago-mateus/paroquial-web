@@ -50,7 +50,10 @@ describe.each(LINKS_TEMPLATE_IDS)("modelo %s", (template) => {
     const item = screen.getByRole("link", { name: `${title} (abre em nova aba)` });
     expect(item).toHaveAttribute("target", "_blank");
     expect(item).toHaveAttribute("rel", "noopener noreferrer");
-    expect(within(item).getByText(title).className).toMatch(/overflow-wrap:anywhere|line-clamp|truncate/);
+    expect(within(item).getByText(title)).toHaveClass("[overflow-wrap:anywhere]");
+    expect(within(item).getByText(title).className).not.toMatch(/line-clamp|truncate/);
+    const shortcuts = screen.getByRole("navigation", { name: "Mais da paróquia" });
+    expect(item.compareDocumentPosition(shortcuts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("não exige imagens e esconde o atalho de igrejas quando o mapa está indisponível", () => {
@@ -77,6 +80,21 @@ describe.each(LINKS_TEMPLATE_IDS)("modelo %s", (template) => {
 });
 
 describe("composições próprias", () => {
+  it("mantém o destaque sem foto acionável e respeita a configuração de ícones", () => {
+    renderView("featured", [link(1, { featured: true })], { config: { linkStyle: { showIcons: false } } });
+    const item = within(screen.getByRole("list", { name: "Em destaque" })).getByRole("link", { name: /Canal 1/ });
+    expect(item).toHaveAttribute("href", "https://site1.com.br/pagina");
+    expect(item.querySelector("img")).toBeNull();
+    expect(item.querySelectorAll("svg")).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "Outros canais" })).not.toBeInTheDocument();
+  });
+
+  it("mostra a quantidade de locais disponíveis no atalho institucional", () => {
+    renderView("institutional", [link(1)], { churches: [...churches, { ...churches[0], id: "c2" }] });
+    const item = screen.getByRole("link", { name: /Igrejas.*2 locais no mapa/ });
+    expect(item).toHaveAttribute("href", "/igrejas/itaitinga");
+  });
+
   it("Destaque separa os links destacados e usa a imagem do destaque", () => {
     renderView("featured", [link(1, { featured: true, imageUrl: "https://site.com/festa.jpg", description: "Inscrições até sexta" }), link(2), link(3)]);
     const highlighted = screen.getByRole("list", { name: "Em destaque" });
@@ -107,6 +125,7 @@ describe("composições próprias", () => {
     const item = screen.getByRole("link", { name: /Canal 1/ });
     expect(within(item).getByText("Notícias da semana")).toBeInTheDocument();
     expect(within(item).getByText("site1.com.br")).toBeInTheDocument();
+    expect(item).toHaveAccessibleDescription("Notícias da semana site1.com.br");
   });
 
   it("omite o domínio repetido de uma plataforma já identificada no rótulo", () => {

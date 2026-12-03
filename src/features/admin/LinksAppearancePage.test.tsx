@@ -60,6 +60,61 @@ describe("Aparência da página de links", () => {
     expect((await getTenant("sao-jose")).linksPage).toBeUndefined();
   });
 
+  it("alterna entre celular e desktop sem perder a versão em conferência", async () => {
+    renderAppearance();
+    await choose(/Clássico/);
+    fireEvent.change(screen.getByLabelText(/Nome exibido/), { target: { value: "Paróquia em dia de celebração" } });
+    const frame = () => screen.getByRole("region", { name: "Prévia rolável da página de links" });
+    expect(frame()).toHaveAttribute("data-preview-device", "mobile");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    expect(frame()).toHaveAttribute("data-preview-device", "desktop");
+    expect(frame().querySelector("[inert]")).toHaveStyle({ width: "1440px" });
+    expect(frame()).toHaveTextContent("Paróquia em dia de celebração");
+    fireEvent.click(screen.getByRole("button", { name: "Publicado" }));
+    expect(frame()).toHaveTextContent("Paróquia Santo Antônio de Pádua");
+    expect(frame()).not.toHaveTextContent("Paróquia em dia de celebração");
+
+    fireEvent.click(screen.getByRole("button", { name: "Celular" }));
+    expect(screen.getByRole("button", { name: "Publicado" })).toHaveAttribute("aria-pressed", "true");
+    expect(frame().querySelector("[inert]")).toHaveStyle({ width: "390px" });
+    fireEvent.click(screen.getByRole("button", { name: "Rascunho" }));
+    expect(frame()).toHaveTextContent("Paróquia em dia de celebração");
+    expect((await getTenant("sao-jose")).linksPage).toBeUndefined();
+  });
+
+  it("mostra a versão sem foto, o recorte e a recuperação quando a imagem falha", async () => {
+    renderAppearance();
+    await choose(/^Destaque/);
+    fireEvent.click(screen.getByRole("switch", { name: /Destacar YouTube/ }));
+    const editor = screen.getByRole("group", { name: "Prévia do destaque de YouTube" });
+    const field = within(editor).getByLabelText("Imagem do destaque (opcional)");
+    const image = () => editor.querySelector("img");
+    expect(image()).toBeNull();
+    expect(within(editor).getByRole("status")).toHaveTextContent("Sem imagem");
+    expect(editor).toHaveTextContent("Missas transmitidas ao vivo");
+
+    const url = "https://site.com/foto.jpg";
+    fireEvent.change(field, { target: { value: url } });
+    expect(field).toHaveAccessibleDescription(/recorte é central, na proporção 16:7/);
+    expect(image()).toHaveAttribute("src", url);
+    fireEvent.error(image()!);
+    expect(within(editor).getByRole("status")).toHaveTextContent("Não foi possível carregar a imagem");
+
+    fireEvent.change(field, { target: { value: "https://site.com/outra.jpg" } });
+    expect(within(editor).getByRole("status")).toHaveTextContent("Carregando imagem");
+    fireEvent.load(image()!);
+    expect(within(editor).getByRole("status")).toHaveTextContent("Imagem carregada");
+    expect(screen.getByRole("region", { name: "Prévia rolável da página de links" }).querySelector('img[src="https://site.com/outra.jpg"]')).toBeInTheDocument();
+
+    fireEvent.change(field, { target: { value: "ftp://site.com/outra.jpg" } });
+    expect(image()).toBeNull();
+    expect(publish()).toBeDisabled();
+    fireEvent.click(screen.getByRole("switch", { name: /Destacar YouTube/ }));
+    expect(publish()).toBeEnabled();
+  });
+
+
   it("publica o modelo sem apagar links e sem afetar outra paróquia", async () => {
     renderAppearance();
     const before = (await getAdminTenantLinks("sao-jose")).length;
@@ -98,13 +153,16 @@ describe("Aparência da página de links", () => {
 
   it("destaca um link no Mosaico e grava o destaque junto com a aparência", async () => {
     renderAppearance();
+    const before = (await getAdminTenantLinks("sao-jose")).map(({ id, order }) => ({ id, order }));
     await choose(/Mosaico/);
     fireEvent.click(await screen.findByRole("switch", { name: /Destacar YouTube/ }, slow));
     expect(screen.getByRole("region", { name: "Prévia rolável da página de links" })).toBeInTheDocument();
     fireEvent.click(publish());
 
     await waitFor(async () => expect((await getAdminTenantLinks("sao-jose")).find((link) => link.id === "link-youtube")?.featured).toBe(true));
-    expect((await getAdminTenantLinks("sao-jose")).find((link) => link.id === "link-site")?.featured).toBeFalsy();
+    const after = await getAdminTenantLinks("sao-jose");
+    expect(after.find((link) => link.id === "link-site")?.featured).toBeFalsy();
+    expect(after.map(({ id, order }) => ({ id, order }))).toEqual(before);
   });
 
   it("alerta quando as cores escolhidas têm pouco contraste", async () => {

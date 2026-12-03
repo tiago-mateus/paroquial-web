@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { PublicLink } from "../../shared/api/links";
 import type { LinkRadius } from "../../shared/api/linksPage";
-import { readableTextColor } from "../../shared/lib/color";
+import { contrastRatio, readableTextColor } from "../../shared/lib/color";
 import { resolveLinkColor, resolveLinkTemplate, resolveLinkVariant } from "./linkPresentation";
 import type { ResolvedLinkStyle } from "./templates/types";
 
@@ -18,15 +18,27 @@ export type LinkSurface = {
   actionClassName: string;
 };
 
-const radii: Record<LinkRadius, number> = { none: 0, sm: 6, md: 12, lg: 20, full: 9999 };
+const radii: Record<LinkRadius, number> = { none: 0, sm: 6, md: 12, lg: 20, full: 32 };
 
 /** Cantos arredondados ao máximo ficam com 28 px em cartões altos para não virarem uma elipse. */
 export function radiusValue(radius: LinkRadius, tall = false) {
   return tall ? Math.min(radii[radius], 28) : radii[radius];
 }
 
-const lightIconBackground = "rgba(255,255,255,0.22)";
-const darkIconBackground = "rgba(0,0,0,0.1)";
+function accessibleText(text: string | null, background: string) {
+  if (text && contrastRatio(text, background) >= 4.5) return text;
+  const preferred = readableTextColor(background);
+  return contrastRatio(preferred, background) >= 4.5 ? preferred : "#000000";
+}
+
+function tintedIcon(color: string, background: string) {
+  const plate = `#${[1, 3, 5].map(offset => {
+    const tint = parseInt(color.slice(offset, offset + 2), 16);
+    const base = parseInt(background.slice(offset, offset + 2), 16);
+    return Math.round(base * 0.9 + tint * 0.1).toString(16).padStart(2, "0");
+  }).join("")}`;
+  return contrastRatio(color, plate) >= 3 ? color : undefined;
+}
 
 /**
  * Combina o estilo da página com as escolhas individuais do link.
@@ -36,15 +48,20 @@ const darkIconBackground = "rgba(0,0,0,0.1)";
 export function resolveLinkSurface(link: PublicLink, style: ResolvedLinkStyle, { tall = false }: { tall?: boolean } = {}): LinkSurface {
   const color = resolveLinkColor(link);
   const borderRadius = radiusValue(style.radius, tall);
+  const variant = resolveLinkVariant(link.variant);
 
-  if (!style.overrideLinks && resolveLinkVariant(link.variant) !== "default") {
+  if (!style.overrideLinks && variant !== "default") {
     const own = resolveLinkTemplate(link);
+    const isFilled = variant === "filled";
     return {
       kind: "own",
       className: own.container,
-      style: own.containerStyle(color),
+      style: { ...own.containerStyle(color), ...(variant === "pill" ? { borderRadius: radiusValue("full", tall) } : {}) },
       iconClassName: own.iconShape,
-      iconStyle: { backgroundColor: own.iconBg(color), color: own.iconColor(color) },
+      iconStyle: {
+        backgroundColor: own.iconBg(color),
+        color: isFilled ? own.iconColor(color) : tintedIcon(color, "#f0f0f0") ?? "var(--color-ink)",
+      },
       titleClassName: own.title,
       subtitleClassName: own.subtitle,
       actionClassName: own.action,
@@ -55,58 +72,67 @@ export function resolveLinkSurface(link: PublicLink, style: ResolvedLinkStyle, {
     case "filled": {
       const filled = resolveLinkTemplate({ ...link, variant: "filled" }).containerStyle(color).backgroundColor as string;
       const background = style.background ?? filled;
-      const text = style.text ?? readableTextColor(background);
+      const text = accessibleText(style.text, background);
+      const icon = style.icon && contrastRatio(style.icon, background) >= 3 ? style.icon : text;
       return {
         kind: "filled",
         className: "border border-transparent",
         style: { backgroundColor: background, color: text, borderRadius },
         iconClassName: "",
-        iconStyle: { backgroundColor: text === "#ffffff" ? lightIconBackground : darkIconBackground, color: style.icon ?? text, borderRadius: Math.min(borderRadius, 12) },
+        iconStyle: { color: icon },
         titleClassName: "",
-        subtitleClassName: "opacity-90",
-        actionClassName: "opacity-90",
+        subtitleClassName: "",
+        actionClassName: "",
       };
     }
     case "outline": {
       const border = style.background ?? color;
+      const text = style.text ? accessibleText(style.text, "#ffffff") : null;
       return {
         kind: "outline",
         className: "border-2 bg-white",
-        style: { borderColor: border, borderRadius, ...(style.text ? { color: style.text } : {}) },
+        style: { borderColor: border, borderRadius, ...(text ? { color: text } : {}) },
         iconClassName: "",
-        iconStyle: { backgroundColor: `${border}14`, color: style.icon ?? border, borderRadius: Math.min(borderRadius, 12) },
-        titleClassName: style.text ? "" : "text-ink",
-        subtitleClassName: style.text ? "opacity-90" : "text-muted",
-        actionClassName: style.text ? "opacity-90" : "text-muted",
+        iconStyle: { backgroundColor: `${border}14`, color: tintedIcon(style.icon ?? border, "#f7f7f7") ?? "var(--color-ink)", borderRadius: Math.min(borderRadius, 12) },
+        titleClassName: text ? "" : "text-ink",
+        subtitleClassName: text ? "" : "text-muted",
+        actionClassName: text ? "" : "text-muted",
       };
     }
-    case "minimal":
+    case "minimal": {
+      // O tema valida o canvas como fundo claro. Esta amostra também cobre o hover tonal.
+      const text = style.text && contrastRatio(style.text, "#b3b3b3") >= 4.5 && contrastRatio(style.text, "#ffffff") >= 4.5 ? style.text : null;
+      const icon = style.icon ?? text ?? color;
       return {
         kind: "minimal",
         className: "border-b border-line bg-transparent hover:bg-selection/40",
-        style: style.text ? { color: style.text } : {},
+        style: text ? { color: text } : {},
         iconClassName: "",
-        iconStyle: { backgroundColor: "transparent", color: style.icon ?? (style.text ?? color) },
-        titleClassName: style.text ? "" : "text-ink",
-        subtitleClassName: style.text ? "opacity-90" : "text-muted",
-        actionClassName: style.text ? "opacity-90" : "text-muted",
+        iconStyle: { color: contrastRatio(icon, "#b3b3b3") >= 3 && contrastRatio(icon, "#ffffff") >= 3 ? icon : "var(--color-ink)" },
+        titleClassName: text ? "" : "text-ink",
+        subtitleClassName: text ? "" : "text-muted",
+        actionClassName: text ? "" : "text-muted",
       };
+    }
     default: {
       const background = style.background;
-      const text = style.text ?? (background ? readableTextColor(background) : null);
+      const text = background || style.text ? accessibleText(style.text, background ?? "#ffffff") : null;
+      const icon = background
+        ? (style.icon && contrastRatio(style.icon, background) >= 3 ? style.icon : text)
+        : tintedIcon(style.icon ?? color, "#f7f7f7") ?? "var(--color-ink)";
       return {
         kind: "default",
         className: background ? "border border-transparent" : "border border-line bg-white",
         style: { borderRadius, ...(background ? { backgroundColor: background } : {}), ...(text ? { color: text } : {}) },
         iconClassName: "",
         iconStyle: {
-          backgroundColor: background ? (text === "#ffffff" ? lightIconBackground : darkIconBackground) : `${color}18`,
-          color: style.icon ?? (background ? (text ?? undefined) : color),
+          backgroundColor: background ? "transparent" : `${color}18`,
+          color: icon ?? undefined,
           borderRadius: Math.min(borderRadius, 12),
         },
         titleClassName: text ? "" : "text-ink",
-        subtitleClassName: text ? "opacity-90" : "text-muted",
-        actionClassName: text ? "opacity-90" : "text-muted",
+        subtitleClassName: text ? "" : "text-muted",
+        actionClassName: text ? "" : "text-muted",
       };
     }
   }
