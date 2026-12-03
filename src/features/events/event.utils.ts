@@ -8,10 +8,18 @@ export const publicEventTypeLabels: Record<EventType, string> = {
   adoracao: "Adoração", movimento: "Movimento", outro: "Outro evento",
 };
 
-export function getEventDisplayState(event: CalendarEvent, now: Date, nextOccurrenceId?: string): EventDisplayState {
+export function getNextPublicEventStart(events: CalendarEvent[], now: Date) {
+  const current = wallClockNow(now);
+  return events.reduce((earliest, event) => {
+    const start = parseWallClock(event.start);
+    return start !== null && start > current ? Math.min(earliest, start) : earliest;
+  }, Infinity);
+}
+
+export function getEventDisplayState(event: CalendarEvent, now: Date, nextStart?: number): EventDisplayState {
   if (isEventHappeningNow(event, now)) return "happening";
   if (hasEventFinished(event, now)) return "finished";
-  return event.occurrenceId === nextOccurrenceId ? "next" : "scheduled";
+  return parseWallClock(event.start) === nextStart ? "next" : "scheduled";
 }
 
 export function hasEventFinished(event: CalendarEvent, now: Date) {

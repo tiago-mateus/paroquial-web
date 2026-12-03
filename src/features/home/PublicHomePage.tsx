@@ -116,11 +116,11 @@ export function PublicHomePage() {
               } />
 
               {eventsQuery.isLoading ? (
-                <EventListSkeleton count={2} label="Carregando agenda…" variant="home" />
+                <EventListSkeleton count={2} label="Carregando agenda…" />
               ) : eventsQuery.isError ? (
                 <ErrorState title="Não foi possível carregar a agenda" description="Tente novamente em instantes." />
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-line bg-surface"><TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} /></div>
+                <TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} />
               )}
             </section>
           </div>
@@ -143,7 +143,7 @@ function HomeSkeleton() {
           </div>
           <div className="grid gap-3">
             <SkeletonShape className="h-7 w-40 rounded-md sm:h-8" />
-            <EventListPlaceholder count={2} variant="home" />
+            <EventListPlaceholder count={2} />
           </div>
         </div>
       </SkeletonStatus>

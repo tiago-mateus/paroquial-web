@@ -1,8 +1,7 @@
 import { CalendarX2 } from "lucide-react";
 import type { CalendarEvent } from "../../shared/api/events";
 import { EmptyState } from "../../shared/components/PageState";
-import { parseWallClock, wallClockNow } from "../../shared/lib/parishTime";
-import { getEventDisplayState } from "../events/event.utils";
+import { getEventDisplayState, getNextPublicEventStart } from "../events/event.utils";
 import { EventListItem } from "../events/EventListItem";
 import { EventList } from "../events/EventList";
 
@@ -18,15 +17,13 @@ export function AgendaDayTimeline({ events, now, dayFinished, onSelect }: { even
     );
   }
 
-  const current = wallClockNow(now);
-  const starts = events.map(event => parseWallClock(event.start));
-  const nextStart = starts.reduce<number>((earliest, start) => start !== null && start > current ? Math.min(earliest, start) : earliest, Infinity);
+  const nextStart = getNextPublicEventStart(events, now);
 
   return (
     <EventList label="Eventos do dia">
-      {events.map((event, index) => (
+      {events.map(event => (
         <li key={event.occurrenceId}>
-          <EventListItem event={event} state={getEventDisplayState(event, now, starts[index] === nextStart ? event.occurrenceId : undefined)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />
+          <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />
         </li>
       ))}
     </EventList>

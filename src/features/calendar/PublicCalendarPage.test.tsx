@@ -68,7 +68,7 @@ describe("PublicCalendarPage", () => {
     expect(screen.getByRole("grid", { name: "Calendário mensal" })).toBeInTheDocument();
   });
 
-  it("mostra um ponto para um evento e a contagem a partir de dois", async () => {
+  it("mostra até três pontos e conta apenas os eventos que excedem esse limite", async () => {
     serveEvents([
       occurrence("Missa de terça", "18:00", { start: "2026-12-01T18:00:00" }),
       occurrence("Missa de quarta", "18:00", { start: "2026-12-02T18:00:00" }),
@@ -76,13 +76,18 @@ describe("PublicCalendarPage", () => {
       occurrence("Missa de quinta", "18:00"),
       occurrence("Novena de quinta", "19:00"),
       occurrence("Adoração de quinta", "20:00"),
+      ...Array.from({ length: 6 }, (_, index) => occurrence(`Celebração de sexta ${index + 1}`, "18:00", { start: "2026-12-04T18:00:00" })),
     ]);
     renderCalendar("2026-12-03");
     const week = within(screen.getByRole("grid", { name: "Calendário semanal" }));
-    const single = await week.findByRole("button", { name: /1 de dezembro de 2026.*1 evento$/ });
-    expect(single.querySelector('[aria-hidden="true"] > .rounded-full')).toBeInTheDocument();
-    expect(week.getByRole("button", { name: /2 de dezembro de 2026.*2 eventos$/ })).toHaveTextContent("+2");
-    expect(week.getByRole("button", { name: /3 de dezembro de 2026.*3 eventos$/ })).toHaveTextContent("+3");
+    await week.findByRole("button", { name: /1 de dezembro de 2026.*1 evento$/ });
+    for (const [day, total] of [[30, 0], [1, 1], [2, 2], [3, 3], [4, 6]]) {
+      const date = day === 30 ? "30 de novembro de 2026" : `${day} de dezembro de 2026`;
+      const button = week.getByRole("button", { name: new RegExp(`${date},.*${total ? `${total} eventos?` : "sem eventos"}$`) });
+      expect(button.querySelectorAll(".rounded-full")).toHaveLength(Math.min(total, 3));
+      if (total > 3) expect(button).toHaveTextContent(`+${total - 3}`);
+      else expect(button).not.toHaveTextContent("+");
+    }
   });
 
   it("dá o mesmo destaque ao próximo horário e identifica eventos em andamento e encerrados", async () => {

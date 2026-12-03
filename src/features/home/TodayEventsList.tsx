@@ -2,7 +2,7 @@ import { CalendarClock } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../../shared/api/events";
 import { EmptyState } from "../../shared/components/PageState";
-import { getEventDisplayState, getPublicEventDate, hasEventFinished } from "../events/event.utils";
+import { getEventDisplayState, getNextPublicEventStart, getPublicEventDate, hasEventFinished } from "../events/event.utils";
 import { formatWallDate, parseWallClock } from "../../shared/lib/parishTime";
 import { EventListItem } from "../events/EventListItem";
 import { EventList } from "../events/EventList";
@@ -25,7 +25,7 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
     );
   }
 
-  const highlightedOccurrenceId = events.find((event) => !hasEventFinished(event, now))?.occurrenceId;
+  const nextStart = getNextPublicEventStart(events, now);
   const firstActiveIndex = events.findIndex((event) => !hasEventFinished(event, now));
   const startIndex = firstActiveIndex < 0
     ? Math.max(0, events.length - MAX_HOME_EVENTS)
@@ -35,10 +35,10 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
 
   return (
     <div>
-      <EventList label="Eventos de hoje" variant="home">
+      <EventList label="Eventos de hoje">
         {visibleEvents.map((event) => (
           <li key={`${event.occurrenceId}-${event.start}`}>
-            <EventListItem event={event} state={getEventDisplayState(event, now, highlightedOccurrenceId)} emphasized={event.occurrenceId === highlightedOccurrenceId} variant="home" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
+            <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={firstActiveIndex < 0} href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
           </li>
         ))}
       </EventList>
@@ -58,8 +58,8 @@ function NextEventLink({ event, agendaHref }: { event: CalendarEvent; agendaHref
   const eventTime = parseWallClock(event.start);
   return (
     <div>
-      <p className="m-0 border-b border-line/70 px-4 py-3 text-sm font-medium text-muted sm:px-5">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
-      <EventListItem event={event} state="next" emphasized variant="home" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
+      <p className="m-0 border-b border-line px-1 py-2 text-sm font-medium text-muted sm:px-2">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
+      <EventListItem event={event} state="next" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
     </div>
   );
 }

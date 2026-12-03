@@ -136,8 +136,13 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
               return <div key={key} role="gridcell" aria-selected={selected}>
                 <button type="button" data-date={key} tabIndex={key === tabStop ? 0 : -1} aria-current={isToday ? 'date' : undefined} aria-label={`${fullDate.format(date)}${isToday ? ', hoje' : ''}${selected ? ', selecionado' : ''}${adjacent ? ', mês adjacente' : ''}, ${countLabel}`} onFocus={() => setFocusedKey(key)} onKeyDown={(event) => handleKeyDown(event, date)} onClick={() => { if (!suppressClick.current) onSelectDate(date); }} className={`mx-auto flex min-h-11 w-full max-w-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${selected ? 'bg-accent text-accent-ink' : adjacent ? 'text-muted hover:bg-selection' : 'text-ink hover:bg-selection'}`}>
                   <span className={`text-base leading-6 tabular-nums ${selected ? 'font-extrabold' : 'font-semibold'} ${isToday ? 'underline decoration-primary decoration-2 underline-offset-4' : ''}`}>{date.getDate()}</span>
-                  <span aria-hidden="true" className={`flex min-h-3 items-center text-xs font-bold leading-none tabular-nums ${selected ? 'text-accent-ink' : 'text-primary'}`}>
-                    {count > 1 ? `+${count}` : count === 1 ? <span className="size-1.5 rounded-full bg-current" /> : null}
+                  <span aria-hidden="true" className={`flex min-h-3 items-center gap-0.5 text-xs font-bold leading-none tabular-nums ${selected ? 'text-accent-ink' : 'text-primary'}`}>
+                    <span className="flex -space-x-0.5">
+                      {Array.from({ length: Math.min(count, 3) }, (_, index) => (
+                        <span key={index} className={`size-1.5 rounded-full bg-current ${count > 1 ? selected ? 'ring-1 ring-accent' : 'ring-1 ring-surface' : ''}`} />
+                      ))}
+                    </span>
+                    {count > 3 ? `+${count - 3}` : null}
                   </span>
                 </button>
               </div>;

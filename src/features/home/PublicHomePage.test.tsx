@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PublicLayout } from "../../app/routes";
 import { handlers } from "../../mocks/handlers";
 import { PublicHomePage } from "./PublicHomePage";
@@ -11,6 +12,7 @@ const server = setupServer(...handlers);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
+afterEach(() => { server.resetHandlers(); vi.useRealTimers(); });
 
 describe("PublicHomePage", () => {
   it("apresenta a paróquia, agenda, destaques e navegação pública", async () => {
@@ -36,6 +38,21 @@ describe("PublicHomePage", () => {
 
     expect(screen.getByRole("dialog", { name: "Horários de confissões" })).toBeInTheDocument();
     expect(screen.getByText("Quarta a Sexta")).toBeInTheDocument();
+  });
+
+  it("usa o mesmo destaque para eventos simultâneos e mantém os links para a Agenda", async () => {
+    vi.setSystemTime(new Date("2026-12-03T20:30:00Z"));
+    server.use(http.get("*/api/v1/tenants/sao-jose/events", () => HttpResponse.json(
+      ["Missa na matriz", "Missa na capela"].map((title, index) => ({
+        id: String(index), sourceId: String(index), occurrenceId: String(index), tenantSlug: "sao-jose",
+        title, location: "Igreja", start: "2026-12-03T18:00:00", type: "missa", repeat: "none", repeatWeekdays: [],
+      })),
+    )));
+    renderHome("/sao-jose");
+    const events = await screen.findByRole("list", { name: "Eventos de hoje" });
+    const links = within(events).getAllByRole("link", { name: /18:00.*Próximo horário/ });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/calendario/sao-jose?date=2026-12-03");
   });
 
   it("mantém os textos das ações fixos mesmo com valores legados", async () => {
