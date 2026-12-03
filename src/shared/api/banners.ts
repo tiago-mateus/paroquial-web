@@ -1,6 +1,30 @@
 import { apiFetch } from "./http";
 import { integratedParishContent, integratedTenant, launchMode } from "../launchMode";
 
+export type BannerModel = "institutional" | "editorial" | "contemporary" | "minimal" | "cinematic" | "campaign";
+export type BannerPalette = "parish" | "green" | "purple" | "gold" | "marian" | "red" | "terracotta" | "neutral" | "petrol" | "white-gold" | "rose" | "mono" | "custom";
+export type BannerGradientStyle = "soft" | "institutional" | "intense" | "cinematic" | "mono" | "duotone" | "transparent";
+export type BannerGradientDirection = "up" | "down" | "right" | "left" | "diagonal" | "radial";
+export type BannerTypography = "institutional" | "editorial" | "contemporary" | "minimal";
+
+export type BannerVisual = {
+  version: 1;
+  model: BannerModel;
+  palette?: BannerPalette;
+  colors?: { start: string; end: string };
+  gradient?: {
+    style?: BannerGradientStyle;
+    direction?: BannerGradientDirection;
+    opacity?: number;
+    intensity?: number;
+    transition?: number;
+  };
+  image?: { x?: number; y?: number; fit?: "cover" | "contain" };
+  typography?: BannerTypography;
+  align?: "left" | "center" | "right";
+  position?: "top" | "center" | "bottom";
+};
+
 export type PublicHomeBanner = {
   id: string;
   tipo?: string;
@@ -9,6 +33,7 @@ export type PublicHomeBanner = {
   link?: string | null;
   bgImg?: string | null;
   bgColor?: string | null;
+  visual?: BannerVisual | null;
   order?: number | null;
 };
 

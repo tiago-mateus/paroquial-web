@@ -20,7 +20,10 @@ import { LinksViewTabs } from "./LinksViewTabs";
 import { linkRequest } from "./linkRequest";
 import { imageUrlError } from "../../shared/api/linksPage";
 import { HomeCoverEditor } from "./HomeCoverEditor";
-import { DEFAULT_HIGHLIGHT_BACKGROUND, HighlightContent } from "../home/HighlightContent";
+import { BannerPreview, BannerVisualEditor } from './BannerVisualEditor';
+import { supportedHighlightVisual } from '../home/highlightDesign';
+import { HighlightContent } from "../home/HighlightContent";
+import { DEFAULT_HIGHLIGHT_BACKGROUND, resolveHighlightBackground } from "../home/highlightBackground";
 import { getLinkDestination, normalizeLinkUrl, resolveLinkColor, resolveLinkIcon } from "../links/linkPresentation";
 import { PublicLinkPreview, PublicLinkCardSkeleton } from "../links/PublicLinkCard";
 import { channelTypes, channelDestination, type ChannelType } from "./channelTypes";
@@ -40,7 +43,7 @@ import { defaultTheme, normalizeThemeColors, themeErrors, themeTokens, type Pari
 import { ThemeEditor } from "./AdminThemePage";
 import type { CSSProperties } from "react";
 
-const emptyBanner: UpsertBannerRequest = { tipo: "aviso", titulo: "", mensagem: "", link: "", bgImg: "", bgColor: "", order: 0 };
+const emptyBanner: UpsertBannerRequest = { tipo: "aviso", titulo: "", mensagem: "", link: "", bgImg: "", bgColor: "", visual: { version: 1, model: "institutional" }, order: 0 };
 const emptyLink: UpsertLinkRequest = { title: "", url: "", iconKey: "link", colorKey: "slate", variant: "default", order: 0, isActive: true };
 
 const BANNER_TYPE_OPTIONS = [
@@ -499,6 +502,8 @@ function BannerFields({ form, onChange }: { form: UpsertBannerRequest; onChange:
   const linkError = getBannerUrlError(form.link);
   const imageError = getBannerUrlError(form.bgImg);
   const previewRef = useRef<HTMLHeadingElement>(null);
+  const { startColor, endColor } = resolveHighlightBackground(form.bgColor);
+  const setGradient = (start: string, end: string) => onChange({ ...form, bgColor: `linear-gradient(135deg, ${start}, ${end})` });
   const titleLength = form.titulo.length;
   const messageLength = (form.mensagem ?? "").length;
   const preview: PublicHomeBanner = { ...form, id: "preview", titulo: form.titulo.trim() || "Título do destaque", bgImg: imageError ? "" : form.bgImg, link: linkError ? "" : form.link };
@@ -530,21 +535,33 @@ function BannerFields({ form, onChange }: { form: UpsertBannerRequest; onChange:
       </section>
       <section aria-labelledby="banner-appearance-title" className="grid gap-4">
         <h3 id="banner-appearance-title" className="m-0 text-base font-semibold">Aparência</h3>
+        <label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.bgImg ?? ""} onChange={(event) => onChange({ ...form, bgImg: event.target.value })} aria-invalid={Boolean(imageError)} aria-describedby={imageError ? "banner-image-error" : "banner-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />{imageError ? <span id="banner-image-error" className="mt-1.5 block text-sm font-semibold text-danger">{imageError}</span> : <span id="banner-image-help" className="mt-1.5 block text-sm leading-5 text-muted">Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.</span>}</label>
+        <BannerVisualEditor visual={supportedHighlightVisual(form.visual)} image={preview.bgImg}
+          onChange={(visual) => onChange({ ...form, visual })} legacyColors={<>
       <fieldset className="m-0 border-0 p-0">
-        <legend className={`${labelClassName} mb-1.5 p-0`}>Cor de fundo</legend>
+        <legend className={`${labelClassName} mb-1.5 p-0`}>Paletas do degradê</legend>
         <div className="flex flex-wrap gap-2">{BANNER_COLOR_OPTIONS.map((option) => {
           const active = (form.bgColor ?? "") === option.value;
           return <button key={option.label} type="button" aria-pressed={active} onClick={() => onChange({ ...form, bgColor: option.value })} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active ? "border-primary bg-selection/40 text-primary" : "border-line bg-surface text-ink hover:bg-selection/30"}`}><span aria-hidden="true" className="h-5 w-5 flex-none rounded-full border border-black/10" style={{ background: option.gradient }} />{option.label}{active ? <Check size={15} aria-hidden="true" /> : null}</button>;
         })}</div>
       </fieldset>
-        <label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.bgImg ?? ""} onChange={(event) => onChange({ ...form, bgImg: event.target.value })} aria-invalid={Boolean(imageError)} aria-describedby={imageError ? "banner-image-error" : "banner-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />{imageError ? <span id="banner-image-error" className="mt-1.5 block text-sm font-semibold text-danger">{imageError}</span> : <span id="banner-image-help" className="mt-1.5 block text-sm leading-5 text-muted">Cole um link público que comece com http:// ou https:// e abra a imagem sem pedir login. Sem imagem, será usada a cor escolhida.</span>}</label>
+      <details className="rounded-xl border border-line px-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus">Degradê personalizado</summary>
+        <div className="grid grid-cols-2 gap-3 pb-3">
+          <label className={labelClassName}>Cor inicial
+            <input type="color" value={startColor} onChange={(event) => setGradient(event.target.value, endColor)}
+              className="mt-1 block h-11 w-full cursor-pointer rounded-lg border border-control-border bg-surface p-1 focus-visible:outline-2 focus-visible:outline-focus" />
+          </label>
+          <label className={labelClassName}>Cor final
+            <input type="color" value={endColor} onChange={(event) => setGradient(startColor, event.target.value)}
+              className="mt-1 block h-11 w-full cursor-pointer rounded-lg border border-control-border bg-surface p-1 focus-visible:outline-2 focus-visible:outline-focus" />
+          </label>
+        </div>
+      </details>
+        </>} />
       </section>
     </div>
-    <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start lg:sticky lg:top-0">
-      <h3 ref={previewRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-4 text-base font-semibold">Prévia no celular</h3>
-      <p className="m-0 mb-3 mt-1 text-sm leading-6 text-muted">Acompanhe as alterações antes de publicar.</p>
-      <div className="max-w-sm overflow-hidden rounded-xl border border-line" inert aria-hidden="true"><HighlightContent banner={preview} /></div>
-    </aside>
+    <BannerPreview banner={preview} titleRef={previewRef} />
   </div>;
 }
 
@@ -555,7 +572,7 @@ function HomeSkeleton() { return <div className="h-[38rem] animate-pulse rounded
 function SaveNotice({ error, resource }: { error: Error | null; resource: "canal" | "destaque" }) {
   return error ? <AdminNotice className="mb-4">Não foi possível salvar o {resource}. Seus dados foram mantidos. Tente novamente.</AdminNotice> : null;
 }
-function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, order }; }
+function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, visual: supportedHighlightVisual(item.visual), order }; }
 function getBannerUrlError(value?: string | null) { if (!value?.trim()) return undefined; try { return ["http:", "https:"].includes(new URL(value.trim()).protocol) ? undefined : "Use um endereço que comece com https:// ou http://."; } catch { return "Use um endereço completo, começando com https:// ou http://."; } }
 function isValidDestination(value: string) {
   const normalized = normalizeLinkUrl(value);

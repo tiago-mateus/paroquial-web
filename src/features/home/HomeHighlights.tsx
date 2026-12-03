@@ -108,20 +108,20 @@ function AnnouncementCarousel({ banners, loading }: { banners: PublicHomeBanner[
         {loading ? <div aria-hidden="true" className={slideLayout}><HighlightSkeletonCard /></div> : null}
       </div>
       {slides.length > 1 ? (
-        <div className="flex min-h-12 items-center justify-between gap-1">
-          <button type="button" data-carousel-rotation aria-label={paused ? "Retomar comunicados automáticos" : "Pausar comunicados automáticos"} onClick={() => setPaused((value) => !value)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
+        <div className="flex min-h-[48px] items-center justify-between gap-1">
+          <button type="button" data-carousel-rotation aria-label={paused ? "Retomar comunicados automáticos" : "Pausar comunicados automáticos"} onClick={() => setPaused((value) => !value)} className="grid h-[48px] w-[44px] shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
             {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
           </button>
           <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="Escolher comunicado">
             {slides.map((slide, index) => (
-              <button key={slide.id} type="button" aria-label={`Exibir comunicado ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid h-12 w-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
+              <button key={slide.id} type="button" aria-label={`Exibir comunicado ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid h-[48px] w-[44px] shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
                 <span aria-hidden="true" className={`h-1.5 rounded-full transition-colors motion-reduce:transition-none ${index === activeIndex ? "w-4 bg-primary" : "w-1.5 bg-muted"}`} />
               </button>
             ))}
           </div>
           <div className="flex shrink-0">
-            <IconButton label="Exibir comunicado anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
-            <IconButton label="Exibir próximo comunicado" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className="h-12 transition-colors active:bg-selection motion-reduce:transition-none" />
+            <IconButton label="Exibir comunicado anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className="h-[48px] w-[44px] transition-colors active:bg-selection motion-reduce:transition-none" />
+            <IconButton label="Exibir próximo comunicado" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className="h-[48px] w-[44px] transition-colors active:bg-selection motion-reduce:transition-none" />
           </div>
         </div>
       ) : null}

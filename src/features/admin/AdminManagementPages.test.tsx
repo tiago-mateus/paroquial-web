@@ -425,6 +425,58 @@ describe("áreas administrativas públicas", () => {
       .toEqual(["https://example.com/encontro"]);
   });
 
+  it("personaliza o degradê mesmo com foto e publica os dois juntos", async () => {
+    renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
+    const dialog = within(await screen.findByRole("dialog", { name: "Novo destaque" }));
+    fireEvent.change(dialog.getByLabelText("Título"), { target: { value: "Destaque com foto e degradê" } });
+    fireEvent.change(dialog.getByLabelText(/URL da imagem/), { target: { value: "https://example.com/foto.jpg" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Voltar à aparência clássica" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Azul" }));
+    fireEvent.click(dialog.getByText("Degradê personalizado"));
+    expect(dialog.getByLabelText("Cor inicial")).toHaveValue("#0369a1");
+    fireEvent.change(dialog.getByLabelText("Cor inicial"), { target: { value: "#36584e" } });
+    expect(dialog.getByRole("button", { name: "Azul" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Publicar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Novo destaque" })).not.toBeInTheDocument());
+    const banner = (await getTenantBanners("sao-jose")).find((item) => item.titulo === "Destaque com foto e degradê");
+    expect(banner).toMatchObject({ bgImg: "https://example.com/foto.jpg", bgColor: "linear-gradient(135deg, #36584e, #164e63)" });
+  });
+
+
+  it("publica a composição visual e recupera os ajustes ao reabrir o destaque", async () => {
+    renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
+    const form = await screen.findByRole("dialog", { name: "Novo destaque" });
+    const dialog = within(form);
+    fireEvent.change(dialog.getByLabelText("Título"), { target: { value: "Cerco de Jericó" } });
+    fireEvent.change(dialog.getByLabelText(/URL da imagem/), { target: { value: "https://example.com/cerco.jpg" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Cinematográfico" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Azul petróleo" }));
+    fireEvent.change(dialog.getByLabelText("Estilo do degradê"), { target: { value: "transparent" } });
+    fireEvent.click(dialog.getByText("Personalização avançada"));
+    fireEvent.change(dialog.getByLabelText(/Ponto focal horizontal/), { target: { value: "27" } });
+    fireEvent.change(dialog.getByLabelText("Direção do degradê"), { target: { value: "radial" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Desktop" }));
+    expect(form.querySelector("aside [data-banner-model]")).toHaveAttribute("data-banner-model", "cinematic");
+    fireEvent.click(dialog.getByLabelText("Simular sem foto"));
+    expect(form.querySelector("aside [data-banner-model]")).toHaveAttribute("data-photo", "false");
+    fireEvent.click(dialog.getByRole("button", { name: "Publicar" }));
+
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    const saved = (await getTenantBanners("sao-jose")).find((item) => item.titulo === "Cerco de Jericó");
+    expect(saved).toMatchObject({
+      bgImg: "https://example.com/cerco.jpg",
+      visual: { version: 1, model: "cinematic", palette: "petrol", image: { x: 27 }, gradient: { style: "transparent", direction: "radial" } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar destaque Cerco de Jericó" }));
+    const reopened = within(await screen.findByRole("dialog", { name: "Editar destaque" }));
+    expect(reopened.getByRole("button", { name: "Cinematográfico" })).toHaveAttribute("aria-pressed", "true");
+    expect(reopened.getByLabelText("Estilo do degradê")).toHaveValue("transparent");
+    fireEvent.click(reopened.getByRole("button", { name: "Restaurar padrão do modelo" }));
+    expect(reopened.getByLabelText("Estilo do degradê")).toHaveValue("cinematic");
+    expect(reopened.getByLabelText(/URL da imagem/)).toHaveValue("https://example.com/cerco.jpg");
+  });
+
   it("orienta a edição do destaque e oferece acesso rápido à prévia no celular", async () => {
     const previousDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
     const scrollIntoView = vi.fn();
@@ -434,7 +486,7 @@ describe("áreas administrativas públicas", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Editar destaque Festa do Padroeiro" }));
       expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
       expect(screen.getByText("Faça uma alteração para habilitar o salvamento.")).toBeInTheDocument();
-      expect(screen.getByText("Cole um link público que comece com http:// ou https:// e abra a imagem sem pedir login. Sem imagem, será usada a cor escolhida.")).toBeInTheDocument();
+      expect(screen.getByText("Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.")).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "Azul" }));
       expect(screen.getByRole("button", { name: "Azul" })).toHaveAttribute("aria-pressed", "true");

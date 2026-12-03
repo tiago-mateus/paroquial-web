@@ -12,6 +12,18 @@ function expectActive(index: number, title: string) {
 }
 
 describe("HomeHighlights", () => {
+  it("mistura a foto com o degradê e preserva a paleta se a imagem falhar", () => {
+    const background = "linear-gradient(135deg, #0369a1, #164e63)";
+    const { container } = render(<HomeHighlights banners={[{ ...banners[0], bgImg: "https://example.com/foto.jpg", bgColor: background }]} />);
+    const image = container.querySelector("img")!;
+    const layer = image.nextElementSibling?.querySelector("span[aria-hidden]");
+    expect(layer).toHaveStyle({ background });
+    fireEvent.error(image);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Festa do Padroeiro" }).parentElement?.parentElement).toHaveStyle({ background });
+  });
+
+
   it("mantém a liturgia fora da rotação e limita os controles aos comunicados", () => {
     renderHighlights();
     const carousel = screen.getByRole("region", { name: "Comunicados da comunidade" });

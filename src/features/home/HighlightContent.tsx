@@ -1,28 +1,52 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import type { PublicHomeBanner } from "../../shared/api/banners";
-
-export const DEFAULT_HIGHLIGHT_BACKGROUND = "linear-gradient(135deg, #f59e0b, #b45309)";
+import { highlightDefaults, highlightStyle, supportedHighlightVisual } from "./highlightDesign";
+import "./highlight-design.css";
+import { resolveHighlightBackground } from "./highlightBackground";
 
 /** Shared composition keeps the editor, gallery and published highlight in sync. */
 export function HighlightContent({ banner, variant = "public" }: { banner: PublicHomeBanner; variant?: "public" | "gallery" | "compact" }) {
   const href = banner.link?.trim();
   const image = banner.bgImg?.trim();
-  const background = banner.bgColor?.trim() || DEFAULT_HIGHLIGHT_BACKGROUND;
+  const { background, text, shade } = resolveHighlightBackground(banner.bgColor);
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const showImage = Boolean(image && image !== failedImage);
-  // The amber preset contains a light stop; only that text region needs shading.
-  const amber = background === DEFAULT_HIGHLIGHT_BACKGROUND;
+
+  const visual = supportedHighlightVisual(banner.visual);
+  if (visual) {
+    const { typography, align, position } = highlightDefaults(visual);
+    return <div className="highlight-design flex min-w-0 flex-1 flex-col">
+      <div className="highlight-design__layout" data-banner-model={visual.model} data-photo={Boolean(image)}
+        data-typography={typography} data-align={align} data-position={position} style={highlightStyle(visual, showImage)}>
+        {image ? <div className="highlight-design__media" aria-hidden="true">
+          {showImage ? <img key={image} src={image} alt="" decoding="async" onError={() => setFailedImage(image)} /> : null}
+        </div> : null}
+        <div className="highlight-design__copy"><div className="flex min-w-0 flex-col">
+          <h3 className="highlight-design__title">{banner.titulo}</h3>
+          {banner.mensagem ? <p className="highlight-design__message">{banner.mensagem}</p> : null}
+          {href && variant !== "gallery" ? <a href={href} target="_blank" rel="noopener noreferrer"
+            aria-label={`Saiba mais sobre ${banner.titulo} (abre em nova aba)`} className="highlight-design__action">
+            Saiba mais<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" />
+          </a> : null}
+        </div></div>
+      </div>
+    </div>;
+  }
 
   const compact = variant === "compact";
-  const layout = compact ? showImage ? "min-h-52 justify-end lg:min-h-60" : "justify-center" : "justify-end";
-  return <div className={`relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-primary text-white ${layout} ${showImage && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background }}>
+  const layout = compact ? image ? "min-h-52 justify-end @min-[61rem]:min-h-60" : "justify-center" : "justify-end";
+  return <div className="@container flex min-w-0 flex-1 flex-col"><div className={`relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-primary ${layout} ${image && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background, color: text }}>
     {showImage ? <img key={image} src={image} alt="" onError={() => setFailedImage(image ?? null)} className="absolute inset-0 h-full w-full object-cover" /> : null}
-    <div className={`relative min-w-0 p-4 ${showImage ? "mt-auto bg-linear-to-t from-black/85 to-black/55" : amber ? "bg-black/35" : ""}`}>
-      {showImage ? <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-linear-to-t from-black/55 to-transparent" /> : null}
-      <h3 className={`m-0 break-words font-display font-medium leading-tight text-white ${compact ? "text-2xl" : "text-[28px]"}`}>{banner.titulo}</h3>
-      {banner.mensagem ? <p className={`mb-0 mt-2 break-words whitespace-pre-line text-white ${compact ? "text-sm leading-5" : "text-base leading-6"}`}>{banner.mensagem}</p> : null}
-      {href && variant !== "gallery" ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Saiba mais sobre ${banner.titulo} (abre em nova aba)`} className={`${compact ? "mt-0" : "mt-2"} inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-bold text-white hover:underline focus-visible:outline-2 focus-visible:outline-white`}>Saiba mais<ArrowUpRight size={15} aria-hidden="true" /></a> : null}
+    <div className={`relative isolate min-w-0 p-4 ${showImage ? "mt-auto" : ""}`}>
+      {showImage || shade ? <span aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-14 bottom-0 -z-10 [mask-image:linear-gradient(to_bottom,transparent,#000_3.5rem)]"
+        style={showImage ? { background } : undefined}>
+        {shade ? <span className="absolute inset-0 bg-black/60" /> : null}
+      </span> : null}
+      <h3 className={`m-0 break-words font-display font-medium leading-tight ${compact ? "text-2xl" : "text-[28px]"}`}>{banner.titulo}</h3>
+      {banner.mensagem ? <p className={`mb-0 mt-2 break-words whitespace-pre-line ${compact ? "text-sm leading-5" : "text-base leading-6"}`}>{banner.mensagem}</p> : null}
+      {href && variant !== "gallery" ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Saiba mais sobre ${banner.titulo} (abre em nova aba)`} className={`${compact ? "mt-0" : "mt-2"} inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-bold text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-current`}>Saiba mais<ArrowUpRight size={15} aria-hidden="true" /></a> : null}
     </div>
-  </div>;
+  </div></div>;
 }
