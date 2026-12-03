@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handlers } from "../../mocks/handlers";
+import type { CalendarEvent } from "../../shared/api/events";
 import { toDateKey } from "./calendar.utils";
 import { PublicCalendarPage } from "./PublicCalendarPage";
 
@@ -67,6 +68,88 @@ describe("PublicCalendarPage", () => {
     expect(screen.getByRole("grid", { name: "Calendário mensal" })).toBeInTheDocument();
   });
 
+  it("mostra um ponto para um evento e a contagem a partir de dois", async () => {
+    serveEvents([
+      occurrence("Missa de terça", "18:00", { start: "2026-12-01T18:00:00" }),
+      occurrence("Missa de quarta", "18:00", { start: "2026-12-02T18:00:00" }),
+      occurrence("Novena de quarta", "19:00", { start: "2026-12-02T19:00:00" }),
+      occurrence("Missa de quinta", "18:00"),
+      occurrence("Novena de quinta", "19:00"),
+      occurrence("Adoração de quinta", "20:00"),
+    ]);
+    renderCalendar("2026-12-03");
+    const week = within(screen.getByRole("grid", { name: "Calendário semanal" }));
+    const single = await week.findByRole("button", { name: /1 de dezembro de 2026.*1 evento$/ });
+    expect(single.querySelector('[aria-hidden="true"] > .rounded-full')).toBeInTheDocument();
+    expect(week.getByRole("button", { name: /2 de dezembro de 2026.*2 eventos$/ })).toHaveTextContent("+2");
+    expect(week.getByRole("button", { name: /3 de dezembro de 2026.*3 eventos$/ })).toHaveTextContent("+3");
+  });
+
+  it("dá o mesmo destaque ao próximo horário e identifica eventos em andamento e encerrados", async () => {
+    vi.setSystemTime(new Date("2026-12-03T20:30:00Z"));
+    serveEvents([
+      occurrence("Em andamento", "17:00", { end: "2026-12-03T18:00:00" }),
+      occurrence("Missa na matriz", "18:00"),
+      occurrence("Missa na capela", "21:00", { start: "2026-12-03T21:00:00Z" }),
+      occurrence("Adoração", "19:00"),
+      occurrence("Oração da tarde", "16:00"),
+    ]);
+    renderCalendar("2026-12-03");
+    expect(await screen.findByRole("button", { name: /Em andamento.*Acontecendo agora/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Missa.*Próximo horário/ })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Oração da tarde.*Encerrado/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Adoração/ })).not.toHaveTextContent(/Próximo horário/);
+  });
+
+  it("combina tipo e local e restaura o foco ao limpar um resultado vazio", async () => {
+    const longLocation = "Comunidade Nossa Senhora do Perpétuo Socorro e São Francisco das Chagas";
+    serveEvents([
+      occurrence("Santa Missa", "18:00", { location: longLocation }),
+      occurrence("Novena", "19:00", { location: "Igreja Matriz", type: "novena" }),
+    ]);
+    renderCalendar("2026-12-03");
+    fireEvent.click(await screen.findByRole("button", { name: "Filtrar" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Tipo de evento" }), { target: { value: "missa" } });
+    expect(screen.getByRole("button", { name: /Santa Missa/ })).toHaveTextContent(longLocation);
+    expect(screen.queryByRole("button", { name: /Novena/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Local" }), { target: { value: "Igreja Matriz" } });
+    expect(screen.getByText("Nenhum evento com estes filtros")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(screen.getByRole("button", { name: "Filtrar" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Novena/ })).toBeInTheDocument();
+  });
+
+  it("sugere a próxima data sem sair do dia vazio", async () => {
+    vi.setSystemTime(new Date("2026-12-02T15:00:00Z"));
+    serveEvents([occurrence("Santa Missa", "18:00")]);
+    renderCalendar("2026-12-02");
+    expect(await screen.findByText("Sem eventos neste dia")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Próxima data com eventos.*03 de dezembro/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /02 de dezembro/ })).toBeInTheDocument();
+  });
+
+  it("muda de semana com o teclado na virada do ano e só seleciona ao confirmar", () => {
+    renderCalendar("2027-01-03", "&origem=demonstracao");
+    const selected = screen.getByRole("button", { name: /3 de janeiro de 2027.*selecionado/ });
+    selected.focus();
+    fireEvent.keyDown(selected, { key: "ArrowRight" });
+    const monday = screen.getByRole("button", { name: /4 de janeiro de 2027/ });
+    expect(monday).toHaveFocus();
+    expect(screen.getByRole("status", { name: "Endereço atual" })).toHaveTextContent("date=2027-01-03");
+    fireEvent.click(monday);
+    expect(screen.getByRole("status", { name: "Endereço atual" })).toHaveTextContent("date=2027-01-04");
+  });
+
+  it("oferece recuperação se a programação falhar", async () => {
+    server.use(http.get("*/api/v1/tenants/sao-jose/events", () => HttpResponse.json(null, { status: 503 })));
+    renderCalendar("2026-12-03");
+    const error = await screen.findByRole("alert");
+    expect(error).toHaveTextContent("Não foi possível carregar a agenda");
+    serveEvents([occurrence("Santa Missa", "18:00")]);
+    fireEvent.click(within(error).getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByRole("button", { name: /Santa Missa/ })).toBeInTheDocument();
+  });
+
   it("resume o dia encerrado no fuso paroquial e avança para a próxima data no novo ano", async () => {
     vi.setSystemTime(new Date("2027-01-01T02:30:00Z"));
     const occurrence = (id: string, title: string, start: string) => ({ id, sourceId: id, occurrenceId: id, tenantSlug: "sao-jose", title, start, type: "missa", repeat: "none", repeatWeekdays: [] });
@@ -89,6 +172,14 @@ describe("PublicCalendarPage", () => {
     expect(within(await screen.findByRole("button", { name: /Missa de ano novo/ })).getByText("23:00")).toBeInTheDocument();
   });
 });
+
+function occurrence(title: string, time: string, fields: Partial<CalendarEvent> = {}): CalendarEvent {
+  return { id: title, sourceId: title, occurrenceId: title, tenantSlug: "sao-jose", title, start: `2026-12-03T${time}:00`, type: "missa", repeat: "none", repeatWeekdays: [], ...fields };
+}
+
+function serveEvents(events: CalendarEvent[]) {
+  server.use(http.get("*/api/v1/tenants/sao-jose/events", () => HttpResponse.json(events)));
+}
 
 function CalendarAddress() {
   return <output aria-label="Endereço atual">{useLocation().search}</output>;

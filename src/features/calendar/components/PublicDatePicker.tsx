@@ -26,7 +26,7 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
       const saved = sessionStorage.getItem(viewStorageKey);
       if (saved === 'week' || saved === 'month') return saved;
     } catch { /* A preferência é opcional quando o armazenamento está indisponível. */ }
-    return window.matchMedia('(min-width: 768px)').matches ? 'month' : 'week';
+    return window.matchMedia('(min-width: 1024px)').matches ? 'month' : 'week';
   });
   const [focusedKey, setFocusedKey] = useState(toDateKey(selectedDate));
   const gridRef = useRef<HTMLDivElement>(null);
@@ -40,7 +40,7 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
   const rangeEnd = toDateKey(cells[cells.length - 1].date);
   const eventsQuery = useQuery({
     queryKey: ['events', tenantSlug, rangeStart, rangeEnd],
-    queryFn: () => getTenantEvents(tenantSlug, rangeStart, rangeEnd),
+    queryFn: ({ signal }) => getTenantEvents(tenantSlug, rangeStart, rangeEnd, signal),
     enabled: Boolean(tenantSlug),
   });
   const counts = getEventCountsByDate(eventsQuery.data ?? []);
@@ -93,10 +93,10 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
   }
 
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-surface p-4 max-[374px]:p-2 sm:p-5">
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <div aria-live="polite" aria-atomic="true" className="min-w-0 pl-1">
-          <p className="m-0 font-display text-xl font-medium leading-6 text-ink">{period}{crossesMonth ? ' ' : ' de '}{year}</p>
+    <div className="min-w-0 rounded-2xl border border-line bg-surface px-2 py-1.5 sm:px-3">
+      <header className="flex items-center justify-between gap-1">
+        <div aria-live="polite" aria-atomic="true" className="min-w-0 pl-2">
+          <p className="m-0 font-display text-lg font-medium leading-tight text-ink">{crossesMonth ? <>{period} <span className="font-sans text-xs font-semibold text-muted">{year}</span></> : `${period} de ${year}`}</p>
         </div>
         <div className="flex shrink-0">
           <IconButton onClick={() => changePeriod(-1)} label={view === 'week' ? 'Semana anterior' : 'Mês anterior'} icon={ChevronLeft} tone="primary" />
@@ -104,14 +104,14 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
         </div>
       </header>
 
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-line pb-3">
-        <div role="group" aria-label="Visualização do calendário" className="flex gap-1 rounded-xl bg-canvas p-1">
-        {(['week', 'month'] as const).map((option) => <button key={option} type="button" aria-pressed={view === option} onClick={() => changeView(option)} className={`min-h-11 rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${view === option ? 'bg-primary font-semibold text-white' : 'font-medium text-muted hover:text-primary'}`}>{option === 'week' ? 'Semana' : 'Mês'}</button>)}
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+        <div role="group" aria-label="Visualização do calendário" className="inline-flex rounded-xl bg-canvas">
+          {(['week', 'month'] as const).map((option) => <button key={option} type="button" aria-pressed={view === option} onClick={() => changeView(option)} className={`relative isolate min-h-11 rounded-lg px-3 text-sm transition-colors before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-lg focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${view === option ? 'font-bold text-primary before:bg-selection' : 'font-medium text-muted hover:text-primary'}`}>{option === 'week' ? 'Semana' : 'Mês'}</button>)}
         </div>
         <button type="button" onClick={() => onSelectDate(today)} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">Hoje</button>
       </div>
 
-      {view === 'month' ? <div aria-hidden="true" className="mb-2 grid grid-cols-7">{weekdays.map((label) => <span key={label} className="text-center text-[13px] font-medium text-muted">{label}</span>)}</div> : null}
+      <div aria-hidden="true" className="mb-0.5 grid grid-cols-7">{weekdays.map((label) => <span key={label} className="text-center text-xs font-semibold text-muted">{label}</span>)}</div>
       <div ref={gridRef} role="grid" aria-label={view === 'month' ? 'Calendário mensal' : 'Calendário semanal'} className="touch-pan-y"
         onPointerDown={(event) => { if (event.pointerType === 'touch') touchStart.current = { x: event.clientX, y: event.clientY }; }}
         onPointerCancel={() => { touchStart.current = null; }}
@@ -126,7 +126,7 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
           window.setTimeout(() => { suppressClick.current = false; }, 0);
         }}>
         {Array.from({ length: cells.length / 7 }, (_, row) => (
-          <div key={row} role="row" className="grid grid-cols-7 py-0.5">
+          <div key={row} role="row" className="grid grid-cols-7">
             {cells.slice(row * 7, row * 7 + 7).map(({ date, adjacent }) => {
               const key = toDateKey(date);
               const selected = isSameDay(date, selectedDate);
@@ -134,10 +134,11 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
               const count = counts.get(key) ?? 0;
               const countLabel = eventsQuery.isError ? 'eventos indisponíveis' : eventsQuery.isPending ? 'consultando eventos' : count ? `${count} ${count === 1 ? 'evento' : 'eventos'}` : 'sem eventos';
               return <div key={key} role="gridcell" aria-selected={selected}>
-                <button type="button" data-date={key} tabIndex={key === tabStop ? 0 : -1} aria-current={isToday ? 'date' : undefined} aria-label={`${fullDate.format(date)}${isToday ? ', hoje' : ''}${selected ? ', selecionado' : ''}${adjacent ? ', mês adjacente' : ''}, ${countLabel}`} onFocus={() => setFocusedKey(key)} onKeyDown={(event) => handleKeyDown(event, date)} onClick={() => { if (!suppressClick.current) onSelectDate(date); }} className={`flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${view === 'week' ? 'min-h-18' : ''} ${selected ? 'bg-accent text-accent-ink' : adjacent ? 'text-muted hover:bg-selection' : 'text-ink hover:bg-selection'}`}>
-                  {view === 'week' ? <span className={`text-[13px] font-medium ${selected ? 'text-accent-ink' : 'text-muted'}`}>{weekdays[(date.getDay() + 6) % 7]}</span> : null}
+                <button type="button" data-date={key} tabIndex={key === tabStop ? 0 : -1} aria-current={isToday ? 'date' : undefined} aria-label={`${fullDate.format(date)}${isToday ? ', hoje' : ''}${selected ? ', selecionado' : ''}${adjacent ? ', mês adjacente' : ''}, ${countLabel}`} onFocus={() => setFocusedKey(key)} onKeyDown={(event) => handleKeyDown(event, date)} onClick={() => { if (!suppressClick.current) onSelectDate(date); }} className={`mx-auto flex min-h-11 w-full max-w-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${selected ? 'bg-accent text-accent-ink' : adjacent ? 'text-muted hover:bg-selection' : 'text-ink hover:bg-selection'}`}>
                   <span className={`text-base leading-6 tabular-nums ${selected ? 'font-extrabold' : 'font-semibold'} ${isToday ? 'underline decoration-primary decoration-2 underline-offset-4' : ''}`}>{date.getDate()}</span>
-                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${count ? 'bg-primary' : 'bg-transparent'}`} />
+                  <span aria-hidden="true" className={`flex min-h-3 items-center text-xs font-bold leading-none tabular-nums ${selected ? 'text-accent-ink' : 'text-primary'}`}>
+                    {count > 1 ? `+${count}` : count === 1 ? <span className="size-1.5 rounded-full bg-current" /> : null}
+                  </span>
                 </button>
               </div>;
             })}
@@ -145,10 +146,9 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-1 pt-4 text-[13px] text-muted">
-        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />Com eventos</span>
+      <div className="mt-1 min-h-5 px-2 text-xs leading-5 text-muted">
+        {eventsQuery.isPending ? <span role="status">Consultando eventos…</span> : !eventsQuery.isError ? <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />Com eventos</span> : null}
       </div>
-      {eventsQuery.isPending ? <p role="status" className="mb-0 mt-3 px-1 text-[13px] text-muted">Consultando eventos deste período…</p> : null}
       {eventsQuery.isError ? <div className="mt-3 px-1"><p role="status" className="m-0 text-[13px] text-muted">Não foi possível consultar os eventos deste período.</p><button type="button" onClick={() => void eventsQuery.refetch()} className="min-h-11 text-sm font-bold text-primary hover:underline">Tentar novamente</button></div> : null}
     </div>
   );

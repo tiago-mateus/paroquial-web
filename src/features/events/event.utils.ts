@@ -1,7 +1,12 @@
-import type { CalendarEvent } from "../../shared/api/events";
+import type { CalendarEvent, EventType } from "../../shared/api/events";
 import { parseWallClock, wallClockNow, wallDateKey, wallTimeLabel } from "../../shared/lib/parishTime";
 
 export type EventDisplayState = "scheduled" | "next" | "happening" | "finished";
+
+export const publicEventTypeLabels: Record<EventType, string> = {
+  missa: "Missa", novena: "Novena", reuniao: "Reunião", encontro: "Encontro",
+  adoracao: "Adoração", movimento: "Movimento", outro: "Outro evento",
+};
 
 export function getEventDisplayState(event: CalendarEvent, now: Date, nextOccurrenceId?: string): EventDisplayState {
   if (isEventHappeningNow(event, now)) return "happening";

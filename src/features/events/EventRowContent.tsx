@@ -25,12 +25,12 @@ export function EventRowContent({ event, state, variant = "default", hideFinishe
     </>;
   }
   return <>
-    <time dateTime={event.start} className={`rounded-lg py-1.5 text-center text-base leading-6 tabular-nums ${highlighted ? "bg-primary font-bold text-white" : finished ? "bg-selection/65 font-semibold text-primary" : "bg-selection font-semibold text-ink"}`}>{time}</time>
+    <time dateTime={event.start} className={`min-w-[5ch] text-base font-extrabold leading-6 tabular-nums ${highlighted ? "text-primary" : finished ? "text-muted" : "text-ink"}`}>{time}</time>
     <span className="min-w-0">
-      <strong className="block text-base font-semibold leading-6 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
-      <span className="mt-1 block text-sm leading-5 text-muted [overflow-wrap:anywhere]">{event.location?.trim() || "Local a confirmar"}</span>
-      {status ? <span className={`mt-1.5 block text-[13px] leading-5 ${finished ? "font-medium text-muted" : state === "happening" ? "font-semibold text-primary" : "font-medium text-primary"}`}>{status}</span> : null}
+      <strong className="block text-base font-bold leading-6 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
+      <span className="block text-sm leading-5 text-muted [overflow-wrap:anywhere]">{event.location?.trim() || "Local a confirmar"}</span>
+      {status ? <span className={`block text-xs font-semibold leading-5 ${finished ? "text-muted" : "text-primary"}`}>{state === "next" ? "Próximo horário" : status}</span> : null}
     </span>
-    <ChevronRight size={16} aria-hidden="true" className="mt-1 text-muted" />
+    <ChevronRight size={16} aria-hidden="true" className="self-center text-muted" />
   </>;
 }
