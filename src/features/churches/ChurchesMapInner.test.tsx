@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Map as LeafletMap } from "leaflet";
 import { describe, expect, it, vi } from "vitest";
 import { churches } from "../../mocks/data/churches";
 import ChurchesMapInner from "./ChurchesMapInner";
@@ -7,6 +8,25 @@ import ChurchesMapInner from "./ChurchesMapInner";
 vi.mock("./ChurchLightMapLayer", () => ({ ChurchLightMapLayer: () => null }));
 
 describe("ChurchesMapInner", () => {
+  it("ajusta o destino da animação quando a altura do carrossel muda", () => {
+    const panTo = vi.spyOn(LeafletMap.prototype, "panTo");
+    try {
+      const props = { churches, focusSelection: true, onSelect: vi.fn(), onSelectGroup: vi.fn() };
+      const { rerender } = render(<ChurchesMapInner {...props} selectedId="church-sj-matriz" carouselHeight={173} />);
+
+      rerender(<ChurchesMapInner {...props} selectedId="church-sj-fatima" carouselHeight={173} />);
+      const firstTarget = panTo.mock.lastCall?.[0];
+      expect(panTo).toHaveBeenLastCalledWith(expect.objectContaining({ lng: expect.closeTo(-46.6424, 6) }), expect.objectContaining({ animate: true }));
+
+      rerender(<ChurchesMapInner {...props} selectedId="church-sj-fatima" carouselHeight={285} />);
+      expect(panTo).toHaveBeenCalledTimes(2);
+      expect(panTo).toHaveBeenLastCalledWith(expect.objectContaining({ lng: expect.closeTo(-46.6424, 6) }), expect.objectContaining({ animate: true }));
+      expect(panTo.mock.lastCall?.[0]).not.toEqual(firstTarget);
+    } finally {
+      panTo.mockRestore();
+    }
+  });
+
   it("permite sair do mapa com uma igreja selecionada e animação ativa", async () => {
     const { container, unmount } = render(
       <ChurchesMapInner

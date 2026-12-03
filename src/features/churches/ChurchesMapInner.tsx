@@ -46,13 +46,12 @@ function MapBase({ style }: { style: ChurchMapStyle }) {
   </>;
 }
 
-function MapViewport({ churches, selectedId, focusSelection, carouselHeight, userLocation, panelExpanded, overviewKey }: { churches: PublicChurch[]; selectedId?: string; focusSelection: boolean; carouselHeight: number; userLocation?: { latitude: number; longitude: number }; panelExpanded?: boolean; overviewKey?: number }) {
+function MapViewport({ churches, selectedId, focusSelection, carouselHeight, userLocation, panelExpanded, overviewKey }: { churches: PublicChurch[]; selectedId?: string; focusSelection: boolean; carouselHeight: number; userLocation?: { latitude: number; longitude: number }; panelExpanded: boolean; overviewKey?: number }) {
   const map = useMap();
-  const previousCamera = useRef<{ selectedId?: string } | null>(null);
+  const previousCamera = useRef<{ selectedId?: string; carouselHeight: number; panelExpanded: boolean } | null>(null);
   const selected = focusSelection ? churches.find(church => church.id === selectedId) : undefined;
   const overview = useCallback(() => {
     if (!churches.length) return;
-    map.stop();
     map.fitBounds(latLngBounds(churches.map((church) => [church.latitude, church.longitude])), {
       maxZoom: 14,
       paddingTopLeft: [48, 76],
@@ -63,23 +62,25 @@ function MapViewport({ churches, selectedId, focusSelection, carouselHeight, use
 
   useLayoutEffect(() => {
     const previous = previousCamera.current;
-    previousCamera.current = { selectedId: selected?.id };
+    previousCamera.current = { selectedId: selected?.id, carouselHeight, panelExpanded };
     map.invalidateSize({ animate: false, pan: false });
     if (!selected) { overview(); return; }
 
-    map.stop();
     const zoom = Math.max(14, map.getZoom());
     const inset = panelExpanded ? map.getSize().y * 0.65 : carouselHeight + 28;
     const point = map.project([selected.latitude, selected.longitude], zoom);
     point.y += Math.max(0, inset / 2 - 30);
     const center = map.unproject(point, zoom);
-    // Establish the first viewport before the vector layer mounts. Animate only
-    // explicit selection changes, so measurement of the carousel does not restart the flight.
-    if (previous && previous.selectedId !== selected.id && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      map.flyTo(center, zoom, { duration: 0.85 });
-    } else {
-      map.setView(center, zoom, { animate: false });
+    const selectionChanged = previous?.selectedId !== selected.id;
+    const carouselResized = previous?.carouselHeight !== carouselHeight && previous?.panelExpanded === panelExpanded;
+    if (previous && (selectionChanged || carouselResized) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Keep the zoom stable so another selection or carousel measurement can retarget the pan.
+      if (map.getZoom() !== zoom) map.setView(map.getCenter(), zoom, { animate: false });
+      map.panTo(center, { animate: true, duration: selectionChanged ? 0.5 : 0.25 });
+      return;
     }
+
+    map.setView(center, zoom, { animate: false });
   }, [map, overview, overviewKey, selected, panelExpanded, carouselHeight]);
 
   useEffect(() => {
