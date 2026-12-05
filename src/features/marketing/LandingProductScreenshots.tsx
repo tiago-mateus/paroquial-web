@@ -20,44 +20,44 @@ type Screenshot = {
   width: number;
   height: number;
 };
-const editor: Screenshot = {
-  src: asset("secretaria-evento"),
-  label: "Edição do Terço dos Homens",
-  alt: "Painel da secretaria editando o Terço dos Homens, das 18h às 18h40, na Igreja Matriz.",
-  width: 768,
-  height: 846,
+const highlightEditor: Screenshot = {
+  src: asset("pascom-destaques"),
+  label: "Edição do destaque Festa do Padroeiro",
+  alt: "Painel editando o título e a mensagem da Festa do Padroeiro, com prévia para celular.",
+  width: 1260,
+  height: 820,
 };
 
-const publicAgenda: Screenshot = {
-  src: asset("comunidade-agenda"),
-  label: "Terço dos Homens na agenda pública",
-  alt: "Agenda pública no celular mostrando o Terço dos Homens às 18h na Igreja Matriz.",
+const parishHome: Screenshot = {
+  src: asset("pascom-inicio"),
+  label: "Início da página pública no celular",
+  alt: "Página inicial da paróquia com sua identidade, atalhos e programação.",
   width: 390,
-  height: 844,
-};
-
-const publishedEvent: Screenshot = {
-  src: asset("secretaria-agenda-linha"),
-  label: "Compromisso na agenda da secretaria",
-  alt: "Linha da agenda da secretaria mostrando o Terço dos Homens das 18h às 18h40.",
-  width: 648,
-  height: 66,
+  height: 780,
 };
 
 const desktopAgenda: Screenshot = {
-  src: asset("agenda-desktop"),
+  src: asset("pascom-agenda"),
   label: "Agenda pública no computador",
   alt: "Agenda pública com calendário e programação da paróquia no computador.",
-  width: 1280,
-  height: 900,
+  width: 1100,
+  height: 740,
 };
 
 const parishLinks: Screenshot = {
-  src: asset("links-mobile"),
+  src: asset("pascom-links"),
   label: "Canais oficiais da paróquia",
   alt: "Página pública de canais oficiais, com os links de contato da paróquia.",
   width: 390,
-  height: 844,
+  height: 780,
+};
+
+const publicHighlight: Screenshot = {
+  src: asset("pascom-festa"),
+  label: "Festa do Padroeiro na página pública",
+  alt: "Destaque Festa do Padroeiro com a programação especial e um link Saiba mais.",
+  width: 350,
+  height: 134,
 };
 
 const ScreenshotContext = createContext<(screenshot: Screenshot) => void>(
@@ -144,12 +144,10 @@ function ScreenshotButton({
   screenshot,
   className = "",
   eager = false,
-  loadOnMount = false,
 }: {
   screenshot: Screenshot;
   className?: string;
   eager?: boolean;
-  loadOnMount?: boolean;
 }) {
   const open = useContext(ScreenshotContext);
   return (
@@ -164,7 +162,7 @@ function ScreenshotButton({
         alt={screenshot.alt}
         width={screenshot.width}
         height={screenshot.height}
-        loading={eager || loadOnMount ? "eager" : "lazy"}
+        loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}
         decoding="async"
         draggable={false}
@@ -180,42 +178,56 @@ function ScreenshotButton({
   );
 }
 
-export function LandingHeroScreenshots() {
-  return <div className="landing-product-stage">
-    <div className="landing-product-desktop">
-      <div className="landing-browser-bar"><span aria-hidden="true" className="landing-browser-dots"><i /><i /><i /></span><span>Painel da secretaria</span><span className="landing-browser-domain">paroquial</span></div>
-      <ScreenshotButton screenshot={editor} eager className="landing-editor-screen" />
-    </div>
-    <div className="landing-product-mobile"><div className="landing-phone-label">No celular dos fiéis</div><ScreenshotButton screenshot={publicAgenda} loadOnMount /></div>
-    <p className="landing-product-caption">Da organização na secretaria à consulta pela comunidade.</p>
-  </div>;
+export function LandingHeroScreenshot() {
+  return <figure className="landing-hero-image m-0">
+    <ScreenshotButton screenshot={parishHome} eager />
+    <figcaption className="mt-3 text-sm text-muted">Página pública no celular</figcaption>
+  </figure>;
 }
 
-const tasks = [
-  { title: "Publique um horário", description: "Cadastre a atividade, o horário e a igreja. A secretaria pode atualizar esses dados no painel quando a programação mudar.", screenshot: publishedEvent },
-  { title: "Consulte a programação", description: "Na agenda pública, a comunidade encontra o horário e o local da celebração pelo navegador.", screenshot: desktopAgenda },
-  { title: "Encontre os canais da paróquia", description: "Reúna WhatsApp, redes sociais e outros contatos oficiais no mesmo site.", screenshot: parishLinks },
-] as const;
-
 export function LandingScreenshotShowcase() {
-  return <section id="demonstracao" aria-labelledby="titulo-demonstracao" className="scroll-mt-4 border-b border-line bg-surface py-14 md:py-20">
-    <div className={LANDING_CONTAINER}>
-      <div className="mb-8 grid gap-3 md:mb-12 md:grid-cols-[1fr_0.75fr] md:items-end">
-        <h2 id="titulo-demonstracao" className={LANDING_TITLE}>Como funciona na prática</h2>
-        <p className="m-0 max-w-[38ch] text-base leading-7 text-muted">O cadastro no painel e a consulta no celular fazem parte do mesmo fluxo.</p>
+  return <>
+    <section id="demonstracao" aria-labelledby="titulo-demonstracao" className="landing-section border-b border-line bg-surface">
+      <div className={LANDING_CONTAINER}>
+        <div className="mb-8 max-w-[45rem] md:mb-10">
+          <h2 id="titulo-demonstracao" className={LANDING_TITLE}>Os fiéis encontram a programação e os canais oficiais</h2>
+          <p className="mb-0 mt-4 leading-7 text-muted">Compartilhe o endereço da paróquia na bio ou nos grupos. Ali, a comunidade consulta a programação, confere horários e locais e encontra os contatos oficiais.</p>
+        </div>
+        <div className="landing-public-examples">
+          <figure className="m-0 min-w-0">
+            <ScreenshotButton screenshot={desktopAgenda} />
+            <figcaption className="mt-4">
+              <h3 className="m-0 font-display text-2xl">Horários e locais das celebrações</h3>
+              <Link to={publicParishPath("calendar", "sao-jose") + "?origem=demonstracao"} className="inline-flex min-h-11 items-center gap-2 font-bold text-primary underline-offset-4 hover:underline">
+                Abrir agenda de demonstração <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </figcaption>
+          </figure>
+          <figure id="comunidade" className="m-0 min-w-0 scroll-mt-24">
+            <ScreenshotButton screenshot={parishLinks} />
+            <figcaption className="mt-4"><h3 className="m-0 font-display text-2xl">Contatos e redes da paróquia</h3></figcaption>
+          </figure>
+        </div>
       </div>
-      <ol className="landing-feature-grid m-0 grid list-none gap-5 p-0" role="list">
-        {tasks.map(({ title, description, screenshot }, index) => (
-          <li key={title} id={index === 2 ? "comunidade" : undefined} className="landing-feature-card grid scroll-mt-24 gap-6 rounded-2xl bg-canvas p-6 md:p-8">
-            <div className="max-w-[42ch]">
-              <h3 className="m-0 font-sans text-xl font-bold leading-tight md:text-2xl">{title}</h3>
-              <p className="mb-0 mt-2 text-base leading-7 text-muted">{description}</p>
-              {index === 1 ? <Link to={publicParishPath("calendar", "sao-jose") + "?origem=demonstracao"} className="mt-2 inline-flex min-h-11 items-center gap-2 font-bold text-primary underline-offset-4 hover:underline">Abrir agenda de demonstração <ArrowRight size={17} aria-hidden="true" className="shrink-0" /></Link> : null}
-            </div>
-            <ScreenshotButton screenshot={screenshot} className={index === 2 ? "max-w-[13rem]" : ""} />
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>;
+    </section>
+    <section aria-labelledby="titulo-painel" className="landing-section border-b border-line">
+      <div className={LANDING_CONTAINER + " landing-panel-layout"}>
+        <div>
+          <h2 id="titulo-painel" className={LANDING_TITLE}>A PASCOM atualiza. A comunidade consulta.</h2>
+          <p className="mb-5 mt-4 max-w-[48ch] leading-7 text-muted">Divulgue uma festa nos Destaques, atualize o horário de uma celebração na Agenda e mantenha os contatos oficiais em dia.</p>
+          <p className="m-0 max-w-[48ch] leading-7 text-muted">A secretaria também pode usar o painel para manter essas informações atualizadas.</p>
+        </div>
+        <div className="grid min-w-0 gap-5">
+          <figure className="m-0 min-w-0">
+            <ScreenshotButton screenshot={highlightEditor} />
+            <figcaption className="mt-3 text-sm text-muted">Festa do Padroeiro no editor de Destaques</figcaption>
+          </figure>
+          <figure className="m-0 w-full max-w-[350px]">
+            <ScreenshotButton screenshot={publicHighlight} />
+            <figcaption className="mt-3 text-sm text-muted">O mesmo aviso na página pública</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </>;
 }

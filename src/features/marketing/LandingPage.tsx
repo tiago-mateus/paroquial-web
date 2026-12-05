@@ -1,9 +1,6 @@
 import "./landing.css";
-import { commercialRequestPath, type CommercialCycle } from "./commercialCatalog";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
-  ArrowDown,
-  ArrowRight,
   Church,
   ExternalLink,
   MessageCircle,
@@ -11,13 +8,14 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
-  LandingHeroScreenshots,
+  LandingHeroScreenshot,
   LandingScreenshotShowcase,
   PublicScreenshotsProvider,
 } from "./LandingProductScreenshots";
 import { useCommercialCatalog } from "./catalog.api";
 import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
 
 const questions = [
@@ -26,10 +24,10 @@ const questions = [
     "Não. A programação e as informações públicas podem ser consultadas pelo navegador do celular, tablet ou computador.",
   ],
   [
-    "O que a secretaria consegue atualizar?",
-    "A programação, os horários de confissão, as igrejas, os endereços, os contatos, os destaques e os canais da paróquia. A disponibilidade de recursos depende do plano e das condições confirmadas na contratação.",
+    "O que a equipe da paróquia pode atualizar?",
+    "A equipe pode atualizar a programação, os horários de confissão, as igrejas e capelas, os contatos e os canais oficiais. A publicação de destaques e os limites de uso variam conforme o plano.",
   ],
-  ["Como funcionam os valores anuais?", "O equivalente mensal ajuda a comparar. O total destacado é a cobrança anual prevista."],
+  ["Como funcionam os valores anuais?", "O valor indicado na opção anual é o total previsto para um ano. A economia compara esse valor com 12 mensalidades do mesmo plano."],
   ["O Gratuito é um teste?", "A proposta prevê um plano permanente, sem cartão e sem cobrança recorrente. No momento você pode registrar interesse."],
   ["Como registro interesse?", "Escolha um plano e revise os dados. O atendimento confirma a disponibilidade e as condições antes de qualquer contratação."],
   [
@@ -45,14 +43,11 @@ const questions = [
 export function LandingPage() {
   const catalog = useCommercialCatalog();
   const freeAvailable = Boolean(catalog.freeSignup);
-  const [cycle, setCycle] = useState<CommercialCycle>("monthly");
-  const freePath = freeAvailable ? "/assinar/gratuito" : commercialRequestPath("free", cycle);
-  const freeLabel = freeAvailable ? "Começar gratuitamente" : "Solicitar o Gratuito";
   const contactHref = subscriptionHref("monthly", undefined, "demo");
   const institutionalHref = subscriptionHref("monthly", undefined, "institutional");
   useEffect(() => {
     const previous = document.title;
-    document.title = "Paroquial — Agenda e site para paróquias";
+    document.title = "Paroquial — Comunicação oficial para paróquias";
     if (window.location.hash === "#planos") document.getElementById("planos")?.scrollIntoView();
     return () => {
       document.title = previous;
@@ -110,30 +105,25 @@ export function LandingPage() {
         >
           <section aria-labelledby="apresentacao" className="landing-hero border-b border-line bg-canvas">
             <div className={`${LANDING_CONTAINER} landing-hero-layout grid min-w-0 gap-12`}>
-              <div className="landing-hero-copy motion-safe:animate-landing-enter">
+              <div className="landing-hero-copy">
                 <h1 id="apresentacao" className="m-0 max-w-[21ch] text-balance font-display text-[clamp(2.35rem,5.2vw,4.65rem)] font-semibold leading-[1.08] tracking-[-0.04em]">
-                  O site da sua paróquia, da secretaria ao celular
+                  A comunicação oficial da sua paróquia, em um só lugar
                 </h1>
-                <p className="mx-auto mb-7 mt-6 max-w-[58ch] text-base leading-7 text-muted md:text-lg md:leading-8">
-                  Reúna missas, eventos, igrejas e canais oficiais em uma página com a identidade da sua paróquia. A secretaria atualiza as informações e os fiéis consultam pelo celular.
+                <p className="mb-7 mt-6 max-w-[58ch] text-base leading-7 text-muted md:text-lg md:leading-8">
+                  O Paroquial ajuda a PASCOM a divulgar missas, festas e avisos e a reunir horários e canais oficiais em uma página com a identidade da paróquia. Os fiéis consultam pelo celular, direto no navegador.
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-                  <Link className={LANDING_PRIMARY + " max-sm:w-full"} to={freePath}>
-                    {freeLabel} <ArrowRight size={17} aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link className={LANDING_PRIMARY + " max-sm:w-full"} to={publicParishPath("home", "sao-jose")}>
+                    Ver a página de uma paróquia
                   </Link>
-                  <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 text-sm font-bold hover:border-primary hover:text-primary" href="#demonstracao">
-                    Ver demonstração <ArrowDown size={18} aria-hidden="true" />
-                  </a>
+                  <a className="landing-secondary max-sm:w-full" href="#planos">Ver planos</a>
                 </div>
               </div>
-              <LandingHeroScreenshots />
+              <LandingHeroScreenshot />
             </div>
           </section>
-          <div className="landing-capabilities"><div className={LANDING_CONTAINER}><span>Programação e celebrações</span><span>Horários de confissão</span><span>Igrejas e capelas</span><span>Canais oficiais</span></div></div>
-          <div id="recursos">
-            <LandingScreenshotShowcase />
-          </div>
-          <PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} cycle={cycle} onCycleChange={setCycle} institutionalHref={institutionalHref} />
+          <div id="recursos"><LandingScreenshotShowcase /></div>
+          <PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} />
           <section
             id="duvidas"
             aria-labelledby="titulo-duvidas"
@@ -182,14 +172,13 @@ export function LandingPage() {
                   id="titulo-assinatura"
                   className={LANDING_TITLE + " max-w-[18ch]"}
                 >
-                  Escolha um plano para a sua paróquia
+                  Vamos conversar sobre a sua paróquia?
                 </h2>
                 <p className="mt-5 max-w-[48ch] text-lg leading-8 text-muted">
-                  Registre seu interesse ou converse com o atendimento sobre a realidade da sua comunidade.
+                  Conte ao atendimento o que a sua equipe precisa divulgar e tire dúvidas sobre os planos.
                 </p>
               </div>
               <div className="min-w-0">
-                <Link to={freePath} className={LANDING_PRIMARY + " w-full"}>{freeLabel} <ArrowRight size={18} aria-hidden="true" /></Link>
                 {contactHref ? (
                   <>
                     <a
@@ -201,7 +190,7 @@ export function LandingPage() {
                         className="shrink-0"
                         aria-hidden="true"
                       />
-                      Solicitar demonstração pelo WhatsApp
+                      Conversar sobre a minha paróquia
                       <ExternalLink
                         size={16}
                         className="shrink-0"
@@ -231,7 +220,7 @@ export function LandingPage() {
           >
             <Brand />
             <p className="text-sm text-muted md:flex-1">
-              Agenda e site para paróquias.
+              Comunicação oficial para paróquias.
             </p>
             <Link
               className="inline-flex min-h-11 items-center text-sm font-bold hover:text-primary"
