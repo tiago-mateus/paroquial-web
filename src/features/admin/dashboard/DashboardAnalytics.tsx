@@ -8,6 +8,7 @@ import { buttonClasses } from "../../../shared/styles/controls";
 import { resolveLinkIcon } from "../../links/linkPresentation";
 import { AdminNotice } from "../AdminNotice";
 import { AnalyticsTrend } from "./AnalyticsTrend";
+import { AnalyticsHourly } from "./AnalyticsHourly";
 
 const number = new Intl.NumberFormat("pt-BR");
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
@@ -53,12 +54,12 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
         const selected = analyticsPeriods.find(days => String(days) === event.target.value);
         if (selected !== undefined) setPeriod(selected);
       }} className="ml-auto min-h-11 max-w-full rounded-lg border border-control-border bg-surface px-2 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {analyticsPeriods.map(days => <option key={days} value={days}>Últimos {days} dias</option>)}
+        {analyticsPeriods.map(days => <option key={days} value={days}>{days === 1 ? "Hoje" : `Últimos ${days} dias`}</option>)}
       </select>
     </header>
 
     <p role="status" className="sr-only">
-      {query.isPending ? "Carregando acessos…" : query.isFetching ? "Atualizando acessos…" : query.isSuccess ? `Acessos atualizados para os últimos ${period} dias.` : ""}
+      {query.isPending ? "Carregando acessos…" : query.isFetching ? "Atualizando acessos…" : query.isSuccess ? (period === 1 ? "Acessos de hoje atualizados." : `Acessos atualizados para os últimos ${period} dias.`) : ""}
     </p>
     <div aria-busy={query.isFetching} className="mt-4 grid min-w-0 gap-4">
       {query.isPending ? <AnalyticsSkeleton /> : query.isError || !data ? <AdminNotice>
@@ -69,7 +70,7 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
           <Metric label="Visualizações de páginas" value={data.pageViews} icon={Eye} />
           <Metric label="Cliques em links" value={data.linkClicks} icon={MousePointer2} />
         </dl>
-        {data.pageViews > 0 && data.dailyViews?.length ? <AnalyticsTrend key={`${tenant}:${data.dailyViews[0].date}:${period}`} days={data.dailyViews} /> : null}
+        {period === 1 ? <AnalyticsHourly data={data.hourly} /> : data.pageViews > 0 && data.dailyViews?.length ? <AnalyticsTrend key={`${tenant}:${data.dailyViews[0].date}:${period}`} days={data.dailyViews} /> : null}
         <div className="grid min-w-0 gap-5 border-t border-line pt-4 sm:grid-cols-2 sm:gap-6">
           <Ranking title="Páginas mais acessadas" rows={pageRows} total={data.pageViews} empty="Nenhuma visualização registrada no período." />
           <div className="min-w-0">

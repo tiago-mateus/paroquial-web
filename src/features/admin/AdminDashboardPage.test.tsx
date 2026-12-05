@@ -83,6 +83,35 @@ describe('operational dashboard', () => {
     expect(analytics.queryByText('32')).not.toBeInTheDocument();
   });
 
+  it('shows only measured hours in Hoje, even when there were clicks and no views', async () => {
+    server.use(http.get('*/api/v1/admin/tenants/:tenant/analytics', ({ request }) => {
+      const periodDays = Number(new URL(request.url).searchParams.get('periodDays'));
+      return HttpResponse.json({
+        periodDays, pageViews: 0, linkClicks: periodDays === 1 ? 5 : 0,
+        viewsByPage: {}, topLinks: [],
+        ...(periodDays === 1 && { hourly: {
+          localDate: '2026-11-19', timeZone: 'America/Fortaleza', currentHour: 10,
+          availableFromHour: 9, coverageStartTime: '09:17',
+          hours: Array.from({ length: 24 }, (_, hour) => ({ hour, views: 0, clicks: hour === 9 ? 3 : 0 })),
+        } }),
+      });
+    }));
+    renderPage();
+    const analytics = within(await screen.findByRole('region', { name: 'Acessos do site' }));
+    const filter = analytics.getByRole('combobox', { name: 'Período dos acessos' });
+    fireEvent.change(filter, { target: { value: '1' } });
+    expect(await analytics.findByText(/disponível a partir de 09:17/)).toBeInTheDocument();
+    expect(analytics.getByText('5', { selector: 'dd' })).toBeInTheDocument();
+    fireEvent.click(analytics.getByText('Ver dados por hora'));
+    const table = within(analytics.getByRole('table', { name: 'Visualizações e cliques por hora' }));
+    expect(table.getByRole('row', { name: '09h–10h 0 3' })).toBeInTheDocument();
+    expect(table.getByRole('row', { name: '10h–11h 0 0' })).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    fireEvent.change(filter, { target: { value: '90' } });
+    expect(await analytics.findByText('Nenhum clique registrado no período.')).toBeInTheDocument();
+    expect(analytics.queryByText('Ver dados por hora')).not.toBeInTheDocument();
+  });
+
   it('surfaces a missing location today once and links to its occurrence', async () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([{ ...event, location: '' }])));
     renderPage();

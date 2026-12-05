@@ -3,7 +3,7 @@ import { publicLinks } from "../data/links";
 import { baseUrl, createMockId, tenantNotFound } from "../utils";
 import { tenantExists } from "../data";
 import { analyticsPeriods, publicPages, type AnalyticsSummary, type PublicPage } from "../../shared/api/analytics";
-import { shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
+import { PARISH_TIME_ZONE, shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
 import type { UpsertLinkRequest } from "../../shared/api/links";
 
 function publicLink(link: (typeof publicLinks)[number]) {
@@ -13,11 +13,12 @@ function publicLink(link: (typeof publicLinks)[number]) {
 type DailyCounts = Map<string, Map<string, number>>;
 const pageCounts = new Map<string, DailyCounts>();
 const clickCounts = new Map<string, DailyCounts>();
-const demoDay = () => wallDateKey(wallClockNow(new Date()));
+const hourlyPageCounts = new Map<string, DailyCounts>();
+const hourlyClickCounts = new Map<string, DailyCounts>();
+const demoHourKey = (day: string, hour: number) => day + ":" + hour;
 
-function increment(store: Map<string, DailyCounts>, tenant: string, key: string) {
+function increment(store: Map<string, DailyCounts>, tenant: string, key: string, day: string) {
   const byDay = store.get(tenant) ?? new Map();
-  const day = demoDay();
   const daily = byDay.get(day) ?? new Map<string, number>();
   daily.set(key, (daily.get(key) ?? 0) + 1);
   byDay.set(day, daily);
@@ -35,7 +36,10 @@ export const linkHandlers = [
     if (!tenantExists(tenant)) return HttpResponse.json(tenantNotFound(), { status: 404 });
     const { page } = await request.json() as { page?: PublicPage };
     if (!page || !publicPages.includes(page)) return HttpResponse.json({ code: "INVALID_PAGE" }, { status: 422 });
-    increment(pageCounts, tenant, page);
+    const now = wallClockNow(new Date());
+    const day = wallDateKey(now);
+    increment(pageCounts, tenant, page, day);
+    increment(hourlyPageCounts, tenant, page, demoHourKey(day, new Date(now).getUTCHours()));
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -45,7 +49,8 @@ export const linkHandlers = [
     const periods = new URL(request.url).searchParams.getAll("periodDays");
     const periodDays = analyticsPeriods.find(days => String(days) === (periods[0] ?? "30"));
     if (!periodDays || periods.length > 1) return HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 422 });
-    const today = demoDay();
+    const now = wallClockNow(new Date());
+    const today = wallDateKey(now);
     const days = Array.from({ length: periodDays }, (_, index) => shiftDateKey(today, index - periodDays + 1));
     const viewsByPage = Object.fromEntries(publicPages.map(page => [page, countPeriod(pageCounts, tenant, page, days)]));
     const links = publicLinks.filter(link => link.tenantSlug === tenant)
@@ -59,6 +64,18 @@ export const linkHandlers = [
       dailyViews: days.map(date => ({ date, views: [...(pageCounts.get(tenant)?.get(date)?.values() ?? [])].reduce((sum, count) => sum + count, 0) })),
       linkClicks: links.reduce((sum, link) => sum + link.clicks, 0),
       topLinks: links.slice(0, 3),
+      ...(periodDays === 1 && { hourly: {
+        localDate: today, timeZone: PARISH_TIME_ZONE, currentHour: new Date(now).getUTCHours(),
+        availableFromHour: 0, coverageStartTime: null,
+        hours: Array.from({ length: 24 }, (_, hour) => {
+          const key = demoHourKey(today, hour);
+          return {
+            hour,
+            views: publicPages.reduce((total, page) => total + countPeriod(hourlyPageCounts, tenant, page, [key]), 0),
+            clicks: links.reduce((total, link) => total + countPeriod(hourlyClickCounts, tenant, link.id, [key]), 0),
+          };
+        }),
+      } }),
     });
   }),
 
@@ -112,7 +129,10 @@ export const linkHandlers = [
     const tenant = String(params.tenantSlug);
     const link = publicLinks.find(item => item.id === String(params.linkId) && item.tenantSlug === tenant && item.isActive !== false);
     if (!link) return HttpResponse.json({ code: "LINK_NOT_FOUND" }, { status: 404 });
-    increment(clickCounts, tenant, link.id);
+    const now = wallClockNow(new Date());
+    const day = wallDateKey(now);
+    increment(clickCounts, tenant, link.id, day);
+    increment(hourlyClickCounts, tenant, link.id, demoHourKey(day, new Date(now).getUTCHours()));
     return new HttpResponse(null, { status: 204 });
   }),
 ];
