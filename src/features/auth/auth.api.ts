@@ -8,6 +8,7 @@ const sessionSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   adminTenants: z.array(z.object({ id: z.string(), slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), name: z.string(), role: z.string() })),
   emailVerified: z.boolean().optional(),
+  platformAdmin: z.boolean().optional(),
   onboardingRequired: z.boolean().optional(),
 });
 
@@ -33,12 +34,12 @@ function errorCode(error: unknown) {
   return error && typeof error === "object" && "code" in error ? String(error.code) : "";
 }
 
-export async function login(email: string, password: string): Promise<LoginSession> {
+export async function login(email: string, password: string, options?: { platformOnly: boolean }): Promise<LoginSession> {
   const request = (path: string) => apiFetch<unknown>(path, {
     method: "POST",
     body: JSON.stringify({ email, password }),
   }).then(sessionSchema.parse);
-  if (!launchMode) return request("/api/v1/auth/login");
+  if (options?.platformOnly || !launchMode) return request("/api/v1/auth/login");
   if (!freemiumEnabled) return request(launchSessionPath);
   try {
     return await request("/api/v1/auth/login");

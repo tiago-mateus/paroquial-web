@@ -11,6 +11,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [params] = useSearchParams();
+  const platformLogin = params.get('continuar') === 'gestao';
   const { freeSignup } = useCommercialCatalog();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +32,7 @@ export function LoginPage() {
   }, []);
   useLayoutEffect(() => { if (session) chooserRef.current?.focus(); }, [session]);
 
-  if (localAdminAccess) {
+  if (localAdminAccess && !platformLogin) {
     const tenant = params.get('tenant') ?? '';
     const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tenant) ? tenant : 'sao-jose';
     return <Navigate to={`/${slug}/admin`} replace />;
@@ -52,11 +53,21 @@ export function LoginPage() {
     inFlight.current = true;
     setPending(true);
     try {
-      const result = await login(email.trim(), password);
+      const result = platformLogin
+        ? await login(email.trim(), password, { platformOnly: true })
+        : await login(email.trim(), password);
       setPassword('');
       client.setQueryData(['session'], result);
       await client.invalidateQueries({ queryKey: ['onboarding'] });
-      if (params.get('continuar') === 'gestao' && result.emailVerified) {
+      if (platformLogin) {
+        if (!result.emailVerified) {
+          navigate('/assinar/gratuito', { replace: true });
+          return;
+        }
+        navigate('/gestao', { replace: true });
+        return;
+      }
+      if (result.platformAdmin && !params.has('tenant') && !params.has('continuar')) {
         navigate('/gestao', { replace: true });
         return;
       }
@@ -71,7 +82,7 @@ export function LoginPage() {
     } catch (failure) {
       const code = failure && typeof failure === 'object' && 'code' in failure ? String(failure.code).toLowerCase() : '';
       setError(/unauthorized|invalid_credentials|authentication_failed/.test(code)
-        ? 'E-mail ou senha incorretos. Confira os dados e tente novamente.'
+        ? platformLogin ? 'E-mail ou senha incorretos. Use uma conta Paroquial criada com seu próprio e-mail.' : 'E-mail ou senha incorretos. Confira os dados e tente novamente.'
         : 'Não foi possível entrar agora. Tente novamente em instantes.');
     } finally {
       inFlight.current = false;
@@ -90,7 +101,7 @@ export function LoginPage() {
           <div className="mb-6 grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-white [&_a]:flex [&_a]:min-h-16 [&_a]:items-center [&_a]:gap-3 [&_a]:p-4 [&_a:hover]:bg-selection [&_span]:min-w-0 [&_span]:flex-1 [&_span]:font-semibold [&_span]:leading-6 [&_span]:[overflow-wrap:anywhere] [&_svg]:shrink-0 [&_svg]:text-primary">{session.adminTenants.map(tenant => <Link key={tenant.id} to={`/${tenant.slug}/admin`} replace><Church size={21} aria-hidden="true" /><span>{tenant.name}</span><ArrowRight size={18} aria-hidden="true" /></Link>)}</div>
           <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline underline-offset-4" to="/">Voltar à página inicial</Link>
         </> : <>
-          <h1 id="login-title">Bem-vindo de volta.</h1><p className="mb-8 mt-0 text-base leading-7 text-muted">Entre para cuidar da sua paróquia.</p>
+          <h1 id="login-title">{platformLogin ? "Gestão de paróquias" : "Bem-vindo de volta."}</h1><p className="mb-8 mt-0 text-base leading-7 text-muted">{platformLogin ? "Entre com a conta da equipe do Paroquial." : "Entre para cuidar da sua paróquia."}</p>
           <form onSubmit={submit} noValidate aria-busy={pending}>
             <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-email">E-mail</label><input ref={emailRef} id="login-email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required disabled={pending} value={email} onChange={event => { setEmail(event.target.value); setFields(previous => ({ ...previous, email: undefined })); }} placeholder="seu@email.com" aria-invalid={!!fields.email} aria-describedby={fields.email ? 'login-email-error' : undefined} />{fields.email && <p id="login-email-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.email}</p>}</div>
             <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-password">Senha</label><div className="relative [&_input]:pr-14 [&_button]:absolute [&_button]:right-1 [&_button]:top-1 [&_button]:grid [&_button]:size-11 [&_button]:place-items-center [&_button]:rounded-md [&_button]:text-muted [&_button:hover]:bg-selection"><input ref={passwordRef} id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required disabled={pending} value={password} onChange={event => { setPassword(event.target.value); setFields(previous => ({ ...previous, password: undefined })); }} aria-invalid={!!fields.password} aria-describedby={fields.password ? 'login-password-error' : undefined} /><button type="button" disabled={pending} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} aria-controls="login-password" onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}>{showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}</button></div>{fields.password && <p id="login-password-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.password}</p>}</div>

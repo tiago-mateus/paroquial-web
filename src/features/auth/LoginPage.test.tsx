@@ -9,7 +9,7 @@ vi.mock('./auth.api', () => ({ login: vi.fn() }));
 const tenant = { id: '1', slug: 'sao-jose', name: 'São José', role: 'admin' };
 const session: LoginSession = { user: { id: '1', name: 'Admin', email: 'admin@example.com' }, adminTenants: [tenant] };
 function setup(path = '/login') {
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/login" element={<LoginPage />} /><Route path="/:slug/admin" element={<h1>Painel administrativo</h1>} /><Route path="/assinar" element={<h1>Continuar contratação</h1>} /></Routes></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/login" element={<LoginPage />} /><Route path="/:slug/admin" element={<h1>Painel administrativo</h1>} /><Route path="/gestao" element={<h1>Painel central</h1>} /><Route path="/assinar" element={<h1>Continuar contratação</h1>} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 function fill() {
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: ' admin@example.com ' } });
@@ -19,6 +19,19 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('Login', () => {
+  it('abre o painel central para uma conta da equipe sem vínculo paroquial', async () => {
+    vi.mocked(login).mockResolvedValue({ ...session, adminTenants: [], emailVerified: true, platformAdmin: true, onboardingRequired: true });
+    setup(); fill(); fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByRole('heading', { name: 'Painel central' })).toBeInTheDocument();
+  });
+
+  it('usa somente a conta nativa ao entrar pela gestão', async () => {
+    vi.mocked(login).mockResolvedValue({ ...session, emailVerified: true, platformAdmin: true });
+    setup('/login?continuar=gestao'); fill(); fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByRole('heading', { name: 'Painel central' })).toBeInTheDocument();
+    expect(login).toHaveBeenCalledWith('admin@example.com', 'minha-senha', { platformOnly: true });
+  });
+
   it('retoma a contratação de uma conta ainda sem assinatura ativa', async () => {
     vi.mocked(login).mockResolvedValue({ ...session, adminTenants: [], onboardingRequired: true });
     setup(); fill(); fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));

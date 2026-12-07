@@ -43,6 +43,7 @@ export function FreeSignupPage() {
   }, [activeStep]);
 
   if (parish) return <Navigate to={`/${parish.slug}/admin`} replace />;
+  if (account?.platformAdmin) return <Navigate to="/gestao" replace />;
   const headings = ["Crie sua conta gratuita", "Confirme seu e-mail", "Cadastre sua paróquia"];
   function saveAccount(next: Account) {
     client.setQueryData(["free-session"], next);
