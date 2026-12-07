@@ -53,4 +53,8 @@ export async function login(email: string, password: string): Promise<LoginSessi
   }
 }
 
-export const logoutLaunch = () => apiFetch<void>(freemiumEnabled ? "/api/v1/auth/session" : launchSessionPath, { method: "DELETE" });
+export function logout() {
+  if (freemiumEnabled) return apiFetch<void>("/api/v1/auth/session", { method: "DELETE" });
+  if (launchMode) return apiFetch<void>(launchSessionPath, { method: "DELETE" });
+  return apiFetch<void>("/api/v1/auth/logout", { method: "POST" });
+}

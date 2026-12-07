@@ -13,7 +13,7 @@ type SiteCollectionToolbarProps = {
   canReorder: boolean;
   reordering: boolean;
   orderChanged: boolean;
-  onCreate: () => void;
+  onCreate?: () => void;
   onReorder: () => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -36,7 +36,7 @@ export function SiteCollectionToolbar({
         {canReorder ? <button type="button" disabled={busy} className={buttonClasses.ghost.md} onClick={onReorder}>
           <ArrowUpDown size={17} aria-hidden="true" />Reordenar
         </button> : null}
-        <AdminCreateAction showMobileLabel label={createLabel} visible={ready} mobileHidden={modalOpen} disabled={busy} onClick={onCreate} />
+        {onCreate && <AdminCreateAction showMobileLabel label={createLabel} visible={ready} mobileHidden={modalOpen} disabled={busy} onClick={onCreate} />}
       </>}
     </div>
   </div>;

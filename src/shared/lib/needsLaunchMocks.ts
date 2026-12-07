@@ -1,10 +1,8 @@
-export function needsLaunchMocks(
-  tenant: string,
-  integratedTenant: string,
-  content: { events: boolean; churches: boolean; highlights: boolean },
-) {
-  // The configured slug is a stable reference. The proxy also resolves
-  // renamed addresses, so a route slug need not match it.
-  const apiConfigured = integratedTenant.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(integratedTenant);
-  return Boolean(tenant) && !(apiConfigured && content.events && content.churches && content.highlights);
+export function needsLaunchMocks(tenant: string, integratedTenant: string) {
+  return tenant === "sao-jose" && integratedTenant !== tenant;
+}
+
+export function isLaunchMockRequest(pathname: string, integratedTenant: string) {
+  const tenant = /^\/api\/v1\/(?:admin\/)?tenants\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];
+  return tenant !== undefined && needsLaunchMocks(tenant, integratedTenant);
 }

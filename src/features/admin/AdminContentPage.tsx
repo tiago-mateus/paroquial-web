@@ -29,6 +29,8 @@ import { PublicLinkPreview, PublicLinkCardSkeleton } from "../links/PublicLinkCa
 import { channelTypes, channelDestination, type ChannelType } from "./channelTypes";
 import { ChannelTypeSelector } from "./ChannelTypeSelector";
 import { SiteCollectionToolbar } from "./SiteCollectionToolbar";
+import { useCommercialStatus } from "./dashboard/useCommercialStatus";
+import { freemiumEnabled } from "../../shared/launchMode";
 import { AdminChannelFields } from "./AdminChannelFields";
 import { AdminFormDialog } from "./AdminFormDialog";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
@@ -149,6 +151,9 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
 
 export function AdminHighlightsPage() {
   const { tenantSlug = "" } = useParams();
+  const commercial = useCommercialStatus(tenantSlug);
+  const blocked = commercial.data?.limits.highlights === 0;
+  const canCreate = (!freemiumEnabled || commercial.isSuccess) && !blocked;
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["banners", tenantSlug], queryFn: () => getTenantBanners(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
@@ -187,10 +192,13 @@ export function AdminHighlightsPage() {
       const next = new URLSearchParams(params); next.delete("highlight"); setParams(next, { replace: true });
       return;
     }
-    const nextForm = { ...emptyBanner, order: Math.max(-1, ...banners.map(item => item.order ?? 0)) + 1 }; setForm(nextForm); setInitialForm(nextForm);
-    setEditor("new");
+    if (!canCreate && !blocked) return;
+    if (canCreate) {
+      const nextForm = { ...emptyBanner, order: Math.max(-1, ...banners.map(item => item.order ?? 0)) + 1 };
+      setForm(nextForm); setInitialForm(nextForm); setEditor("new");
+    }
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
-  }, [params, setParams, query.isSuccess, banners]);
+  }, [params, setParams, query.isSuccess, banners, blocked, canCreate]);
   async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null || getBannerUrlError(form.link) || getBannerUrlError(form.bgImg)) return; if (editor === "new") await createMutation.mutateAsync(form); else await updateMutation.mutateAsync({ id: editor.id, input: form }); setEditor(null); toast.success(editor === "new" ? "Destaque publicado" : "Destaque atualizado"); }
   async function confirmDelete() { if (!deleteItem) return; await deleteMutation.mutateAsync(deleteItem.id); setDeleteItem(null); setEditor(null); toast.success("Destaque excluído"); }
   const busy = pending || reorderMutation.isPending;
@@ -222,16 +230,18 @@ export function AdminHighlightsPage() {
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando destaques…" : query.isError ? "Destaques" : `${banners.length} ${banners.length === 1 ? "destaque" : "destaques"}`}
           createLabel="Novo destaque" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={query.isSuccess && banners.length > 1} reordering={organizing} orderChanged={orderChanged}
-          onCreate={() => openEditor()} onReorder={() => setOrderDraft(banners)}
+          onCreate={canCreate ? () => openEditor() : undefined} onReorder={() => setOrderDraft(banners)}
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
+        {blocked && <p className="mb-4 text-sm text-muted">Seu plano permite consultar destaques existentes. A publicação exige outro plano. <Link to="/#planos" className="font-semibold text-primary underline">Ver planos</Link></p>}
+        {commercial.isError && <AdminNotice className="mb-3">Não foi possível consultar o plano. <button type="button" className="min-h-11 font-semibold underline" onClick={() => void commercial.refetch()}>Tentar novamente</button></AdminNotice>}
         {organizing && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar a ordem dos destaques. Confira a lista e tente novamente.</AdminNotice> : null}
         {query.isLoading ? <HighlightCardsSkeleton /> : query.isError ? (
           <QueryError title="Não foi possível carregar os destaques" onRetry={() => query.refetch()} compact />
         ) : banners.length ? (
           <BannerList banners={orderDraft ?? banners} organizing={organizing} disabled={pending} reordering={reorderMutation.isPending} onEdit={openEditor} onReorder={reorder} />
-        ) : (
+        ) : blocked ? null : (
           <EmptyResource icon={<Sparkles size={21} />} title="Nenhum destaque publicado" description="Publique o primeiro comunicado para exibi-lo no carrossel da página inicial." />
         )}
         {organizing ? <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p> : null}

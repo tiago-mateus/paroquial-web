@@ -1,30 +1,17 @@
-import { CalendarDays, CalendarRange, ChevronRight, Church, Link2, type LucideIcon } from "lucide-react";
+import { ChevronRight, Church, Link2, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { parseWallClock, shiftDateKey, wallDateKey } from "../../../shared/lib/parishTime";
-import type { AgendaOverview } from "./agendaOverview";
-import { DASHBOARD_DAYS, type useDashboardData } from "./useDashboardData";
+import type { useDashboardData } from "./useDashboardData";
 
 type DashboardData = ReturnType<typeof useDashboardData>;
 
-export function DashboardSummary({ base, overview, data }: { base: string; overview: AgendaOverview; data: DashboardData }) {
-  const { events, churches, links } = data;
-  const today = overview.todayKey;
-  const tomorrow = shiftDateKey(today, 1);
-  const lastDay = shiftDateKey(today, DASHBOARD_DAYS);
-  const upcomingCount = events.data?.filter(event => {
-    const start = parseWallClock(event.start);
-    if (start === null) return false;
-    const day = wallDateKey(start);
-    return tomorrow <= day && day <= lastDay;
-  }).length;
+export function DashboardSummary({ base, data }: { base: string; data: DashboardData }) {
+  const { churches, links } = data;
   const cards = [
-    { label: "Atividades hoje", icon: CalendarDays, count: overview.today.length, query: events, href: base + "/calendario?date=" + today },
-    { label: "Próximos 7 dias", icon: CalendarRange, count: upcomingCount, query: events, href: base + "/calendario?date=" + tomorrow },
     { label: "Igrejas e capelas", icon: Church, count: churches.data?.length, query: churches, href: base + "/paroquia/igrejas" },
     { label: "Canais ativos", icon: Link2, count: links.data?.filter(link => link.isActive !== false).length, query: links, href: base + "/site/canais" },
   ];
 
-  return <ul aria-label="Resumo da paróquia" className="m-0 grid min-w-0 list-none gap-x-5 border-y border-line p-0 min-[360px]:grid-cols-2 @4xl/admin:grid-cols-4">
+  return <ul aria-label="Resumo da paróquia" className="m-0 grid min-w-0 list-none gap-x-5 border-y border-line p-0 min-[360px]:grid-cols-2">
     {cards.map(({ label, icon, count, query, href }) => <li key={label} className="min-w-0">
       <SummaryCard label={label} icon={icon} count={count} href={href} loading={query.isPending} error={query.isError} />
     </li>)}

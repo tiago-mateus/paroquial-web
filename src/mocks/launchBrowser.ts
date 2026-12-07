@@ -1,10 +1,10 @@
 import { http, passthrough } from "msw";
 import { setupWorker } from "msw/browser";
-import { parishApiRoutes } from "../shared/api/parishApiRoutes";
-import { integratedParishContent, integratedTenant } from "../shared/launchMode";
+import { integratedTenant } from "../shared/launchMode";
+import { isLaunchMockRequest } from "../shared/lib/needsLaunchMocks";
 import { dataHandlers } from "./handlers/dataHandlers";
 
-const apiHandlers = parishApiRoutes(integratedTenant, integratedParishContent)
-  .map(({ method, path }) => http[method](path.replace(`/tenants/${integratedTenant}`, "/tenants/:tenantSlug"), () => passthrough()));
-
-export const worker = setupWorker(http.get("/api/v1/liturgy/today", () => passthrough()), ...apiHandlers, ...dataHandlers);
+// A worker remains active when navigating from the demo to a real parish.
+export const worker = setupWorker(http.all("/api/v1/*", ({ request }) => {
+  if (!isLaunchMockRequest(new URL(request.url).pathname, integratedTenant)) return passthrough();
+}), ...dataHandlers);

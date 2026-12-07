@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { getResponse } from "msw";
 import launchSession from "./api/launch-session.js";
 import parishTheme from "./api/parish-theme";
+import { isLaunchMockRequest } from "./src/shared/lib/needsLaunchMocks";
 
 function localLaunchSession(): Plugin {
   const install: NonNullable<Plugin["configureServer"]> = server => {
@@ -30,13 +31,13 @@ function localLaunchSession(): Plugin {
   return { name: "local-launch-session", configureServer: install, configurePreviewServer: install };
 }
 
-function localDemoData(): Plugin {
+function localDemoData(integratedTenant: string): Plugin {
   return {
     name: "local-demo-data",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/v1/") || !req.headers.host) return next();
-        if (req.url.split("?")[0] === "/api/v1/liturgy/today") return next();
+        if (!isLaunchMockRequest(req.url.split("?")[0], integratedTenant)) return next();
         try {
           const origin = "http://" + req.headers.host;
           const request = new Request(new URL(req.url, origin), {
@@ -57,12 +58,12 @@ function localDemoData(): Plugin {
 
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ["PAROQUIAL_", "BLOB_", "DATABASE_URL"]));
-  const env = loadEnv(mode, process.cwd(), ["VITE_FREEMIUM_ENABLED", "PAROQUIAL_API_ORIGIN"]);
+  const env = loadEnv(mode, process.cwd(), ["VITE_FREEMIUM_ENABLED", "VITE_PAROQUIAL_API_TENANT", "PAROQUIAL_API_ORIGIN"]);
   const upstream = env.VITE_FREEMIUM_ENABLED === "true" ? env.PAROQUIAL_API_ORIGIN : undefined;
   const proxy = upstream ? { "/api/v1": { target: upstream } } : undefined;
   return {
     preview: { proxy },
-    plugins: [react(), tailwindcss(), localLaunchSession(), ...(upstream ? [] : [localDemoData()])],
+    plugins: [react(), tailwindcss(), localLaunchSession(), ...(upstream ? [] : [localDemoData(env.VITE_PAROQUIAL_API_TENANT?.trim() ?? "")])],
     build: {
       rollupOptions: {
         output: {

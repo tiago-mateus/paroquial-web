@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import { apiFetch } from "../../shared/api/http";
@@ -25,17 +25,23 @@ export function FreeSignupPage() {
   const catalog = useQuery({ queryKey: ["free-catalog"], queryFn: ({ signal }) => getCommercialCatalog(signal), retry: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState<unknown>();
   const [status, setStatus] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [available, setAvailable] = useState<{ slug: string; result: boolean }>();
   const account = session.data;
   const parish = account?.adminTenants[0];
-  if (parish) return <Navigate to={`/${parish.slug}/admin`} replace />;
-
   const terms = catalog.data?.freeSignup;
   const activeStep = !account ? 0 : account.emailVerified ? 2 : 1;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (activeStep > 0) heading.current?.focus();
+  }, [activeStep]);
+
+  if (parish) return <Navigate to={`/${parish.slug}/admin`} replace />;
   const headings = ["Crie sua conta gratuita", "Confirme seu e-mail", "Cadastre sua paróquia"];
   function saveAccount(next: Account) {
     client.setQueryData(["free-session"], next);
@@ -46,9 +52,13 @@ export function FreeSignupPage() {
     if (busy) return;
     setBusy(true);
     setError("");
+    setErrorCode(undefined);
     setStatus("");
     try { await run(); }
-    catch (failure) { setError(message(failure)); }
+    catch (failure) {
+      setError(message(failure));
+      setErrorCode(code(failure));
+    }
     finally { setBusy(false); }
   }
 
@@ -69,13 +79,13 @@ export function FreeSignupPage() {
         <span className={index === activeStep ? "font-bold text-primary" : "text-muted"}>{index + 1}. {label}</span>
       </li>)}
     </ol>
-    <h1 key={activeStep} ref={element => { if (activeStep > 0) element?.focus(); }} tabIndex={-1} className="m-0 font-display text-3xl">{headings[activeStep]}</h1>
+    <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-3xl">{headings[activeStep]}</h1>
     {session.isPending || (!account && catalog.isPending) ? <p role="status">Verificando disponibilidade…</p>
       : session.isError ? <p role="alert">Não foi possível verificar sua sessão. <button type="button" className={outlineClass} onClick={() => void session.refetch()}>Tentar novamente</button></p>
       : !account && !terms ? <p role="status">Cadastro indisponível no momento. <Link className="text-primary underline" to="/#planos">Voltar aos planos</Link></p>
       : !account && terms ? <>
-        <p className="text-muted">O plano Gratuito é permanente e dispensa cartão.</p>
-        <form onSubmit={event => submit(event, async data => {
+        <p className="text-muted">Confirme seu e-mail e informe os dados básicos da paróquia para abrir o painel. O plano Gratuito é permanente e dispensa cartão.</p>
+        <form key="account" onSubmit={event => submit(event, async data => {
           saveAccount(await post<Account>("auth/register", {
             ...data, termsVersion: terms.version, privacyVersion: terms.privacyVersion, acceptedTerms: true,
           }));
@@ -84,18 +94,21 @@ export function FreeSignupPage() {
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
             {field("name", "Nome do responsável", "text", "name", 120, 2)}
             {field("email", "E-mail", "email", "email", 254)}
-            {field("password", "Senha (pelo menos 10 caracteres)", "password", "new-password", 128, 10)}
+            <FormField id="free-password" label="Senha" hint="Use pelo menos 10 caracteres.">
+              <input id="free-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={10} maxLength={128} aria-describedby="free-password-hint" className={fieldClass} />
+              <button type="button" className={outlineClass + " mt-2"} aria-controls="free-password" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Ocultar senha" : "Mostrar senha"}</button>
+            </FormField>
             <div className="mb-5 flex flex-wrap items-center gap-x-2">
               <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" required />Aceito os termos do cadastro.</label>
               <a href={terms.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Ler os termos (nova aba)</a>
               <a href={terms.privacyUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Política de privacidade (nova aba)</a>
             </div>
-            <button className={bigButtonClass} type="submit">Criar conta</button>
+            <button className={bigButtonClass} type="submit">{busy ? "Criando conta…" : "Criar conta"}</button>
           </fieldset>
         </form>
       </> : account && !account.emailVerified ? <>
-        <p className="break-words text-muted">Envie um código para {account.user.email} e cole-o abaixo.</p>
-        <form onSubmit={event => submit(event, async data => {
+        <p className="break-words text-muted">Confira a caixa de entrada de <strong>{account.user.email}</strong> e cole o código abaixo. Se ele não chegou ou expirou, solicite outro.</p>
+        <form key="verification" onSubmit={event => submit(event, async data => {
           await post("freemium/verify", data);
           await session.refetch();
         })}>
@@ -103,13 +116,13 @@ export function FreeSignupPage() {
             {field("code", "Código de confirmação", "text", "one-time-code", 43, 43)}
             <div className="flex flex-wrap gap-3">
               <button type="submit" className={bigButtonClass}>Confirmar e-mail</button>
-              <button type="button" className={outlineClass} onClick={() => void action(sendCode)}>Enviar código</button>
+              <button type="button" className={outlineClass} onClick={() => void action(sendCode)}>Reenviar código</button>
             </div>
           </fieldset>
         </form>
       </> : account && <>
         <p className="text-muted">Seu painel será liberado após esta etapa. Você decide quando publicar a página.</p>
-        <form onSubmit={event => submit(event, async data => {
+        <form key="parish" onSubmit={event => submit(event, async data => {
           saveAccount(await post<Account>("freemium/parish", data));
         })}>
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
@@ -127,23 +140,24 @@ export function FreeSignupPage() {
                 {ufOptions.map(uf => <option key={uf} value={uf}>{uf}</option>)}
               </select>
             </FormField>
-            <FormField id="free-slug" label="Endereço público desejado" hint="Exemplo: minha-paroquia. Use letras minúsculas, números e hífens.">
+            <FormField id="free-slug" label="Endereço público" hint={<span className="break-all">paroquial.app/{slug || "minha-paroquia"} · Use letras minúsculas, números e hífens.</span>}>
               <input id="free-slug" name="slug" value={slug} onChange={event => {
                 setSlugEdited(true);
                 setSlug(event.target.value);
                 setAvailable(undefined);
-              }} required minLength={3} maxLength={64} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-describedby="free-slug-hint" className={fieldClass} />
+              }} required minLength={3} maxLength={64} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-invalid={(available?.slug === slug && !available.result) || errorCode === "SLUG_TAKEN"} aria-describedby="free-slug-hint" className={fieldClass} />
             </FormField>
             <button type="button" className={outlineClass} disabled={!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3} onClick={() => void action(async () => {
               const result = await apiFetch<{ available: boolean }>(`/api/v1/freemium/addresses/${encodeURIComponent(slug)}`);
               setAvailable({ slug, result: result.available });
             })}>Verificar endereço</button>
             {available?.slug === slug && <p role="status">{available.result ? "Endereço disponível." : "Endereço indisponível. Escolha outro."}</p>}
-            <button type="submit" className={bigButtonClass + " mt-4"}>Ativar Gratuito e abrir painel</button>
+            <button type="submit" className={bigButtonClass + " mt-4"} disabled={available?.slug === slug && !available.result}>{busy ? "Aguarde…" : "Criar paróquia e abrir painel"}</button>
           </fieldset>
         </form>
       </>}
     {error && <p className="mt-4 text-danger" role="alert">{error}</p>}
+    {errorCode === "EMAIL_EXISTS" && <Link className={outlineClass} to="/login">Entrar e continuar cadastro</Link>}
     {status && <p className="mt-4 text-muted" role="status">{status}</p>}
   </SubscriptionShell>;
 }

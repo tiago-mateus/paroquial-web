@@ -113,7 +113,10 @@ export function LandingPage() {
                   O Paroquial ajuda a PASCOM a divulgar missas, festas e avisos e a reunir horários e canais oficiais em uma página com a identidade da paróquia. Os fiéis consultam pelo celular, direto no navegador.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
-                  <Link className={LANDING_PRIMARY + " max-sm:w-full"} to={publicParishPath("home", "sao-jose")}>
+                  {freeAvailable && <Link className={LANDING_PRIMARY + " max-sm:w-full"} to="/assinar/gratuito">
+                    Criar página gratuita
+                  </Link>}
+                  <Link className={(freeAvailable ? "landing-secondary" : LANDING_PRIMARY) + " max-sm:w-full"} to={publicParishPath("home", "sao-jose")}>
                     Ver a página de uma paróquia
                   </Link>
                   <a className="landing-secondary max-sm:w-full" href="#planos">Ver planos</a>

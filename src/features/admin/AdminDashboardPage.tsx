@@ -1,4 +1,5 @@
-import { demoMode, launchMode, localAdminAccess } from '../../shared/launchMode';
+import { demoMode, freemiumEnabled, integratedTenant, launchMode, localAdminAccess } from '../../shared/launchMode';
+import { needsLaunchMocks } from '../../shared/lib/needsLaunchMocks';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { wallClockNow, wallDateKey } from '../../shared/lib/parishTime';
@@ -16,6 +17,7 @@ import { FreePlanPanel } from './dashboard/FreePlanPanel';
 import { DashboardAnalytics } from './dashboard/DashboardAnalytics';
 import { DashboardSummary } from './dashboard/DashboardSummary';
 import { DashboardCommunication } from './dashboard/DashboardCommunication';
+import { useCommercialStatus } from './dashboard/useCommercialStatus';
 
 export function AdminDashboardPage() {
   const { tenantSlug = '' } = useParams();
@@ -24,6 +26,8 @@ export function AdminDashboardPage() {
   const todayKey = wallDateKey(wallNowMs);
   const data = useDashboardData(tenantSlug, todayKey);
   const { tenant, events, churches } = data;
+  const commercial = useCommercialStatus(tenantSlug);
+  const highlightsBlocked = commercial.data?.limits.highlights === 0;
   const loadingOverview = [tenant, events, churches, data.banners].some(query => query.isLoading);
   const overview = useMemo(() => buildAgendaOverview(events.data ?? [], wallNowMs), [events.data, wallNowMs]);
   const status = useMemo(() => buildParishStatus({ base, nowMs: wallNowMs, tenant: tenant.data, churches: churches.data, events: events.data }), [base, wallNowMs, tenant.data, churches.data, events.data]);
@@ -34,10 +38,10 @@ export function AdminDashboardPage() {
     title="Visão geral"
   />}>
     <AdminPageContent width="wide" className="gap-6 md:gap-8">
-      <FreePlanPanel slug={tenantSlug} />
+      <FreePlanPanel slug={tenantSlug} data={commercial.data} hasChurch={churches.data ? churches.data.length > 0 : undefined} />
       <nav aria-label="Ações frequentes" className="flex flex-wrap gap-2 border-b border-line pb-3">
         <Link to={`${agendaHref}&action=new`} className={buttonClasses.primary.md}>Novo evento</Link>
-        <Link to={`${base}/site/destaques?action=new`} className={buttonClasses.ghost.md}>Novo destaque</Link>
+        {(!freemiumEnabled || commercial.isSuccess) && !highlightsBlocked && <Link to={`${base}/site/destaques?action=new`} className={buttonClasses.ghost.md}>Novo destaque</Link>}
       </nav>
       {loadingOverview ? <SkeletonStatus label="Carregando visão geral…">
         <SkeletonShape className="h-6 w-36 rounded-md" />
@@ -49,12 +53,12 @@ export function AdminDashboardPage() {
           <div className="min-w-0"><TodayAgenda overview={overview} wallNowMs={wallNowMs} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} agendaHref={agendaHref} base={base} /></div>
           <SiteStatusCard status={remainingStatus} prioritized={Boolean(urgent)} loading={tenant.isLoading || events.isLoading || churches.isLoading} errors={data.errors} onRetry={data.retryAttention} base={base} />
           <UpcomingAgenda overview={overview} base={base} loading={events.isLoading} error={events.isError} onRetry={() => void events.refetch()} days={DASHBOARD_DAYS} />
-          <DashboardCommunication base={base} banners={data.banners} />
+          {!highlightsBlocked && <DashboardCommunication base={base} banners={data.banners} />}
         </div>
-        <DashboardSummary base={base} overview={overview} data={data} />
+        <DashboardSummary base={base} data={data} />
       </>}
       <div hidden={loadingOverview}><DashboardAnalytics tenant={tenantSlug} base={base} channels={data.links.data} /></div>
-      {!loadingOverview && (demoMode || localAdminAccess) ? <p className="m-0 text-sm text-muted">Dados de demonstração</p> : null}
+      {!loadingOverview && (demoMode || ((launchMode || localAdminAccess) && needsLaunchMocks(tenantSlug, integratedTenant))) ? <p className="m-0 text-sm text-muted">Dados de demonstração</p> : null}
       {!loadingOverview && !launchMode ? <nav aria-label="Conta e primeiros passos" className="flex flex-wrap gap-1 border-t border-line pt-2 lg:hidden"><Link to={`${base}/boas-vindas`} className={buttonClasses.ghost.md}>Primeiros passos</Link><Link to={`${base}/assinatura`} className={buttonClasses.ghost.md}>Minha assinatura</Link></nav> : null}
     </AdminPageContent>
   </AdminPage>;

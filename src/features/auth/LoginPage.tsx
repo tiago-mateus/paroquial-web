@@ -5,11 +5,13 @@ import { login, type LoginSession } from './auth.api';
 import { useQueryClient } from '@tanstack/react-query';
 import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
 import { buttonClasses } from '../../shared/styles/controls';
+import { useCommercialCatalog } from '../marketing/catalog.api';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [params] = useSearchParams();
+  const { freeSignup } = useCommercialCatalog();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -92,7 +94,12 @@ export function LoginPage() {
             <button className={`${buttonClasses.primary.lg} w-full gap-3 disabled:cursor-not-allowed disabled:opacity-65`} type="submit" disabled={pending}>{pending ? <><LoaderCircle className="animate-spin motion-reduce:animate-none" size={20} aria-hidden="true" />Entrando…</> : <>Entrar<ArrowRight size={19} aria-hidden="true" /></>}</button>
             <span className="sr-only" role="status">{pending ? 'Verificando seu acesso.' : ''}</span>
           </form>
-          <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">{!launchMode || freemiumEnabled ? <Link to="/recuperar-senha" className="inline-flex min-h-11 items-center">Esqueci minha senha</Link> : null}<Link to="/assinar" className="inline-flex min-h-11 items-center">{launchMode ? "Solicitar assinatura" : "Criar conta e assinar"}</Link></div>
+          <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">
+            {(!launchMode || freemiumEnabled) && <Link to="/recuperar-senha" className="inline-flex min-h-11 items-center">Esqueci minha senha</Link>}
+            <Link to={freeSignup ? "/assinar/gratuito" : "/assinar"} className="inline-flex min-h-11 items-center">
+              {freeSignup ? "Criar conta gratuita" : launchMode ? "Solicitar assinatura" : "Criar conta e assinar"}
+            </Link>
+          </div>
         </>}
       </section>
     </main>

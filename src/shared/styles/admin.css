@@ -25,6 +25,12 @@
     @apply font-sans text-base leading-normal text-ink;
   }
 
+  @media (max-width: 63.999rem) {
+    .admin-workspace {
+      --admin-header-offset: 45px;
+    }
+  }
+
   @media (min-width: 64rem) {
     .admin-workspace {
       --admin-sidebar-width: 16rem;

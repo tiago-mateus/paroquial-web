@@ -193,14 +193,17 @@ describe("AdminCalendarPage", () => {
   });
 
   it("mantém edição visível e exclusão no menu do evento", async () => {
-    renderPage();
+    server.use(http.get("*/api/v1/admin/tenants/:tenant/events", () => HttpResponse.json([{
+      id: "missa-unica", sourceId: "missa-unica", occurrenceId: "missa-unica", tenantSlug: "sao-jose",
+      title: "Santa Missa", start: "2026-08-03T18:00:00", type: "missa", repeat: "none", repeatWeekdays: [],
+    }])));
+    renderPage("/sao-jose/admin/calendario?date=2026-08-03");
 
-    const editButtons = await screen.findAllByRole("button", { name: "Editar Santa Missa" });
-    fireEvent.click(editButtons[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Santa Missa" }));
     expect(await screen.findByRole("heading", { name: "Editar evento" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
 
-    fireEvent.click((await screen.findAllByRole("button", { name: "Mais ações: Santa Missa" }))[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações: Santa Missa" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Excluir Santa Missa" }));
     const deleteDialog = screen.getByRole("alertdialog", { name: "Excluir evento?" });
     expect(deleteDialog).toBeInTheDocument();

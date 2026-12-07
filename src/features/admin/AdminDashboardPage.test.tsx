@@ -14,12 +14,23 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => server.close());
 afterEach(() => server.resetHandlers());
 
-function renderPage() {
+function renderPage(free = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (free) client.setQueryData(['commercial', 'sao-jose'], {
+    plan: 'free', published: true,
+    usage: { channels: 1, events: 0, churches: 1, highlights: 0 },
+    limits: { channels: 3, events: 30, churches: 1, highlights: 0 },
+  });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/sao-jose/admin']}><Routes><Route path="/:tenantSlug/admin" element={<AdminDashboardPage />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 
 describe('operational dashboard', () => {
+  it('shows the Matriz management link and omits unavailable highlight creation', async () => {
+    renderPage(true);
+    expect(await screen.findByRole('link', { name: 'Gerenciar Matriz' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Novo destaque' })).not.toBeInTheDocument();
+  });
+
   it('keeps shortcuts available and reveals the operational sections together', async () => {
     let finish = () => {};
     const pending = new Promise<void>(resolve => { finish = resolve; });
@@ -50,8 +61,8 @@ describe('operational dashboard', () => {
     expect(await screen.findByText('Missa da comunidade')).toBeInTheDocument();
     expect(await screen.findByText('Encontro da PASCOM')).toBeInTheDocument();
     const summary = within(screen.getByRole('list', { name: 'Resumo da paróquia' }));
-    expect(summary.getByRole('link', { name: 'Atividades hoje 1' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19');
-    expect(summary.getByRole('link', { name: 'Próximos 7 dias 1' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-20');
+    expect(summary.queryByRole('link', { name: /Atividades hoje|Próximos 7 dias/ })).not.toBeInTheDocument();
+    expect(summary.getByRole('link', { name: /Igrejas e capelas/ })).toHaveAttribute('href', '/sao-jose/admin/paroquia/igrejas');
     expect(screen.getByRole('link', { name: /Missa da comunidade/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
     expect(screen.getByRole('link', { name: 'Novo evento' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&action=new');
     expect(await screen.findByRole('heading', { name: 'Comunicação no site' })).toBeInTheDocument();
@@ -124,7 +135,7 @@ describe('operational dashboard', () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json({ message: 'Offline' }, { status: 503 })));
     renderPage();
     expect(await screen.findByText('Verificação parcial')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Atividades hoje Indisponível' })).toBeInTheDocument();
+    expect(screen.getByText('Não foi possível atualizar a programação.')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Canais ativos/ })).toBeInTheDocument();
     expect(screen.queryByText('Nenhum compromisso cadastrado nesse período.')).not.toBeInTheDocument();
     expect(screen.queryByText('Nenhuma pendência nas verificações disponíveis')).not.toBeInTheDocument();
