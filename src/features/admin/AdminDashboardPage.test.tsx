@@ -113,6 +113,10 @@ describe('operational dashboard', () => {
     fireEvent.change(filter, { target: { value: '1' } });
     expect(await analytics.findByText(/disponível a partir de 09:17/)).toBeInTheDocument();
     expect(analytics.getByText('5', { selector: 'dd' })).toBeInTheDocument();
+    const hourlyChart = analytics.getByRole('slider', { name: 'Hora do gráfico de acessos' });
+    expect(hourlyChart).toHaveAttribute('aria-valuetext', '10h–11h, 0 visualizações, 0 cliques, hora em andamento');
+    fireEvent.change(hourlyChart, { target: { value: '9' } });
+    expect(hourlyChart).toHaveAttribute('aria-valuetext', '09h–10h, 0 visualizações, 3 cliques');
     fireEvent.click(analytics.getByText('Ver dados por hora'));
     const table = within(analytics.getByRole('table', { name: 'Visualizações e cliques por hora' }));
     expect(table.getByRole('row', { name: '09h–10h 0 3' })).toBeInTheDocument();

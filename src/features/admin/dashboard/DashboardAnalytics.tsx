@@ -46,10 +46,13 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
   });
 
   return <section aria-labelledby="analytics-heading" className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <h2 id="analytics-heading" className="m-0 flex items-center gap-2 font-display text-xl font-medium">
-        <BarChart3 size={18} aria-hidden="true" className="shrink-0 text-primary" />Acessos do site
-      </h2>
+    <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div>
+        <h2 id="analytics-heading" className="m-0 flex items-center gap-2 font-display text-xl font-medium">
+          <BarChart3 size={18} aria-hidden="true" className="shrink-0 text-primary" />Acessos do site
+        </h2>
+        <p className="mb-0 mt-1 text-sm text-muted">Atividade nas páginas e nos links do site público.</p>
+      </div>
       <select aria-label="Período dos acessos" value={period} onChange={event => {
         const selected = analyticsPeriods.find(days => String(days) === event.target.value);
         if (selected !== undefined) setPeriod(selected);
@@ -66,14 +69,15 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
         Acessos indisponíveis para este período.
         <button type="button" className={buttonClasses.ghost.md + " ml-1"} onClick={() => void query.refetch()}>Tentar novamente</button>
       </AdminNotice> : <>
-        <dl className="m-0 grid grid-cols-2 gap-2 rounded-xl bg-selection/45 p-1 sm:gap-4 sm:p-2">
+        <dl className="m-0 grid grid-cols-2 gap-2 sm:gap-3">
           <Metric label="Visualizações de páginas" value={data.pageViews} icon={Eye} />
           <Metric label="Cliques em links" value={data.linkClicks} icon={MousePointer2} />
         </dl>
+        <p className="m-0 text-sm text-muted">Cada abertura ou recarga de página pode contar novamente, inclusive em testes.</p>
         {period === 1 ? <AnalyticsHourly data={data.hourly} /> : data.pageViews > 0 && data.dailyViews?.length ? <AnalyticsTrend key={`${tenant}:${data.dailyViews[0].date}:${period}`} days={data.dailyViews} /> : null}
-        <div className="grid min-w-0 gap-5 border-t border-line pt-4 sm:grid-cols-2 sm:gap-6">
+        <div className="grid min-w-0 gap-5 border-t border-line pt-4 md:grid-cols-2 md:gap-6">
           <Ranking title="Páginas mais acessadas" rows={pageRows} total={data.pageViews} empty="Nenhuma visualização registrada no período." />
-          <div className="min-w-0">
+          <div className="min-w-0 border-t border-line pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <Ranking title="Links mais clicados" rows={linkRows} total={data.linkClicks} empty="Nenhum clique registrado no período." />
             <Link to={base + "/site/canais"} className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
               Gerenciar canais <ArrowRight size={15} aria-hidden="true" />
@@ -86,7 +90,7 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
 }
 
 function Metric({ label, value, icon: Icon }: { label: string; value: number; icon: LucideIcon }) {
-  return <div className="grid min-w-0 grid-rows-[1fr_auto] gap-1 px-2 py-2 sm:px-3">
+  return <div className="grid min-w-0 grid-rows-[1fr_auto] gap-2 rounded-xl border border-line bg-selection/30 px-3 py-3 sm:px-4">
     <dt className="flex min-w-0 items-start gap-1.5 text-sm leading-5 text-muted">
       <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" /><span>{label}</span>
     </dt>
