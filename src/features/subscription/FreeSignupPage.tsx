@@ -28,6 +28,7 @@ export function FreeSignupPage() {
   const [errorCode, setErrorCode] = useState<unknown>();
   const [status, setStatus] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [verificationCode, setVerificationCode] = useState("");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -70,6 +71,7 @@ export function FreeSignupPage() {
 
   async function sendCode() {
     await post("freemium/send-verification");
+    setVerificationCode("");
     setStatus("Código enviado. Confira também a caixa de spam.");
   }
 
@@ -107,13 +109,31 @@ export function FreeSignupPage() {
           </fieldset>
         </form>
       </> : account && !account.emailVerified ? <>
-        <p className="break-words text-muted">Confira a caixa de entrada de <strong>{account.user.email}</strong> e cole o código abaixo. Se ele não chegou ou expirou, solicite outro.</p>
+        <p className="break-words text-muted">Digite ou cole o código enviado para <strong>{account.user.email}</strong>. Se ele não chegou ou expirou, solicite outro.</p>
         <form key="verification" onSubmit={event => submit(event, async data => {
           await post("freemium/verify", data);
           await session.refetch();
         })}>
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-            {field("code", "Código de confirmação", "text", "one-time-code", 43, 43)}
+            <FormField id="free-code" label="Código de confirmação" hint="Os novos códigos têm seis dígitos e valem por 30 minutos."
+              error={errorCode === "INVALID_CODE" ? error : undefined}>
+              <input
+                id="free-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                autoCapitalize="none" spellCheck={false} required maxLength={43} pattern={String.raw`(?:[0-9]{6}|[\w\-]{43})`}
+                aria-describedby={errorCode === "INVALID_CODE" ? "free-code-hint free-code-error" : "free-code-hint"}
+                aria-invalid={errorCode === "INVALID_CODE"} value={verificationCode}
+                onChange={event => {
+                  const value = event.target.value.trim();
+                  const digits = value.replace(/[\s-]/g, "");
+                  setVerificationCode(/^[0-9]{6}$/.test(digits) ? digits : value);
+                  if (errorCode === "INVALID_CODE") {
+                    setError("");
+                    setErrorCode(undefined);
+                  }
+                }}
+                className={fieldClass + " font-mono tracking-widest"}
+              />
+            </FormField>
             <div className="flex flex-wrap gap-3">
               <button type="submit" className={bigButtonClass}>Confirmar e-mail</button>
               <button type="button" className={outlineClass} onClick={() => void action(sendCode)}>Reenviar código</button>
@@ -156,7 +176,7 @@ export function FreeSignupPage() {
           </fieldset>
         </form>
       </>}
-    {error && <p className="mt-4 text-danger" role="alert">{error}</p>}
+    {error && errorCode !== "INVALID_CODE" && <p className="mt-4 text-danger" role="alert">{error}</p>}
     {errorCode === "EMAIL_EXISTS" && <Link className={outlineClass} to="/login">Entrar e continuar cadastro</Link>}
     {status && <p className="mt-4 text-muted" role="status">{status}</p>}
   </SubscriptionShell>;
