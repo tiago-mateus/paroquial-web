@@ -8,7 +8,7 @@ import { getCommercialCatalog } from "../marketing/catalog.api";
 import { ufOptions, suggestSlug } from "./subscription.api";
 import { bigButtonClass, fieldClass, FormField, outlineClass, SubscriptionShell } from "./SubscriptionShell";
 
-type Account = LoginSession & { emailVerified: boolean };
+type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean };
 const post = <T,>(path: string, data?: unknown) =>
   apiFetch<T>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data) });
 const code = (error: unknown) => typeof error === "object" && error !== null && "code" in error ? error.code : "";
@@ -34,6 +34,7 @@ export function FreeSignupPage() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [available, setAvailable] = useState<{ slug: string; result: boolean }>();
   const account = session.data;
+  const codeSent = account?.emailCodeSent !== false;
   const parish = account?.adminTenants[0];
   const terms = catalog.data?.freeSignup;
   const activeStep = !account ? 0 : account.emailVerified ? 2 : 1;
@@ -72,6 +73,7 @@ export function FreeSignupPage() {
 
   async function sendCode() {
     await post("freemium/send-verification");
+    client.setQueryData<Account | null>(["free-session"], previous => previous ? { ...previous, emailCodeSent: true } : previous);
     setVerificationCode("");
     setStatus("Código enviado. Confira também a caixa de spam.");
   }
@@ -110,8 +112,8 @@ export function FreeSignupPage() {
           </fieldset>
         </form>
       </> : account && !account.emailVerified ? <>
-        <p className="break-words text-muted">Digite ou cole o código enviado para <strong>{account.user.email}</strong>. Se ele não chegou ou expirou, solicite outro.</p>
-        <form key="verification" onSubmit={event => submit(event, async data => {
+        <p className="break-words text-muted">{codeSent ? <>Digite ou cole o código enviado para <strong>{account.user.email}</strong>. Se ele não chegou ou expirou, solicite outro.</> : <>Solicite um código para confirmar o acesso a <strong>{account.user.email}</strong>.</>}</p>
+        {!codeSent ? <button type="button" className={bigButtonClass} disabled={busy} onClick={() => void action(sendCode)}>{busy ? "Enviando…" : "Enviar código"}</button> : <form key="verification" onSubmit={event => submit(event, async data => {
           await post("freemium/verify", data);
           await session.refetch();
         })}>
@@ -140,7 +142,7 @@ export function FreeSignupPage() {
               <button type="button" className={outlineClass} onClick={() => void action(sendCode)}>Reenviar código</button>
             </div>
           </fieldset>
-        </form>
+        </form>}
       </> : account && <>
         <p className="text-muted">Seu painel será liberado após esta etapa. Você decide quando publicar a página.</p>
         <form key="parish" onSubmit={event => submit(event, async data => {
