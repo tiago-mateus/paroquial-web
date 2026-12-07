@@ -216,28 +216,22 @@ produto com dados de demonstração.
   desabilitado se o rascunho estiver limpo, inválido ou sendo publicado. A prévia
   acompanha o rascunho e a publicação continua sendo explícita.
 
-## Landing comercial — revisão SaaS (novembro de 2026)
+## Landing comercial
 
-Esta revisão substitui a composição anterior da landing: abertura centralizada,
-Manrope nos títulos (peso 800, tracking até -0.04em), demonstração maior em molduras
-com desktop e celular, recursos em grade assimétrica e planos em cards separados.
-Premium recebe borda verde, cabeçalho tonal e indicação Recomendado. A navegação
-permanece no topo e a contratação encerra a página em um painel verde profundo.
+A abertura combina título em Fraunces, fundo verde profundo, imagem editorial
+da vida paroquial e ação solar para iniciar o cadastro gratuito. No celular,
+texto, ações e imagem ficam empilhados nessa ordem. A demonstração leva
+diretamente à agenda, ao mapa e aos canais da paróquia de exemplo. Os planos
+pagos ocupam três colunas no desktop e uma coluna no celular.
 
-O tema fica isolado em `src/features/marketing/landing.css`: canvas #f5f7f6,
-surface #ffffff, ink #162c26, muted #576660, line #dce4df, control-border #82928a,
-primary/focus #146349, primary-hover #0c4935, selection #e9f2ed,
-accent #edcc83 e accent-ink #4e3c17. A apresentação usa ainda #e8f0eb e #edf5ef;
-molduras #233d32, indicadores #acbdb3 e sombra rgb(17 48 36 / 30%).
-O encerramento usa fundo #163d2d, texto branco, texto auxiliar #c8ddd1,
-linha #426354 e ação solar com texto #342b18 e hover #f7dca5.
+O tema comercial fica isolado em `src/features/marketing/landing.css`.
 
-Cards conservam raio de 16px; a moldura de demonstração usa 24px e o telefone
-24px (14px no celular). Textos das molduras ilustrativas usam 8–11px conforme
-a escala do dispositivo; legenda 10–12px e faixa de recursos 11–13px. Conteúdo,
-planos e controles continuam usando os tamanhos legíveis do produto. Capturas
-reais continuam ampliáveis com teclado, fechamento por Escape e retorno do foco.
-Todas essas decisões são exclusivas da landing; preservam os temas das paróquias.
+## Gestão de paróquias
+
+O diretório interno combina busca, filtros de publicação com contagens e uma
+lista com nome, localização, plano e conta responsável. As ações de suspensão
+e remoção da suspensão pedem confirmação. As linhas dividem as informações em
+colunas no desktop e empilham os grupos no celular.
 
 ## Cadastro de igrejas e capelas — fluxo simplificado
 

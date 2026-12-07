@@ -20,6 +20,7 @@ const RegistrationLegalPage = lazy(() => import("../features/subscription/LegalP
 const PasswordRecoveryPage = lazy(() => import("../features/auth/PasswordRecoveryPage").then(m => ({ default: m.PasswordRecoveryPage })));
 const DemoCheckoutPage = lazy(() => import("../features/subscription/DemoCheckoutPage"));
 const AdminRoute = lazy(() => import("../features/admin/AdminLayout").then(m => ({ default: m.AdminRoute })));
+const PlatformParishesPage = lazy(() => import("../features/platform/PlatformParishesPage").then(m => ({ default: m.PlatformParishesPage })));
 const AdminDashboardPage = lazy(() => import("../features/admin/AdminDashboardPage").then(m => ({ default: m.AdminDashboardPage })));
 const AdminCalendarPage = lazy(() => import("../features/calendar/AdminCalendarPage").then(m => ({ default: m.AdminCalendarPage })));
 const AdminChurchesPage = lazy(() => import("../features/admin/AdminChurchesPage").then(m => ({ default: m.AdminChurchesPage })));
@@ -44,6 +45,7 @@ const publicPages = {
 const routes = [
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
+  { path: "/gestao", element: <PlatformParishesPage /> },
   ...(freemiumEnabled ? [{ path: "/assinar/gratuito", element: <FreeSignupPage /> }] : []),
   { path: "/assinar/interesse", element: <LaunchSignupPage commercial /> },
   { path: "/assinar", element: launchMode ? <LaunchSignupPage /> : <SignupPage /> },

@@ -33,7 +33,7 @@ export function FreePlanPanel({ slug, data, hasChurch }: { slug: string; data?: 
   ];
   return <section aria-labelledby="free-plan-title" className="rounded-2xl border border-line bg-surface p-5">
     <h2 id="free-plan-title" className="m-0 font-display text-2xl">{data.published ? "Plano Gratuito" : "Prepare sua página"}</h2>
-    <p className="mb-3 mt-2 text-muted">{data.published ? "Página publicada." : "Confira os dados e adicione o conteúdo que sua comunidade precisa encontrar. Publique quando a página estiver pronta."}</p>
+    <p className="mb-3 mt-2 text-muted">{data.suspended ? "A página está suspensa. Você pode continuar editando os dados. Fale com a equipe do Paroquial para solicitar a revisão." : data.published ? "Página publicada." : "Confira os dados e adicione o conteúdo que sua comunidade precisa encontrar. Publique quando a página estiver pronta."}</p>
     {!data.published && <ul className="my-4 list-none divide-y divide-line p-0 text-sm">
       {setupSteps.map(step => <li key={step.href} className="flex flex-wrap items-center justify-between gap-x-3">
         <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={step.href}>{step.label}</Link>
@@ -64,7 +64,7 @@ export function FreePlanPanel({ slug, data, hasChurch }: { slug: string; data?: 
           }
         }}>Copiar link público</button>
         <Link className={buttonClasses.ghost.md} to="/#planos">Ver opções de plano</Link>
-      </> : <button className={buttonClasses.primary.md} type="button" disabled={publish.isPending} onClick={() => publish.mutate()}>{publish.isPending ? "Publicando…" : "Publicar página"}</button>}
+      </> : !data.suspended && <button className={buttonClasses.primary.md} type="button" disabled={publish.isPending} onClick={() => publish.mutate()}>{publish.isPending ? "Publicando…" : "Publicar página"}</button>}
     </div>
     {publish.isError && <p role="alert" className="text-danger">Não foi possível publicar. Tente novamente.</p>}
   </section>;

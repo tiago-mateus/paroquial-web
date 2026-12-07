@@ -1,23 +1,9 @@
 import { ArrowRight } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { capacityLabel, capacityRows, commercialPrice, commercialRequestPath, type CommercialPlan } from "./commercialCatalog";
 import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
 
 const outline = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-control-border bg-surface px-4 py-2 text-center text-sm font-bold text-primary hover:bg-selection";
-const compactPlans = "(width < 64rem)";
-
-function centerPlan(track: HTMLDivElement, planId: string, behavior: ScrollBehavior) {
-  const card = track.querySelector<HTMLElement>(`[data-plan="${planId}"]`);
-  if (!card) return;
-
-  const trackBounds = track.getBoundingClientRect();
-  const cardBounds = card.getBoundingClientRect();
-  track.scrollTo({
-    left: track.scrollLeft + cardBounds.left - trackBounds.left + (cardBounds.width - track.clientWidth) / 2,
-    behavior,
-  });
-}
 
 export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
   plans: readonly CommercialPlan[];
@@ -26,28 +12,6 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
 }) {
   const freePlan = plans.find(plan => plan.id === "free");
   const paidPlans = plans.filter(plan => plan.id !== "free");
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [activePlan, setActivePlan] = useState<CommercialPlan["id"]>("premium");
-
-  useLayoutEffect(() => {
-    const media = window.matchMedia(compactPlans);
-    const showPremium = () => {
-      if (media.matches && trackRef.current) centerPlan(trackRef.current, "premium", "instant");
-    };
-    showPremium();
-    media.addEventListener("change", showPremium);
-    return () => media.removeEventListener("change", showPremium);
-  }, []);
-
-  function updateActivePlan(track: HTMLDivElement) {
-    const middle = track.getBoundingClientRect().left + track.clientWidth / 2;
-    const visible = Array.from(track.children).find(card => {
-      const { left, right } = card.getBoundingClientRect();
-      return left <= middle && middle <= right;
-    });
-    const plan = paidPlans.find(item => item.id === visible?.getAttribute("data-plan"));
-    if (plan) setActivePlan(plan.id);
-  }
 
   return <section id="planos" aria-labelledby="titulo-planos" className="scroll-mt-8 border-y border-line bg-canvas py-16 md:py-24">
     <div className={LANDING_CONTAINER}>
@@ -67,26 +31,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
           {freeAvailable ? "Começar gratuitamente" : "Solicitar o Gratuito"} <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </article>}
-      <div className="mb-2 flex items-center justify-between gap-2 lg:hidden">
-        <p className="m-0 text-sm text-muted">Deslize para ver os planos</p>
-        <div className="flex" role="group" aria-label="Navegar entre os planos pagos">
-          {paidPlans.map(plan => (
-            <button
-              key={plan.id}
-              type="button"
-              className="landing-plan-dot"
-              aria-label={`Mostrar ${plan.name}`}
-              aria-controls="planos-pagos"
-              aria-pressed={activePlan === plan.id}
-              onClick={() => {
-                const track = trackRef.current;
-                if (track) centerPlan(track, plan.id, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
-              }}
-            ><span aria-hidden="true" /></button>
-          ))}
-        </div>
-      </div>
-      <div id="planos-pagos" ref={trackRef} onScroll={event => updateActivePlan(event.currentTarget)} className="landing-paid-plans grid gap-4 lg:grid-cols-3">
+      <div id="planos-pagos" className="grid gap-4 lg:grid-cols-3">
         {paidPlans.map(plan => {
           const monthly = commercialPrice(plan, "monthly");
           const annual = commercialPrice(plan, "annual");

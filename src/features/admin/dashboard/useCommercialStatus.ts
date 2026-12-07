@@ -6,6 +6,7 @@ type Resource = "channels" | "churches" | "events" | "highlights";
 export type CommercialStatus = {
   plan: string;
   published: boolean;
+  suspended?: boolean;
   usage: Record<Resource, number>;
   limits: Record<Resource, number | null>;
 };

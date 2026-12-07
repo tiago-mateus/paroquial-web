@@ -56,6 +56,10 @@ export function LoginPage() {
       setPassword('');
       client.setQueryData(['session'], result);
       await client.invalidateQueries({ queryKey: ['onboarding'] });
+      if (params.get('continuar') === 'gestao' && result.emailVerified) {
+        navigate('/gestao', { replace: true });
+        return;
+      }
       if (result.onboardingRequired || (!launchMode && result.emailVerified === undefined && params.get('continuar') === 'assinatura')) {
         navigate(result.emailVerified !== undefined && result.onboardingRequired ? '/assinar/gratuito' : '/assinar', { replace: true });
         return;

@@ -2,21 +2,20 @@ import "./landing.css";
 import { useEffect } from "react";
 import {
   Church,
+  ArrowUpRight,
+  CalendarDays,
   ExternalLink,
+  Link2,
+  MapPin,
   MessageCircle,
   Plus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  LandingHeroScreenshot,
-  LandingScreenshotShowcase,
-  PublicScreenshotsProvider,
-} from "./LandingProductScreenshots";
 import { useCommercialCatalog } from "./catalog.api";
 import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
-import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
+import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
 
 const questions = [
   [
@@ -54,7 +53,6 @@ export function LandingPage() {
     };
   }, []);
   return (
-    <PublicScreenshotsProvider>
       <div className="landing-theme min-h-dvh overflow-x-clip bg-canvas text-ink">
         <a
           href="#conteudo"
@@ -103,29 +101,44 @@ export function LandingPage() {
           tabIndex={-1}
           className="m-0 max-w-none p-0 focus:outline-none"
         >
-          <section aria-labelledby="apresentacao" className="landing-hero border-b border-line bg-canvas">
-            <div className={`${LANDING_CONTAINER} landing-hero-layout grid min-w-0 gap-12`}>
+          <section aria-labelledby="apresentacao" className="landing-hero">
+            <div className={`${LANDING_CONTAINER} landing-hero-layout`}>
               <div className="landing-hero-copy">
-                <h1 id="apresentacao" className="m-0 max-w-[21ch] text-balance font-display text-[clamp(2.35rem,5.2vw,4.65rem)] font-semibold leading-[1.08] tracking-[-0.04em]">
-                  A comunicação oficial da sua paróquia, em um só lugar
+                <h1 id="apresentacao" className="m-0 max-w-[15ch] font-display text-[clamp(2.75rem,5.4vw,5rem)] font-medium leading-[1.03] tracking-[-0.035em]">
+                  Sua paróquia mais perto da comunidade
                 </h1>
-                <p className="mb-7 mt-6 max-w-[58ch] text-base leading-7 text-muted md:text-lg md:leading-8">
-                  O Paroquial ajuda a PASCOM a divulgar missas, festas e avisos e a reunir horários e canais oficiais em uma página com a identidade da paróquia. Os fiéis consultam pelo celular, direto no navegador.
+                <p className="mb-7 mt-5 max-w-[41ch] text-base leading-7 text-white/85 md:text-lg md:leading-8">
+                  Reúna horários de missas, locais, avisos e canais oficiais na página da sua paróquia. A secretaria atualiza e a comunidade consulta pelo celular.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
-                  {freeAvailable && <Link className={LANDING_PRIMARY + " max-sm:w-full"} to="/assinar/gratuito">
-                    Criar página gratuita
+                  {freeAvailable && <Link className="landing-hero-primary" to="/assinar/gratuito">
+                    Criar página gratuita <ArrowUpRight size={18} aria-hidden="true" />
                   </Link>}
-                  <Link className={(freeAvailable ? "landing-secondary" : LANDING_PRIMARY) + " max-sm:w-full"} to={publicParishPath("home", "sao-jose")}>
+                  <Link className="landing-hero-demo" to={publicParishPath("home", "sao-jose")}>
                     Ver a página de uma paróquia
                   </Link>
-                  <a className="landing-secondary max-sm:w-full" href="#planos">Ver planos</a>
                 </div>
               </div>
-              <LandingHeroScreenshot />
+              <img className="landing-community-photo" src="/marketing/comunidade-paroquial.webp" alt="Ilustração fotográfica de fiéis chegando a uma igreja" width={1200} height={800} fetchPriority="high" />
             </div>
           </section>
-          <div id="recursos"><LandingScreenshotShowcase /></div>
+          <section id="demonstracao" aria-labelledby="titulo-demonstracao" className="landing-section bg-surface">
+            <div className={`${LANDING_CONTAINER} landing-demo-layout`}>
+              <div>
+                <h2 id="titulo-demonstracao" className={LANDING_TITLE + " max-w-[17ch]"}>O que os fiéis precisam encontrar</h2>
+                <p className="mb-0 mt-4 max-w-[45ch] leading-7 text-muted">Explore a paróquia de demonstração e veja como a programação, os locais e os contatos ficam organizados.</p>
+              </div>
+              <ul className="landing-demo-links m-0 list-none divide-y divide-line border-y border-line p-0">
+                {demoDestinations.map(({ icon: Icon, title, description, href, label }) => <li key={title}>
+                  <Link className="landing-demo-link" to={href} aria-label={label}>
+                    <Icon size={24} className="text-primary" aria-hidden="true" />
+                    <span className="min-w-0"><strong className="block text-lg">{title}</strong><span className="block text-sm leading-6 text-muted">{description}</span></span>
+                    <ArrowUpRight size={20} className="text-primary" aria-hidden="true" />
+                  </Link>
+                </li>)}
+              </ul>
+            </div>
+          </section>
           <PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} />
           <section
             id="duvidas"
@@ -208,7 +221,7 @@ export function LandingPage() {
                   >
                     O atendimento será disponibilizado em breve. Enquanto isso,{" "}
                     <a href="#demonstracao" className="font-bold underline">
-                      conheça as telas do aplicativo
+                      explore a paróquia de demonstração
                     </a>
                     .
                   </p>
@@ -237,14 +250,19 @@ export function LandingPage() {
             >
               Planos
             </a>
-            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to="/termos">Termos</Link>
-            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to="/privacidade">Privacidade</Link>
+            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to={freeAvailable ? "/cadastro/termos" : "/termos"}>Termos</Link>
+            <Link className="inline-flex min-h-11 items-center text-sm hover:underline" to={freeAvailable ? "/cadastro/privacidade" : "/privacidade"}>Privacidade</Link>
           </div>
         </footer>
       </div>
-    </PublicScreenshotsProvider>
   );
 }
+
+const demoDestinations = [
+  { icon: CalendarDays, title: "Agenda", description: "Horários de missas, encontros e celebrações.", href: publicParishPath("calendar", "sao-jose") + "?origem=demonstracao", label: "Abrir agenda de demonstração" },
+  { icon: MapPin, title: "Igrejas e capelas", description: "Locais de celebração e como chegar.", href: publicParishPath("churches", "sao-jose"), label: "Abrir mapa de demonstração" },
+  { icon: Link2, title: "Canais oficiais", description: "Contatos e redes reunidos em um único endereço.", href: publicParishPath("links", "sao-jose"), label: "Abrir canais de demonstração" },
+];
 
 function Brand() {
   return (
