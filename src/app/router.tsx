@@ -16,6 +16,7 @@ const PaymentStatusPage = lazy(() => import("../features/subscription/PaymentSta
 const SubscriptionPage = lazy(() => import("../features/subscription/SubscriptionPage").then(m => ({ default: m.SubscriptionPage })));
 const WelcomePage = lazy(() => import("../features/subscription/WelcomePage").then(m => ({ default: m.WelcomePage })));
 const LegalPage = lazy(() => import("../features/subscription/LegalPage").then(m => ({ default: m.LegalPage })));
+const RegistrationLegalPage = lazy(() => import("../features/subscription/LegalPage").then(m => ({ default: m.RegistrationLegalPage })));
 const PasswordRecoveryPage = lazy(() => import("../features/auth/PasswordRecoveryPage").then(m => ({ default: m.PasswordRecoveryPage })));
 const DemoCheckoutPage = lazy(() => import("../features/subscription/DemoCheckoutPage"));
 const AdminRoute = lazy(() => import("../features/admin/AdminLayout").then(m => ({ default: m.AdminRoute })));
@@ -49,6 +50,8 @@ const routes = [
   { path: "/assinatura/confirmacao", element: launchMode ? <Navigate to="/assinar" replace /> : <PaymentStatusPage /> },
   { path: "/termos", element: <LegalPage kind="terms" /> },
   { path: "/privacidade", element: <LegalPage kind="privacy" /> },
+  { path: "/cadastro/termos", element: <RegistrationLegalPage kind="terms" /> },
+  { path: "/cadastro/privacidade", element: <RegistrationLegalPage kind="privacy" /> },
   { path: "/recuperar-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage /> },
   { path: "/redefinir-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),

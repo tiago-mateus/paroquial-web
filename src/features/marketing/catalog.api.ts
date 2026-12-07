@@ -36,6 +36,6 @@ export function useCommercialCatalog() {
   }, []);
   return {
     plans: catalog ? commercialPlans.map(plan => ({ ...plan, ...catalog.plans[plan.id] })) : commercialPlans,
-    freeSignup: catalog?.freeSignup,
+    freeSignup: catalog?.plans.free.availability === "self_service" ? catalog.freeSignup : undefined,
   };
 }
