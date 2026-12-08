@@ -61,6 +61,7 @@ function AnnouncementCarousel({ banners, loading }: { banners: PublicHomeBanner[
   }, [activeIndex, goToSlide, hovered, paused, slides.length]);
 
   const slideLayout = "flex min-w-0 basis-full shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl";
+  const controlClass = "rounded-xl text-primary hover:bg-selection active:bg-selection motion-reduce:transition-none";
 
   const selectSlide = (index: number) => {
     setPaused(true);
@@ -108,20 +109,18 @@ function AnnouncementCarousel({ banners, loading }: { banners: PublicHomeBanner[
         {loading ? <div aria-hidden="true" className={slideLayout}><HighlightSkeletonCard /></div> : null}
       </div>
       {slides.length > 1 ? (
-        <div className="flex min-h-[48px] items-center justify-between gap-1">
-          <button type="button" data-carousel-rotation aria-label={paused ? "Retomar comunicados automáticos" : "Pausar comunicados automáticos"} onClick={() => setPaused((value) => !value)} className="grid h-[48px] w-[44px] shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
-            {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
-          </button>
-          <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="Escolher comunicado">
+        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 rounded-2xl border border-line bg-surface px-1">
+          <IconButton data-carousel-rotation label={paused ? "Retomar comunicados automáticos" : "Pausar comunicados automáticos"} icon={paused ? Play : Pause} iconSize={17} onClick={() => setPaused((value) => !value)} className={controlClass} />
+          <div className="mx-auto flex min-w-0 max-w-full overflow-x-auto px-1 [scrollbar-width:thin]" role="group" aria-label="Escolher comunicado">
             {slides.map((slide, index) => (
-              <button key={slide.id} type="button" aria-label={`Exibir comunicado ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid h-[48px] w-[44px] shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
+              <button key={slide.id} type="button" aria-label={`Exibir comunicado ${index + 1}: ${slide.titulo}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => selectSlide(index)} className="grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-selection/60 active:bg-selection focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none">
                 <span aria-hidden="true" className={`h-1.5 rounded-full transition-colors motion-reduce:transition-none ${index === activeIndex ? "w-4 bg-primary" : "w-1.5 bg-muted"}`} />
               </button>
             ))}
           </div>
-          <div className="flex shrink-0">
-            <IconButton label="Exibir comunicado anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className="h-[48px] w-[44px] transition-colors active:bg-selection motion-reduce:transition-none" />
-            <IconButton label="Exibir próximo comunicado" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className="h-[48px] w-[44px] transition-colors active:bg-selection motion-reduce:transition-none" />
+          <div className="flex shrink-0 items-center border-s border-line ps-1">
+            <IconButton label="Exibir comunicado anterior" onClick={() => selectSlide(activeIndex - 1)} icon={ChevronLeft} tone="primary" className={controlClass} />
+            <IconButton label="Exibir próximo comunicado" onClick={() => selectSlide(activeIndex + 1)} icon={ChevronRight} tone="primary" className={controlClass} />
           </div>
         </div>
       ) : null}

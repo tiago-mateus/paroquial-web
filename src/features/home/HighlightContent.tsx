@@ -7,6 +7,7 @@ import { resolveHighlightBackground } from "./highlightBackground";
 
 /** Shared composition keeps the editor, gallery and published highlight in sync. */
 export function HighlightContent({ banner, variant = "public" }: { banner: PublicHomeBanner; variant?: "public" | "gallery" | "compact" }) {
+  const compact = variant === "compact";
   const href = banner.link?.trim();
   const image = banner.bgImg?.trim();
   const { background, text, shade } = resolveHighlightBackground(banner.bgColor);
@@ -17,10 +18,10 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
   if (visual) {
     const { typography, align, position } = highlightDefaults(visual);
     return <div className="highlight-design flex min-w-0 flex-1 flex-col">
-      <div className="highlight-design__layout" data-banner-model={visual.model} data-photo={Boolean(image)}
+      <div className="highlight-design__layout" data-banner-model={visual.model} data-photo={showImage} data-compact={compact}
         data-typography={typography} data-align={align} data-position={position} style={highlightStyle(visual, showImage)}>
-        {image ? <div className="highlight-design__media" aria-hidden="true">
-          {showImage ? <img key={image} src={image} alt="" decoding="async" onError={() => setFailedImage(image)} /> : null}
+        {showImage ? <div className="highlight-design__media" aria-hidden="true">
+          <img key={image} src={image} alt="" decoding="async" onError={() => setFailedImage(image ?? null)} />
         </div> : null}
         <div className="highlight-design__copy"><div className="flex min-w-0 flex-col">
           <h3 className="highlight-design__title">{banner.titulo}</h3>
@@ -34,8 +35,7 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
     </div>;
   }
 
-  const compact = variant === "compact";
-  const layout = compact ? image ? "min-h-52 justify-end @min-[61rem]:min-h-60" : "justify-center" : "justify-end";
+  const layout = compact ? showImage ? "min-h-48 justify-end @min-[32rem]:min-h-56" : "min-h-36 justify-center" : "justify-end";
   return <div className="@container flex min-w-0 flex-1 flex-col"><div className={`relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-primary ${layout} ${image && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background, color: text }}>
     {showImage ? <img key={image} src={image} alt="" onError={() => setFailedImage(image ?? null)} className="absolute inset-0 h-full w-full object-cover" /> : null}
     <div className={`relative isolate min-w-0 p-4 ${showImage ? "mt-auto" : ""}`}>

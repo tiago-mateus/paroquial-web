@@ -15,6 +15,9 @@
   color: var(--highlight-ink);
 }
 
+.highlight-design__layout[data-compact="true"] { min-height: 12rem; }
+.highlight-design__layout[data-compact="true"][data-photo="false"] { min-height: 9rem; }
+
 .highlight-design__copy {
   position: relative;
   display: flex;
@@ -241,6 +244,8 @@
 }
 
 @container (min-width: 32rem) {
+  .highlight-design__layout[data-compact="true"] { min-height: 14rem; }
+  .highlight-design__layout[data-compact="true"][data-photo="false"] { min-height: 10rem; }
   [data-banner-model="cinematic"] .highlight-design__copy { width: 58%; }
   .highlight-design__layout { min-height: 15rem; }
 
