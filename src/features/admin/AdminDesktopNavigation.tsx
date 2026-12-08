@@ -1,22 +1,18 @@
-import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { launchMode } from "../../shared/launchMode";
-import { Church, CreditCard, ExternalLink, Sparkles } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Church, CreditCard, Sparkles } from 'lucide-react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { adminNavigation } from './adminNavigation';
 
 /** Persistent desktop sidebar. The existing bottom navigation serves mobile. */
-export function AdminDesktopNavigation({ accountActions, parishName }: { accountActions?: ReactNode; parishName?: string }) {
+export function AdminDesktopNavigation() {
   const { tenantSlug = '' } = useParams();
   const base = `/${tenantSlug}/admin`;
   const linkStyle = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-selection font-semibold text-primary' : 'text-muted hover:bg-selection/60 hover:text-ink'}`;
 
   return <aside aria-label="Menu administrativo" className="fixed inset-y-0 left-0 z-40 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-line bg-surface lg:flex">
-    <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-10 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-white">Pular para o conteúdo</a>
     <div className="flex min-h-16 shrink-0 flex-col items-start justify-center border-b border-line px-6">
       <Link to={base} aria-label="Paroquial, painel administrativo" className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tight text-primary"><Church size={25} aria-hidden="true" />paroquial.</Link>
-      {parishName && <p className="mb-3 mt-0 line-clamp-2 text-sm font-semibold text-muted [overflow-wrap:anywhere]">{parishName}</p>}
     </div>
     <nav aria-label="Navegação administrativa desktop" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin] xl:p-4">
       <ul className="m-0 grid list-none gap-3 p-0">
@@ -30,9 +26,5 @@ export function AdminDesktopNavigation({ accountActions, parishName }: { account
         <NavLink to={`${base}/assinatura`} className={linkStyle}><CreditCard size={20} className="shrink-0" aria-hidden="true" />Minha assinatura</NavLink>
       </div> : null}
     </nav>
-    <div className="grid shrink-0 gap-1 border-t border-line p-3 xl:p-4">
-      <Link to={publicParishRootPath(tenantSlug)} className="inline-flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection">Ver site público<ExternalLink size={18} aria-hidden="true" /></Link>
-      {accountActions}
-    </div>
   </aside>;
 }

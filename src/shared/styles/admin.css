@@ -15,7 +15,7 @@
     --admin-warning: var(--color-warning);
     --admin-space: .5rem;
     --admin-radius: .75rem;
-    --admin-header-offset: 0px;
+    --admin-header-offset: 4rem;
     --admin-sidebar-width: 0px;
     --admin-nav-offset: calc(4.5rem + env(safe-area-inset-bottom, 0px));
     --admin-fab-size: 3.5rem;
@@ -23,12 +23,6 @@
     --admin-fab-reserve: calc(var(--admin-fab-size) + 2 * var(--admin-fab-gap));
     --admin-save-reserve: 10rem;
     @apply font-sans text-base leading-normal text-ink;
-  }
-
-  @media (max-width: 63.999rem) {
-    .admin-workspace {
-      --admin-header-offset: 45px;
-    }
   }
 
   @media (min-width: 64rem) {
