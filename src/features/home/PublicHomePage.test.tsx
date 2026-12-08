@@ -50,7 +50,7 @@ describe("PublicHomePage", () => {
     )));
     renderHome("/sao-jose");
     const events = await screen.findByRole("list", { name: "Eventos de hoje" });
-    const links = within(events).getAllByRole("link", { name: /18:00.*Próximo horário/ });
+    const links = within(events).getAllByRole("link", { name: /18:00.*A seguir/ });
     expect(links).toHaveLength(2);
     for (const link of links) expect(link).toHaveAttribute("href", "/calendario/sao-jose?date=2026-12-03");
   });

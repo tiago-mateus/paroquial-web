@@ -89,7 +89,7 @@ export function formatMonth(date: Date) {
 export function formatSelectedDate(date: Date) {
   const value = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
-    day: "2-digit",
+    day: "numeric",
     month: "long",
   })
     .format(date)

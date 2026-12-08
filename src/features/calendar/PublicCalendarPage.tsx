@@ -117,17 +117,17 @@ export function PublicCalendarPage() {
   const isTodaySelected = isSameDay(selectedDate, today);
 
   return (
-    <main className="min-h-dvh max-w-none bg-canvas p-0 text-ink">
+    <main className="max-w-none bg-canvas p-0 text-ink">
       <h1 className="sr-only">Agenda</h1>
-      <div className="mx-auto grid max-w-6xl items-start gap-4 px-3 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
+      <div className="mx-auto grid max-w-6xl items-start gap-3 px-3 pt-3 pb-4 sm:px-6 sm:pt-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
         <section className="min-w-0 lg:col-start-2 lg:row-start-1" aria-label="Navegação da agenda">
           <PublicDatePicker tenantSlug={tenantSlug} today={today} selectedDate={selectedDate} displayedDate={displayedDate} onSelectDate={selectDate} onNavigateDate={(date) => setCalendarCursor({ selectedKey, date })} />
         </section>
 
         <section className="grid min-w-0 gap-2 lg:col-start-1 lg:row-start-1" aria-labelledby="selected-date-title">
-          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line pb-1 sm:pb-2">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line sm:pb-2">
             <h2 ref={dayHeading} id="selected-date-title" tabIndex={-1} className="col-span-2 m-0 scroll-mt-5 font-display text-[1.375rem] font-medium leading-tight text-ink [overflow-wrap:anywhere] sm:col-span-1 sm:text-3xl">{formatSelectedDate(selectedDate)}</h2>
-            <p className="col-start-1 row-start-2 m-0 grid min-h-11 content-center text-sm text-muted sm:min-h-6" aria-live="polite">{(isTodaySelected ? "Hoje · " : "") + daySummary}</p>
+            <p className="col-start-1 row-start-2 m-0 text-sm leading-6 text-muted" aria-live="polite">{(isTodaySelected ? "Hoje · " : "") + daySummary}</p>
             {eventsQuery.isSuccess && !eventsQuery.isPlaceholderData && (types.length > 1 || locations.length > 1) ? (
               <button ref={filterTrigger} type="button" aria-expanded={filtersOpen} aria-controls="agenda-filters" onClick={() => setFiltersOpen(open => !open)} className={`${buttonClasses.ghost.md} col-start-2 row-start-2 justify-self-end px-2.5 sm:row-span-2 sm:row-start-1 ${filtered ? "bg-selection" : ""}`}>
                 <SlidersHorizontal size={16} aria-hidden="true" />{filtered ? "Filtros ativos" : "Filtrar"}

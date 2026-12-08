@@ -33,7 +33,7 @@ describe("PublicCalendarPage", () => {
     renderCalendar();
 
     expect(await screen.findByRole("heading", { name: "Agenda", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: /\d{2} de/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /\d{1,2} de/ })).toBeInTheDocument();
 
     const events = await screen.findAllByRole("button", { name: /Santa Missa|Terço dos Homens/i });
     fireEvent.click(events[0]);
@@ -68,7 +68,7 @@ describe("PublicCalendarPage", () => {
     expect(screen.getByRole("grid", { name: "Calendário mensal" })).toBeInTheDocument();
   });
 
-  it("mostra até três pontos e conta apenas os eventos que excedem esse limite", async () => {
+  it("mostra um ponto por dia com eventos e mantém a contagem acessível", async () => {
     serveEvents([
       occurrence("Missa de terça", "18:00", { start: "2026-12-01T18:00:00" }),
       occurrence("Missa de quarta", "18:00", { start: "2026-12-02T18:00:00" }),
@@ -84,26 +84,41 @@ describe("PublicCalendarPage", () => {
     for (const [day, total] of [[30, 0], [1, 1], [2, 2], [3, 3], [4, 6]]) {
       const date = day === 30 ? "30 de novembro de 2026" : `${day} de dezembro de 2026`;
       const button = week.getByRole("button", { name: new RegExp(`${date},.*${total ? `${total} eventos?` : "sem eventos"}$`) });
-      expect(button.querySelectorAll(".rounded-full")).toHaveLength(Math.min(total, 3));
-      if (total > 3) expect(button).toHaveTextContent(`+${total - 3}`);
-      else expect(button).not.toHaveTextContent("+");
+      expect(button.querySelectorAll(".rounded-full")).toHaveLength(Number(total > 0));
+      expect(button).not.toHaveTextContent("+");
     }
   });
 
   it("dá o mesmo destaque ao próximo horário e identifica eventos em andamento e encerrados", async () => {
     vi.setSystemTime(new Date("2026-12-03T20:30:00Z"));
     serveEvents([
-      occurrence("Em andamento", "17:00", { end: "2026-12-03T18:00:00" }),
+      occurrence("Celebração", "17:00", { end: "2026-12-03T18:00:00" }),
       occurrence("Missa na matriz", "18:00"),
       occurrence("Missa na capela", "21:00", { start: "2026-12-03T21:00:00Z" }),
       occurrence("Adoração", "19:00"),
       occurrence("Oração da tarde", "16:00"),
     ]);
     renderCalendar("2026-12-03");
-    expect(await screen.findByRole("button", { name: /Em andamento.*Acontecendo agora/ })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Missa.*Próximo horário/ })).toHaveLength(2);
+    expect(await screen.findByRole("button", { name: /Celebração.*Em andamento/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Missa.*A seguir/ })).toHaveLength(2);
     expect(screen.getByRole("button", { name: /Oração da tarde.*Encerrado/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Adoração/ })).not.toHaveTextContent(/Próximo horário/);
+    expect(screen.getByRole("button", { name: /Adoração/ })).not.toHaveTextContent(/A seguir/);
+  });
+
+  it("apresenta eventos de dia inteiro sem status de andamento e preserva horários reais à meia-noite", async () => {
+    vi.setSystemTime(new Date("2026-12-03T20:30:00Z"));
+    serveEvents([
+      occurrence("Festa", "00:00", { end: "2026-12-04T00:00:00" }),
+      occurrence("Vigília", "00:00", { end: "2026-12-03T01:00:00" }),
+      occurrence("Missa", "18:00", { end: "2026-12-03T18:00:00" }),
+    ]);
+    renderCalendar("2026-12-03");
+    const festa = await screen.findByRole("button", { name: /Dia inteiro.*Festa/ });
+    expect(festa).not.toHaveTextContent("Em andamento");
+    expect(screen.getByRole("button", { name: /00:00.*Vigília.*Encerrado/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Missa.*A seguir/ })).toBeInTheDocument();
+    fireEvent.click(festa);
+    expect(within(screen.getByRole("dialog")).getByText("Dia inteiro")).toBeInTheDocument();
   });
 
   it("combina tipo e local e restaura o foco ao limpar um resultado vazio", async () => {
@@ -129,8 +144,8 @@ describe("PublicCalendarPage", () => {
     serveEvents([occurrence("Santa Missa", "18:00")]);
     renderCalendar("2026-12-02");
     expect(await screen.findByText("Sem eventos neste dia")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /Próxima data com eventos.*03 de dezembro/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /02 de dezembro/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Próxima data com eventos.*3 de dezembro/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /2 de dezembro/ })).toBeInTheDocument();
   });
 
   it("muda de semana com o teclado na virada do ano e só seleciona ao confirmar", () => {
@@ -172,8 +187,8 @@ describe("PublicCalendarPage", () => {
     expect(within(screen.getByRole("button", { name: /Missa de fim de ano/ })).getByText("20:00")).toBeInTheDocument();
     expect(screen.queryByText("Encerrado", { exact: true })).not.toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("button", { name: /Próxima data com eventos.*01 de janeiro/ }));
-    expect(screen.getByRole("heading", { name: /01 de janeiro/ })).toHaveFocus();
+    fireEvent.click(await screen.findByRole("button", { name: /Próxima data com eventos.*1 de janeiro/ }));
+    expect(screen.getByRole("heading", { name: /1 de janeiro/ })).toHaveFocus();
     expect(within(await screen.findByRole("button", { name: /Missa de ano novo/ })).getByText("23:00")).toBeInTheDocument();
   });
 });
