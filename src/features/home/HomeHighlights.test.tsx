@@ -27,11 +27,11 @@ describe("HomeHighlights", () => {
   it("mantém a liturgia fora da rotação e limita os controles aos comunicados", () => {
     renderHighlights();
     const carousel = screen.getByRole("region", { name: "Comunicados da comunidade" });
-    expect(within(carousel).queryByRole("link", { name: /Acompanhar liturgia/ })).not.toBeInTheDocument();
+    expect(within(carousel).queryByRole("link", { name: /Acompanhar Liturgia diária/ })).not.toBeInTheDocument();
     expectActive(1, "Festa do Padroeiro");
     act(() => vi.advanceTimersByTime(6000));
     expectActive(2, "Campanha do Agasalho");
-    expect(screen.getByRole("link", { name: /Acompanhar liturgia, Lucas 21,29-33/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Acompanhar Liturgia diária, Evangelho do dia · Lucas 21,29-33/ })).toBeVisible();
     act(() => vi.advanceTimersByTime(6000));
     expectActive(1, "Festa do Padroeiro");
   });
@@ -68,11 +68,13 @@ describe("HomeHighlights", () => {
   });
   it("usa um único link com referência e semana litúrgica", () => {
     render(<HomeHighlights banners={[]} includeLiturgy reading={reading} />);
-    const link = screen.getByRole("link", { name: /Acompanhar liturgia/ });
+    const link = screen.getByRole("link", { name: /Acompanhar Liturgia diária/ });
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(link).toHaveAttribute("target", "_blank");
-    expect(within(link).getByText("Lucas 21,29-33")).toBeInTheDocument();
+    expect(within(link).getByRole("heading", { name: "Liturgia diária" })).toBeInTheDocument();
+    expect(link).toHaveAccessibleName(/Evangelho do dia · Lucas 21,29-33/);
+    expect(within(link).getByText("Evangelho do dia · Lucas 21,29-33")).toBeInTheDocument();
     expect(within(link).getByText("34ª Semana do Tempo Comum")).toBeInTheDocument();
     expect(within(link).queryByText("Leitura completa na CNBB")).not.toBeInTheDocument();
     expect(within(link).queryByText(reading.trecho, { exact: false })).not.toBeInTheDocument();
@@ -81,7 +83,7 @@ describe("HomeHighlights", () => {
   });
   it("destaca apenas a referência quando não há trecho e usa a cor da celebração", () => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy reading={{ ...reading, trecho: undefined, cor: "Branco" }} />);
-    expect(screen.getByText("Lucas 21,29-33")).toBeInTheDocument();
+    expect(screen.getByText("Evangelho do dia · Lucas 21,29-33")).toBeInTheDocument();
     expect(container.querySelector("blockquote")).toBeNull();
     expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "branco");
   });
@@ -93,9 +95,9 @@ describe("HomeHighlights", () => {
   it.each(["loading", "error", "ready"] as const)("trata %s sem leitura e preserva acesso à CNBB", status => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy readingStatus={status} />);
     expect(screen.getByRole("status")).toHaveTextContent(status === "loading" ? "Carregando" : status === "error" ? "Liturgia indisponível" : "ainda não disponível");
-    const link = screen.getByRole("link", { name: status === "loading" ? /Acompanhar liturgia/ : /Consultar liturgia na CNBB/ });
+    const link = screen.getByRole("link", { name: status === "loading" ? /Acompanhar Liturgia diária/ : /Liturgia diária, consultar na CNBB/ });
     expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
-    if (status !== "loading") expect(within(link).getByRole("heading")).toHaveTextContent("Consultar liturgia na CNBB");
+    expect(within(link).getByRole("heading", { name: "Liturgia diária" })).toBeInTheDocument();
     expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "neutro");
   });
 });

@@ -20,6 +20,7 @@ export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalRead
   const reference = status === "ready" && reading?.referencia?.trim() ? gospelReference(reading.referencia) : undefined;
   const color = reference ? reading?.cor?.trim().toLocaleLowerCase("pt-BR") : "neutro";
   const celebration = reference ? celebrationLabel(reading?.liturgia) : undefined;
+  const gospelLabel = reference ? `Evangelho do dia · ${reference}` : undefined;
   const unavailable = !reference && status !== "loading";
   const message = status === "loading" ? "Carregando a liturgia de hoje…"
     : status === "error" ? "Liturgia indisponível no momento" : "Leitura de hoje ainda não disponível";
@@ -31,12 +32,13 @@ export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalRead
         href="https://liturgiadiaria.edicoescnbb.com.br"
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={unavailable ? "Consultar liturgia na CNBB (abre em nova aba)" : `Acompanhar liturgia${reference ? `, ${reference}` : ""}, na CNBB (abre em nova aba)`}
+        aria-label={unavailable ? "Liturgia diária, consultar na CNBB (abre em nova aba)" : `Acompanhar Liturgia diária${gospelLabel ? `, ${gospelLabel}` : ""}, na CNBB (abre em nova aba)`}
         aria-describedby={celebration ? descriptionId : undefined}
       >
         <span className="daily-liturgy__icon" aria-hidden="true"><BookOpen size={19} strokeWidth={1.75} /></span>
         <div className="daily-liturgy__copy">
-          <h3 className="daily-liturgy__title">{reference ?? (unavailable ? "Consultar liturgia na CNBB" : "Liturgia diária")}</h3>
+          <h3 className="daily-liturgy__title">Liturgia diária</h3>
+          {gospelLabel ? <p className="daily-liturgy__detail">{gospelLabel}</p> : null}
           {celebration ? (
             <p id={descriptionId} className="daily-liturgy__detail">{celebration}</p>
           ) : !reference ? (

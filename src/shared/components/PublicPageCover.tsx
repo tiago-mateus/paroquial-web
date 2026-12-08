@@ -24,7 +24,7 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
   const imageUrl = resolveParishCover({ headerConfig, fallbackImageUrl });
   const imageOpacity = Math.min(1, Math.max(0, headerConfig?.imageOpacity ?? 1));
   const size = variant === "home"
-    ? preview ? "min-h-72 p-5" : imageUrl ? "min-h-60 p-5 sm:min-h-68 sm:p-7 lg:p-8" : "p-5 sm:p-7 lg:p-8"
+    ? preview ? "min-h-72 p-5" : imageUrl ? "min-h-52 p-4 sm:min-h-68 sm:p-7 lg:p-8" : "p-4 sm:p-7 lg:p-8"
     : "min-h-40 p-5 sm:min-h-64 sm:p-8 lg:p-10 text-md";
 
   return (
@@ -41,9 +41,9 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
           overlayClassName={variant === "home" ? "bg-[linear-gradient(90deg,rgb(22_59_49/0.45),transparent_85%),linear-gradient(180deg,transparent_25%,var(--color-ink)_100%)]" : "bg-[linear-gradient(180deg,transparent_25%,var(--color-ink)_100%)]"}
         /> : null}
         <div className="relative min-w-0">
-          <Title id={titleId} className={classNames("m-0 break-words font-display font-medium leading-[1.08] tracking-tight text-balance", preview ? "text-[32px]" : "max-w-[19ch] text-[30px] sm:text-[44px] lg:text-[54px]", variant === "home" ? "text-[36px]" : "text-md")}>{title}</Title>
+          <Title id={titleId} className={classNames("m-0 break-words font-display font-medium leading-[1.08] tracking-tight text-balance", preview ? "text-[32px]" : "max-w-[19ch] sm:text-[44px] lg:text-[54px]", variant === "home" ? "text-[32px]" : "text-md")}>{title}</Title>
           {description ? <p className="mb-0 mt-3 max-w-2xl text-base leading-6 text-surface [overflow-wrap:anywhere]">{description}</p> : null}
-          {cityLabel?.trim() ? <p className="mb-0 mt-3 flex min-w-0 items-start gap-1.5 text-sm font-medium leading-5 text-white"><MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{cityLabel.trim()}</span></p> : null}
+          {cityLabel?.trim() ? <p className={classNames("mb-0 flex min-w-0 items-start gap-1.5 text-sm font-medium leading-5 text-white", variant === "home" && !preview ? "mt-2 sm:mt-3" : "mt-3")}><MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{cityLabel.trim()}</span></p> : null}
           {children}
         </div>
       </div>

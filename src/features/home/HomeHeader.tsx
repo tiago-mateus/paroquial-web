@@ -56,7 +56,7 @@ type HomeAction = {
 };
 
 const actionCardBaseClass = (preview: boolean) =>
-  `grid min-h-[70px] min-w-0 grid-cols-[1.125rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-3 text-left transition-colors duration-200 ${preview ? "" : "sm:px-4"}`;
+  `grid min-w-0 grid-cols-[1.125rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-3 text-left transition-colors duration-200 ${preview ? "min-h-[70px]" : "min-h-16 sm:min-h-[70px] sm:px-4"}`;
 
 export function HomeHeader({
   tenantName,
@@ -99,7 +99,7 @@ export function HomeHeader({
   if (!compact) {
     return (
       <PublicPageCover titleAs={preview ? "span" : "h1"} title={preview && onPreviewEdit ? <button type="button" onClick={() => onPreviewEdit('identity')} className="min-h-16 text-left text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-surface" aria-label="Editar nome da paróquia">{tenantName}</button> : tenantName} cityLabel={cidade} headerConfig={headerConfig} fallbackImageUrl={fallbackImageUrl} variant="home" preview={preview}>
-        <div className="mt-5 grid grid-cols-2 gap-3 md:max-w-xl">
+        <div className={classNames("grid grid-cols-2 gap-3 md:max-w-xl", preview ? "mt-5" : "mt-3 sm:mt-5")}>
           <SecretaryAction action={secretariaAction} preview={preview} onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('secretary') : undefined} />
           <ConfessionAction action={confessionAction} schedule={confessionSchedule} preview={preview} appearance="light" onPreviewEdit={onPreviewEdit ? () => onPreviewEdit('confessions') : undefined} />
         </div>
