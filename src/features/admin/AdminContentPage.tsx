@@ -11,6 +11,7 @@ import { ArrowUp, ArrowDown } from "lucide-react";
 import { useDragReorder } from "./useDragReorder";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { bannerArtworkTypes, isBannerArtwork, uploadBannerArtwork } from "../../shared/api/bannerArtwork";
 import { createTenantBanner, deleteTenantBanner, getTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
 import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
@@ -166,6 +167,10 @@ export function AdminHighlightsPage() {
   const orderChanged = Boolean(orderDraft?.some((banner, index) => banner.id !== banners[index]?.id));
   const [deleteItem, setDeleteItem] = useState<PublicHomeBanner | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["banners", tenantSlug] });
+  const artworkUpload = useMutation({
+    mutationFn: (file: File) => uploadBannerArtwork(tenantSlug, file),
+    onSuccess: (url) => setForm(current => ({ ...current, bgImg: url })),
+  });
   const createMutation = useMutation({ mutationFn: (input: UpsertBannerRequest) => createTenantBanner(tenantSlug, input), onSuccess: refresh });
   const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertBannerRequest }) => updateTenantBanner(tenantSlug, id, input), onSuccess: refresh });
   const deleteMutation = useMutation({ mutationFn: (id: string) => deleteTenantBanner(tenantSlug, id), onSuccess: refresh });
@@ -181,7 +186,7 @@ export function AdminHighlightsPage() {
     onSettled: refresh,
   });
   const pending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
-  function openEditor(item?: PublicHomeBanner) { setOrderDraft(null); const next = item ? bannerRequest(item, item.order ?? 0) : { ...emptyBanner, order: Math.max(-1, ...banners.map(banner => banner.order ?? 0)) + 1 }; createMutation.reset(); updateMutation.reset(); deleteMutation.reset(); reorderMutation.reset(); setForm(next); setInitialForm(next); setEditor(item ?? "new"); }
+  function openEditor(item?: PublicHomeBanner) { artworkUpload.reset(); setOrderDraft(null); const next = item ? bannerRequest(item, item.order ?? 0) : { ...emptyBanner, order: Math.max(-1, ...banners.map(banner => banner.order ?? 0)) + 1 }; createMutation.reset(); updateMutation.reset(); deleteMutation.reset(); reorderMutation.reset(); setForm(next); setInitialForm(next); setEditor(item ?? "new"); }
   useEffect(() => {
     const highlight = params.get("highlight");
     if (!query.isSuccess || (params.get("action") !== "new" && !highlight)) return;
@@ -199,7 +204,7 @@ export function AdminHighlightsPage() {
     }
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams, query.isSuccess, banners, blocked, canCreate]);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null || getBannerUrlError(form.link) || getBannerUrlError(form.bgImg)) return; if (editor === "new") await createMutation.mutateAsync(form); else await updateMutation.mutateAsync({ id: editor.id, input: form }); setEditor(null); toast.success(editor === "new" ? "Destaque publicado" : "Destaque atualizado"); }
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null || artworkUpload.isPending || getBannerUrlError(form.link) || getBannerUrlError(form.bgImg)) return; if (editor === "new") await createMutation.mutateAsync(form); else await updateMutation.mutateAsync({ id: editor.id, input: form }); setEditor(null); toast.success(editor === "new" ? "Destaque publicado" : "Destaque atualizado"); }
   async function confirmDelete() { if (!deleteItem) return; await deleteMutation.mutateAsync(deleteItem.id); setDeleteItem(null); setEditor(null); toast.success("Destaque excluído"); }
   const busy = pending || reorderMutation.isPending;
   function reorder(from: number, to: number) {
@@ -247,7 +252,9 @@ export function AdminHighlightsPage() {
         {organizing ? <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p> : null}
       </section>
     </AdminPageContent>
-    <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields form={form} onChange={setForm} /></AdminFormDialog>
+    <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending || artworkUpload.isPending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields form={form} onChange={setForm}
+      artworkPending={artworkUpload.isPending} artworkError={artworkUpload.error?.message}
+      onUploadArtwork={artworkUpload.mutate} onResetArtwork={artworkUpload.reset} /></AdminFormDialog>
     <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir destaque?" description={deleteItem ? `“${deleteItem.titulo}” deixará de aparecer na página inicial.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
   </AdminPage>;
 }
@@ -508,7 +515,15 @@ function CharCounter({ value, max }: { value: number; max: number }) {
   return <span className={`text-sm font-semibold tabular-nums ${over ? "text-danger" : value > max * 0.85 ? "text-warning" : "text-muted"}`}>{value}/{max}</span>;
 }
 
-function BannerFields({ form, onChange }: { form: UpsertBannerRequest; onChange: (form: UpsertBannerRequest) => void }) {
+function BannerFields({ form, onChange, artworkPending, artworkError, onUploadArtwork, onResetArtwork }: {
+  form: UpsertBannerRequest;
+  onChange: (form: UpsertBannerRequest) => void;
+  artworkPending: boolean;
+  artworkError?: string;
+  onUploadArtwork: (file: File) => void;
+  onResetArtwork: () => void;
+}) {
+  const artwork = isBannerArtwork(form.bgImg);
   const linkError = getBannerUrlError(form.link);
   const imageError = getBannerUrlError(form.bgImg);
   const previewRef = useRef<HTMLHeadingElement>(null);
@@ -545,6 +560,28 @@ function BannerFields({ form, onChange }: { form: UpsertBannerRequest; onChange:
       </section>
       <section aria-labelledby="banner-appearance-title" className="grid gap-4">
         <h3 id="banner-appearance-title" className="m-0 text-base font-semibold">Aparência</h3>
+        <div className="grid gap-2 rounded-xl border border-line p-3">
+          <label className={labelClassName}>
+            {artwork ? "Substituir arte pronta" : "Enviar arte pronta"}
+            <input type="file" accept={bannerArtworkTypes.join(",")} disabled={artworkPending}
+              aria-describedby="banner-artwork-help"
+              className={`${fieldClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-selection file:px-3 file:py-1.5 file:font-semibold file:text-primary`}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) onUploadArtwork(file);
+              }} />
+          </label>
+          <p id="banner-artwork-help" className="m-0 text-sm text-muted">
+            Recomendamos <strong className="font-semibold text-ink">1200 × 675 px (16:9)</strong>. Outras proporções são aceitas e a arte aparece inteira.
+            Arquivos JPG, PNG ou WebP de até 4 MB. Inclua na mensagem as informações essenciais da imagem.
+          </p>
+          {artworkPending ? <p role="status" className="m-0 text-sm text-muted">Enviando arte…</p> : null}
+          {artworkError ? <p role="alert" className="m-0 text-sm font-semibold text-danger">{artworkError}</p> : null}
+          {artwork ? <button type="button" disabled={artworkPending} className="min-h-11 w-fit rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
+            onClick={() => { onResetArtwork(); onChange({ ...form, bgImg: "" }); }}>Remover arte pronta</button> : null}
+        </div>
+        {!artwork ? <>
         <label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.bgImg ?? ""} onChange={(event) => onChange({ ...form, bgImg: event.target.value })} aria-invalid={Boolean(imageError)} aria-describedby={imageError ? "banner-image-error" : "banner-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />{imageError ? <span id="banner-image-error" className="mt-1.5 block text-sm font-semibold text-danger">{imageError}</span> : <span id="banner-image-help" className="mt-1.5 block text-sm leading-5 text-muted">Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.</span>}</label>
         <BannerVisualEditor visual={supportedHighlightVisual(form.visual)} image={preview.bgImg}
           onChange={(visual) => onChange({ ...form, visual })} legacyColors={<>
@@ -569,6 +606,7 @@ function BannerFields({ form, onChange }: { form: UpsertBannerRequest; onChange:
         </div>
       </details>
         </>} />
+        </> : null}
       </section>
     </div>
     <BannerPreview banner={preview} titleRef={previewRef} />

@@ -5,12 +5,13 @@ import process from "node:process";
 import { Readable } from "node:stream";
 import { getResponse } from "msw";
 import launchSession from "./api/launch-session.js";
+import bannerArtwork from "./api/banner-artwork";
 import parishTheme from "./api/parish-theme";
 import { isLaunchMockRequest } from "./src/shared/lib/needsLaunchMocks";
 
 function localLaunchSession(): Plugin {
   const install: NonNullable<Plugin["configureServer"]> = server => {
-    for (const [path, handler] of Object.entries({ "/api/launch-session": launchSession, "/api/parish-theme": parishTheme })) {
+    for (const [path, handler] of Object.entries({ "/api/launch-session": launchSession, "/api/parish-theme": parishTheme, "/api/banner-artwork": bannerArtwork })) {
       server.middlewares.use(path, async (req, res, next) => {
         try {
           const search = new URL(req.url ?? "/", "http://localhost").search;

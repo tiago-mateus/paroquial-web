@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { isBannerArtwork } from "../../shared/api/bannerArtwork";
 import { useState } from "react";
 import type { PublicHomeBanner } from "../../shared/api/banners";
 import { highlightDefaults, highlightStyle, supportedHighlightVisual } from "./highlightDesign";
@@ -13,6 +14,22 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
   const { background, text, shade } = resolveHighlightBackground(banner.bgColor);
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const showImage = Boolean(image && image !== failedImage);
+
+  if (isBannerArtwork(image)) {
+    return <div className="flex min-w-0 flex-1 flex-col bg-selection text-ink">
+      {showImage ? <img key={image} src={image} alt="" decoding="async" onError={() => setFailedImage(image ?? null)}
+        className="block max-h-[min(65svh,32rem)] w-full object-contain" /> : null}
+      <div className="min-w-0 p-4 [overflow-wrap:anywhere]">
+        <h3 className="m-0 font-display text-xl font-semibold leading-tight">{banner.titulo}</h3>
+        {banner.mensagem ? <p className="mb-0 mt-1 whitespace-pre-line text-sm leading-5 text-muted">{banner.mensagem}</p> : null}
+        {href && variant !== "gallery" ? <a href={href} target="_blank" rel="noopener noreferrer"
+          aria-label={`Saiba mais sobre ${banner.titulo} (abre em nova aba)`}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+          Saiba mais<ArrowUpRight size={15} aria-hidden="true" />
+        </a> : null}
+      </div>
+    </div>;
+  }
 
   const visual = supportedHighlightVisual(banner.visual);
   if (visual) {
