@@ -1,5 +1,5 @@
 import "./landing.css";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Church,
   ArrowUpRight,
@@ -8,6 +8,7 @@ import {
   Link2,
   MapPin,
   MessageCircle,
+  Play,
   Plus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -16,6 +17,9 @@ import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
+
+const itaitingaHome = publicParishPath("home", "paroquiaitaitinga");
+const itaitingaAgenda = publicParishPath("calendar", "paroquiaitaitinga");
 
 const questions = [
   [
@@ -104,30 +108,61 @@ export function LandingPage() {
           <section aria-labelledby="apresentacao" className="landing-hero">
             <div className={`${LANDING_CONTAINER} landing-hero-layout`}>
               <div className="landing-hero-copy">
-                <h1 id="apresentacao" className="m-0 max-w-[15ch] font-display text-[clamp(2.75rem,5.4vw,5rem)] font-medium leading-[1.03] tracking-[-0.035em]">
-                  Sua paróquia mais perto da comunidade
+                <h1 id="apresentacao" className="landing-hero-title">
+                  A agenda, os avisos e os canais da paróquia em um só endereço
                 </h1>
-                <p className="mb-7 mt-5 max-w-[41ch] text-base leading-7 text-white/85 md:text-lg md:leading-8">
-                  Reúna horários de missas, locais, avisos e canais oficiais na página da sua paróquia. A secretaria atualiza e a comunidade consulta pelo celular.
+                <p className="mb-5 mt-4 max-w-[42ch] text-base leading-7 text-muted md:mb-7 md:mt-5 md:text-lg md:leading-8">
+                  A equipe publica horários de missas, avisos e contatos. A comunidade consulta pelo celular, sem instalar aplicativo.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   {freeAvailable && <Link className="landing-hero-primary" to="/assinar/gratuito">
                     Criar página gratuita <ArrowUpRight size={18} aria-hidden="true" />
                   </Link>}
-                  <Link className="landing-hero-demo" to={publicParishPath("home", "sao-jose")}>
-                    Ver a página de uma paróquia
+                  <Link className="landing-hero-demo" to={itaitingaHome}>
+                    Ver uma paróquia funcionando <ArrowUpRight size={17} aria-hidden="true" />
                   </Link>
                 </div>
               </div>
-              <img className="landing-community-photo" src="/marketing/comunidade-paroquial.webp" alt="Ilustração fotográfica de fiéis chegando a uma igreja" width={1200} height={800} fetchPriority="high" />
+              <figure className="landing-hero-example m-0 min-w-0">
+                <div className="landing-hero-stage">
+                  <div className="landing-agenda-device">
+                    <img src="/marketing/screenshots/itaitinga-agenda.jpg" width={390} height={590} fetchPriority="high" alt="Tela da Agenda de Itaitinga com o calendário e a programação de 9 de dezembro" />
+                  </div>
+                  <div className="landing-event-example">
+                    <span className="landing-event-icon" aria-hidden="true"><CalendarDays size={20} /></span>
+                    <div className="min-w-0">
+                      <p className="m-0 text-sm font-bold text-ink">Novenário de Santa Luzia</p>
+                      <p className="m-0 mt-1 text-xs leading-5 text-muted"><span className="font-bold tabular-nums text-primary">19h</span> · Parque Santo Antônio</p>
+                    </div>
+                  </div>
+                </div>
+                <figcaption className="mt-4 text-sm font-medium text-muted">Paróquia Santo Antônio de Pádua · Itaitinga, CE</figcaption>
+              </figure>
             </div>
           </section>
           <section id="demonstracao" aria-labelledby="titulo-demonstracao" className="landing-section bg-surface">
-            <div className={`${LANDING_CONTAINER} landing-demo-layout`}>
-              <div>
-                <h2 id="titulo-demonstracao" className={LANDING_TITLE + " max-w-[17ch]"}>O que os fiéis precisam encontrar</h2>
-                <p className="mb-0 mt-4 max-w-[45ch] leading-7 text-muted">Explore a paróquia de demonstração e veja como a programação, os locais e os contatos ficam organizados.</p>
+            <div className={LANDING_CONTAINER}>
+              <h2 id="titulo-demonstracao" className={LANDING_TITLE}>Do painel ao celular da comunidade</h2>
+              <p className="mb-0 mt-4 max-w-[62ch] leading-7 text-muted">Veja um exemplo: a PASCOM cadastra o encontro do Terço dos Homens com horário e local. Quem quer participar consulta a agenda da paróquia pelo celular.</p>
+              <div className="landing-demo-steps">
+                <figure className="m-0 min-w-0">
+                  <img className="landing-demo-capture landing-demo-capture--editor" src="/marketing/screenshots/secretaria-evento.webp" width={768} height={846} loading="lazy" decoding="async" alt="Formulário do Terço dos Homens no painel, com informações do evento, data e horário" />
+                  <figcaption className="mt-3 font-bold">A equipe cadastra o evento</figcaption>
+                </figure>
+                <figure className="m-0 min-w-0">
+                  <div className="landing-demo-capture landing-demo-capture--public">
+                    <img src="/marketing/screenshots/comunidade-agenda.webp" width={390} height={842} loading="lazy" decoding="async" alt="Terço dos Homens publicado na agenda, às 18h na Igreja Matriz" />
+                  </div>
+                  <figcaption className="mt-3 font-bold">A comunidade encontra o horário e o local</figcaption>
+                </figure>
               </div>
+              <div className="mt-6 flex flex-wrap items-start gap-x-7 gap-y-2">
+                <Link className="landing-story-link" to={itaitingaAgenda}>
+                  Abrir a Agenda de Itaitinga <ArrowUpRight size={17} aria-hidden="true" />
+                </Link>
+                <LandingFilm />
+              </div>
+              <h3 className="mb-3 mt-12 font-display text-2xl font-medium">Explore a demonstração</h3>
               <ul className="landing-demo-links m-0 list-none divide-y divide-line border-y border-line p-0">
                 {demoDestinations.map(({ icon: Icon, title, description, href, label }) => <li key={title}>
                   <Link className="landing-demo-link" to={href} aria-label={label}>
@@ -263,6 +298,23 @@ const demoDestinations = [
   { icon: MapPin, title: "Igrejas e capelas", description: "Locais de celebração e como chegar.", href: publicParishPath("churches", "sao-jose"), label: "Abrir mapa de demonstração" },
   { icon: Link2, title: "Canais oficiais", description: "Contatos e redes reunidos em um único endereço.", href: publicParishPath("links", "sao-jose"), label: "Abrir canais de demonstração" },
 ];
+
+function LandingFilm() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="landing-film min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="landing-story-link list-none [&::-webkit-details-marker]:hidden">
+        <Play size={16} aria-hidden="true" /> Vídeo do Paroquial <span className="font-medium text-muted">40 s</span>
+      </summary>
+      {open ? (
+        <video className="mt-2 block w-full max-w-72 rounded-xl bg-ink" width={540} height={960} controls playsInline preload="metadata" aria-label="Vídeo de apresentação do Paroquial">
+          <source src="/marketing/paroquial-em-acao.mp4" type="video/mp4" />
+          <a href="/marketing/paroquial-em-acao.mp4">Abrir o vídeo do Paroquial</a>
+        </video>
+      ) : null}
+    </details>
+  );
+}
 
 function Brand() {
   return (

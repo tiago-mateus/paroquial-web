@@ -20,7 +20,8 @@ describe("Página de apresentação", () => {
   it("oferece demonstração e um contato dedicado para instituições", () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "Abrir agenda de demonstração" })).toHaveAttribute("href", "/calendario/sao-jose?origem=demonstracao");
-    expect(screen.getByRole("link", { name: "Ver a página de uma paróquia" })).toHaveAttribute("href", "/inicio/sao-jose");
+    expect(screen.getByRole("link", { name: "Ver uma paróquia funcionando" })).toHaveAttribute("href", "/inicio/paroquiaitaitinga");
+    expect(screen.getByRole("link", { name: "Abrir a Agenda de Itaitinga" })).toHaveAttribute("href", "/calendario/paroquiaitaitinga");
     const href = screen.getByRole("link", { name: "Conversar sobre o Institucional" }).getAttribute("href")!;
     expect(new URL(href).searchParams.get("text")).toContain("solução institucional");
   });
