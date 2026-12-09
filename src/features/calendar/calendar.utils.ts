@@ -49,16 +49,14 @@ export function getMondayFirstOffset(date: Date) {
 
 export type MonthCell = { date: Date; adjacent: boolean };
 
-/** Retorna as células do grid mensal começando na segunda-feira,
- *  preenchendo com dias do mês anterior e próximo nas bordas. */
-export function getMonthGrid(date: Date): MonthCell[] {
+/** Preenche as bordas da grade mensal com dias dos meses adjacentes. */
+export function getMonthGrid(date: Date, mondayFirst = true): MonthCell[] {
   const year = date.getFullYear();
   const month = date.getMonth();
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
 
-  // Offset seg=0 … dom=6
-  const leadingCount = (firstDay.getDay() + 6) % 7;
+  const leadingCount = mondayFirst ? getMondayFirstOffset(firstDay) : firstDay.getDay();
   const trailingCount = (7 - ((leadingCount + lastDay.getDate()) % 7)) % 7;
 
   const leading: MonthCell[] = Array.from({ length: leadingCount }, (_, i) => ({

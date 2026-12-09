@@ -42,7 +42,22 @@ a.daily-liturgy:focus-visible { outline: 2px solid var(--color-focus); outline-o
 }
 
 .daily-liturgy__copy { min-width: 0; overflow-wrap: anywhere; }
-.daily-liturgy__title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.3; }
-.daily-liturgy__detail { margin: 3px 0 0; color: var(--liturgy-detail); font-size: 12px; line-height: 1.4; }
+.daily-liturgy__title {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.daily-liturgy__reference { flex: none; max-width: 100%; font-weight: 600; }
+.daily-liturgy__detail {
+  margin: 3px 0 0;
+  color: var(--liturgy-detail);
+  font-size: 13px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
 
 @media (prefers-reduced-motion: reduce) { .daily-liturgy { transition: none; } }

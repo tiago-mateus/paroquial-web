@@ -6,13 +6,14 @@ import "./daily-liturgy.css";
 
 export type LiturgyStatus = "loading" | "error" | "ready";
 const gospelNames: Record<string, string> = { Mt: "Mateus", Mc: "Marcos", Lc: "Lucas", Jo: "João" };
+const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"];
 
 function gospelReference(reference: string) {
   return reference.trim().replace(/^(Mt|Mc|Lc|Jo)\.?\s*/u, (_, book: string) => `${gospelNames[book]} `);
 }
 
 function celebrationLabel(value?: string | null) {
-  return value?.trim().replace(/^(?:[2-6]ª\s*feira|(?:segunda|terça|quarta|quinta|sexta)-feira)\s+d[ao]\s+/iu, "");
+  return value?.trim().replace(/^([2-6])ª\s*-?\s*feira\b/iu, (_, day: string) => weekdays[Number(day) - 2]);
 }
 
 export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalReading; status: LiturgyStatus }) {
@@ -36,7 +37,10 @@ export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalRead
       >
         <span className="daily-liturgy__icon" aria-hidden="true"><BookOpen size={19} strokeWidth={1.75} /></span>
         <div className="daily-liturgy__copy">
-          <h3 className="daily-liturgy__title">{gospelLabel}</h3>
+          <h3 className="daily-liturgy__title">
+            <span>Evangelho do dia</span>
+            {reference ? <>{" "}<span className="daily-liturgy__reference">{reference}</span></> : null}
+          </h3>
           {celebration ? (
             <p id={descriptionId} className="daily-liturgy__detail">{celebration}</p>
           ) : !reference ? (

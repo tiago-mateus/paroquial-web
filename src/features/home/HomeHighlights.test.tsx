@@ -72,9 +72,9 @@ describe("HomeHighlights", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(link).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(link).toHaveAttribute("target", "_blank");
-    expect(within(link).getByRole("heading", { name: "Evangelho do dia · Lucas 21,29-33" })).toBeInTheDocument();
+    expect(within(link).getByRole("heading", { name: "Evangelho do dia Lucas 21,29-33" })).toBeInTheDocument();
     expect(link).toHaveAccessibleName(/Evangelho do dia · Lucas 21,29-33/);
-    expect(within(link).getByText("34ª Semana do Tempo Comum")).toBeInTheDocument();
+    expect(link).toHaveAccessibleDescription("Sexta-feira da 34ª Semana do Tempo Comum");
     expect(within(link).queryByText("Leitura completa na CNBB")).not.toBeInTheDocument();
     expect(within(link).queryByText(reading.trecho, { exact: false })).not.toBeInTheDocument();
     expect(screen.queryByText(/Cor litúrgica/)).not.toBeInTheDocument();
@@ -82,14 +82,14 @@ describe("HomeHighlights", () => {
   });
   it("destaca apenas a referência quando não há trecho e usa a cor da celebração", () => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy reading={{ ...reading, trecho: undefined, cor: "Branco" }} />);
-    expect(screen.getByText("Evangelho do dia · Lucas 21,29-33")).toBeInTheDocument();
+    expect(screen.getByText("Lucas 21,29-33")).toBeInTheDocument();
     expect(container.querySelector("blockquote")).toBeNull();
     expect(container.querySelector("[data-liturgy-color]")).toHaveAttribute("data-liturgy-color", "branco");
   });
   it("preserva o nome de uma solenidade sem deduzir uma semana pela cor", () => {
     render(<HomeHighlights banners={[]} includeLiturgy reading={{ ...reading, liturgia: "Nosso Senhor Jesus Cristo, Rei do Universo", cor: "Branco" }} />);
     expect(screen.getByText("Nosso Senhor Jesus Cristo, Rei do Universo")).toBeInTheDocument();
-    expect(screen.queryByText("34ª Semana do Tempo Comum")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Semana do Tempo Comum/)).not.toBeInTheDocument();
   });
   it.each(["loading", "error", "ready"] as const)("trata %s sem leitura e preserva acesso à CNBB", status => {
     const { container } = render(<HomeHighlights banners={[]} includeLiturgy readingStatus={status} />);

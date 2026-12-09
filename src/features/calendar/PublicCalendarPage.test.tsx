@@ -55,17 +55,24 @@ describe("PublicCalendarPage", () => {
     expect(screen.getByText("Janeiro de 2027")).toBeInTheDocument();
   });
 
-  it("oferece a semana compacta e permite expandir o mês no mobile", async () => {
-    renderCalendar();
+  it("oferece a semana compacta e expande o mês, ambos de domingo a sábado", () => {
+    renderCalendar("2026-12-08");
 
-    expect(screen.getByRole("grid", { name: "Calendário semanal" })).toBeInTheDocument();
+    const week = screen.getByRole("grid", { name: "Calendário semanal" });
+    const weekDays = within(week).getAllByRole("button");
+    expect(weekDays[0]).toHaveAccessibleName(/^domingo, 6 de dezembro/);
+    expect(weekDays[6]).toHaveAccessibleName(/^sábado, 12 de dezembro/);
     expect(screen.getByRole("button", { name: "Semana anterior" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Próxima semana" })).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: "Mês" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("grid", { name: "Calendário mensal" })).toBeInTheDocument();
+    const month = screen.getByRole("grid", { name: "Calendário mensal" });
+    const firstRow = within(month).getAllByRole("row")[0];
+    const monthDays = within(firstRow).getAllByRole("button");
+    expect(monthDays[0]).toHaveAccessibleName(/^domingo, 29 de novembro.*mês adjacente/);
+    expect(monthDays[6]).toHaveAccessibleName(/^sábado, 5 de dezembro/);
   });
 
   it("mostra um ponto por dia com eventos e mantém a contagem acessível", async () => {
@@ -149,15 +156,20 @@ describe("PublicCalendarPage", () => {
   });
 
   it("muda de semana com o teclado na virada do ano e só seleciona ao confirmar", () => {
-    renderCalendar("2027-01-03", "&origem=demonstracao");
-    const selected = screen.getByRole("button", { name: /3 de janeiro de 2027.*selecionado/ });
+    renderCalendar("2027-01-02", "&origem=demonstracao");
+    const selected = screen.getByRole("button", { name: /2 de janeiro de 2027.*selecionado/ });
     selected.focus();
     fireEvent.keyDown(selected, { key: "ArrowRight" });
-    const monday = screen.getByRole("button", { name: /4 de janeiro de 2027/ });
-    expect(monday).toHaveFocus();
+    const sunday = screen.getByRole("button", { name: /3 de janeiro de 2027/ });
+    expect(sunday).toHaveFocus();
+    fireEvent.keyDown(sunday, { key: "End" });
+    const saturday = screen.getByRole("button", { name: /9 de janeiro de 2027/ });
+    expect(saturday).toHaveFocus();
+    fireEvent.keyDown(saturday, { key: "Home" });
+    expect(sunday).toHaveFocus();
+    expect(screen.getByRole("status", { name: "Endereço atual" })).toHaveTextContent("date=2027-01-02");
+    fireEvent.click(sunday);
     expect(screen.getByRole("status", { name: "Endereço atual" })).toHaveTextContent("date=2027-01-03");
-    fireEvent.click(monday);
-    expect(screen.getByRole("status", { name: "Endereço atual" })).toHaveTextContent("date=2027-01-04");
   });
 
   it("oferece recuperação se a programação falhar", async () => {
