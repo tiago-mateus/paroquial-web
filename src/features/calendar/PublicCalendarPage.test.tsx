@@ -113,9 +113,9 @@ describe("PublicCalendarPage", () => {
       occurrence("Missa", "18:00", { end: "2026-12-03T18:00:00" }),
     ]);
     renderCalendar("2026-12-03");
-    const festa = await screen.findByRole("button", { name: /Dia inteiro.*Festa/ });
+    const festa = await screen.findByRole("button", { name: /Festa.*Dia inteiro/ });
     expect(festa).not.toHaveTextContent("Em andamento");
-    expect(screen.getByRole("button", { name: /00:00.*Vigília.*Encerrado/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Vigília.*00:00.*Encerrado/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Missa.*A seguir/ })).toBeInTheDocument();
     fireEvent.click(festa);
     expect(within(screen.getByRole("dialog")).getByText("Dia inteiro")).toBeInTheDocument();

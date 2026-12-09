@@ -45,7 +45,7 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
       {hiddenCount > 0 ? (
         <Link
           to={agendaHref}
-          className="flex min-h-12 items-center justify-center border-t border-line/70 px-4 text-sm font-semibold text-primary transition-colors hover:bg-selection/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          className="mt-2 flex min-h-12 items-center justify-center border-t border-line/70 px-4 text-sm font-semibold text-primary transition-colors hover:bg-selection/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           Ver mais {hiddenCount} {hiddenCount === 1 ? "evento" : "eventos"}
         </Link>
@@ -57,8 +57,8 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
 function NextEventLink({ event, agendaHref }: { event: CalendarEvent; agendaHref: string }) {
   const eventTime = parseWallClock(event.start);
   return (
-    <div>
-      <p className="m-0 border-b border-line px-1 py-2 text-sm font-medium text-muted sm:px-2">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
+    <div className="grid gap-2">
+      <p className="m-0 text-sm font-medium text-muted">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
       <EventListItem event={event} state="next" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
     </div>
   );

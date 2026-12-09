@@ -20,7 +20,7 @@ export function AgendaDayTimeline({ events, now, dayFinished, onSelect }: { even
   const nextStart = getNextPublicEventStart(events, now);
 
   return (
-    <EventList label="Eventos do dia" spacedOnMobile>
+    <EventList label="Eventos do dia">
       {events.map(event => (
         <li key={event.occurrenceId}>
           <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-export function EventList({ children, label, spacedOnMobile = false }: { children: ReactNode; label?: string; spacedOnMobile?: boolean }) {
+export function EventList({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <ul aria-label={label} className={`m-0 list-none divide-line p-0 ${spacedOnMobile ? "grid gap-2 sm:block sm:divide-y" : "divide-y"}`}>
+    <ul aria-label={label} className="m-0 grid list-none gap-2 p-0">
       {children}
     </ul>
   );
