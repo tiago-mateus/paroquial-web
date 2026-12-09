@@ -150,7 +150,7 @@ export function PublicCalendarPage() {
           </div>
           <div aria-busy={eventsQuery.isFetching}>
             {loadingDay ? (
-              <EventListSkeleton />
+              <EventListSkeleton spacedOnMobile />
             ) : eventsQuery.isError ? (
               <ErrorState
                 title="Não foi possível carregar a agenda"

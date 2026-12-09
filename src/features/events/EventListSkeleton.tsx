@@ -1,15 +1,15 @@
 import { EventList } from "./EventList";
 import { SkeletonShape, SkeletonStatus } from "../../shared/components/PublicSkeleton";
 
-export function EventListSkeleton({ count = 3, label = "Carregando eventos…" }: { count?: number; label?: string }) {
+export function EventListSkeleton({ count = 3, label = "Carregando eventos…", spacedOnMobile = false }: { count?: number; label?: string; spacedOnMobile?: boolean }) {
   return (
-    <SkeletonStatus label={label}><EventListPlaceholder count={count} /></SkeletonStatus>
+    <SkeletonStatus label={label}><EventListPlaceholder count={count} spacedOnMobile={spacedOnMobile} /></SkeletonStatus>
   );
 }
 
-export function EventListPlaceholder({ count }: { count: number }) {
+export function EventListPlaceholder({ count, spacedOnMobile = false }: { count: number; spacedOnMobile?: boolean }) {
   return (
-      <EventList>
+      <EventList spacedOnMobile={spacedOnMobile}>
         {Array.from({ length: count }, (_, index) => (
           <li key={index}>
             <div className="grid min-h-16 grid-cols-[3rem_minmax(0,1fr)_1rem] items-start gap-2 px-1 py-2 sm:gap-4 sm:px-2">
