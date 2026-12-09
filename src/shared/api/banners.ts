@@ -19,6 +19,7 @@ export type BannerVisual = {
     intensity?: number;
     transition?: number;
   };
+  artwork?: { showTitle?: boolean; showMessage?: boolean };
   image?: { x?: number; y?: number; fit?: "cover" | "contain" };
   typography?: BannerTypography;
   align?: "left" | "center" | "right";

@@ -16,6 +16,11 @@ afterEach(() => { server.resetHandlers(); vi.useRealTimers(); });
 
 describe("PublicHomePage", () => {
   it("apresenta a paróquia, agenda, destaques e navegação pública", async () => {
+    vi.setSystemTime(new Date("2026-12-03T20:30:00Z"));
+    server.use(http.get("*/api/v1/tenants/sao-jose/events", () => HttpResponse.json([{
+      id: "missa", sourceId: "missa", occurrenceId: "missa", tenantSlug: "sao-jose",
+      title: "Santa Missa", start: "2026-12-03T18:00:00", type: "missa", repeat: "none", repeatWeekdays: [],
+    }])));
     renderHome("/sao-jose");
 
     expect(await screen.findByRole("heading", { name: "Paróquia Santo Antônio de Pádua", level: 1 })).toBeInTheDocument();

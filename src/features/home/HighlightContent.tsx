@@ -15,14 +15,19 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const showImage = Boolean(image && image !== failedImage);
 
+  const visual = supportedHighlightVisual(banner.visual);
   if (isBannerArtwork(image)) {
+    const showTitle = !showImage || visual?.artwork?.showTitle !== false;
+    const showMessage = Boolean(banner.mensagem) && (!showImage || visual?.artwork?.showMessage !== false);
+    const showLink = Boolean(href) && variant !== "gallery";
+    const hasVisibleCaption = showTitle || showMessage || showLink;
     return <div className="flex min-w-0 flex-1 flex-col bg-selection text-ink">
       {showImage ? <img key={image} src={image} alt="" decoding="async" onError={() => setFailedImage(image ?? null)}
         className="block max-h-[min(65svh,32rem)] w-full object-contain" /> : null}
-      <div className="min-w-0 p-4 [overflow-wrap:anywhere]">
-        <h3 className="m-0 font-display text-xl font-semibold leading-tight">{banner.titulo}</h3>
-        {banner.mensagem ? <p className="mb-0 mt-1 whitespace-pre-line text-sm leading-5 text-muted">{banner.mensagem}</p> : null}
-        {href && variant !== "gallery" ? <a href={href} target="_blank" rel="noopener noreferrer"
+      <div className={hasVisibleCaption ? "min-w-0 p-4 [overflow-wrap:anywhere]" : "sr-only"}>
+        <h3 className={showTitle ? "m-0 font-display text-xl font-semibold leading-tight" : "sr-only"}>{banner.titulo}</h3>
+        {banner.mensagem ? <p className={showMessage ? `mb-0 whitespace-pre-line text-sm leading-5 text-muted ${showTitle ? "mt-1" : "mt-0"}` : "sr-only"}>{banner.mensagem}</p> : null}
+        {showLink ? <a href={href} target="_blank" rel="noopener noreferrer"
           aria-label={`Saiba mais sobre ${banner.titulo} (abre em nova aba)`}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
           Saiba mais<ArrowUpRight size={15} aria-hidden="true" />
@@ -31,7 +36,6 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
     </div>;
   }
 
-  const visual = supportedHighlightVisual(banner.visual);
   if (visual) {
     const { typography, align, position } = highlightDefaults(visual);
     return <div className="highlight-design flex min-w-0 flex-1 flex-col">

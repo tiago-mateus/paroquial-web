@@ -524,6 +524,7 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
   onResetArtwork: () => void;
 }) {
   const artwork = isBannerArtwork(form.bgImg);
+  const visual = supportedHighlightVisual(form.visual);
   const linkError = getBannerUrlError(form.link);
   const imageError = getBannerUrlError(form.bgImg);
   const previewRef = useRef<HTMLHeadingElement>(null);
@@ -578,12 +579,28 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
           </p>
           {artworkPending ? <p role="status" className="m-0 text-sm text-muted">Enviando arte…</p> : null}
           {artworkError ? <p role="alert" className="m-0 text-sm font-semibold text-danger">{artworkError}</p> : null}
+          {artwork ? <fieldset className="m-0 border-0 p-0">
+            <legend className={labelClassName}>Texto abaixo da arte</legend>
+            {([
+              ["showTitle", "Exibir título"],
+              ["showMessage", "Exibir descrição"],
+            ] as const).map(([field, label]) => (
+              <label key={field} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                <input type="checkbox" className="size-4 accent-primary" checked={visual?.artwork?.[field] !== false}
+                  onChange={(event) => onChange({
+                    ...form,
+                    visual: { ...(visual ?? { version: 1, model: "institutional" }), artwork: { ...visual?.artwork, [field]: event.target.checked } },
+                  })} />
+                {label}
+              </label>
+            ))}
+          </fieldset> : null}
           {artwork ? <button type="button" disabled={artworkPending} className="min-h-11 w-fit rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
             onClick={() => { onResetArtwork(); onChange({ ...form, bgImg: "" }); }}>Remover arte pronta</button> : null}
         </div>
         {!artwork ? <>
         <label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.bgImg ?? ""} onChange={(event) => onChange({ ...form, bgImg: event.target.value })} aria-invalid={Boolean(imageError)} aria-describedby={imageError ? "banner-image-error" : "banner-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />{imageError ? <span id="banner-image-error" className="mt-1.5 block text-sm font-semibold text-danger">{imageError}</span> : <span id="banner-image-help" className="mt-1.5 block text-sm leading-5 text-muted">Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.</span>}</label>
-        <BannerVisualEditor visual={supportedHighlightVisual(form.visual)} image={preview.bgImg}
+        <BannerVisualEditor visual={visual} image={preview.bgImg}
           onChange={(visual) => onChange({ ...form, visual })} legacyColors={<>
       <fieldset className="m-0 border-0 p-0">
         <legend className={`${labelClassName} mb-1.5 p-0`}>Paletas do degradê</legend>
