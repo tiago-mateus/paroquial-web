@@ -45,6 +45,42 @@ describe("PublicCalendarPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("reúne data e hora no detalhe e destaca a rota sem repetir a categoria", async () => {
+    serveEvents([occurrence("Missa", "18:00", {
+      end: "2026-12-03T19:15:00",
+      location: "Capela da comunidade",
+      description: "Leitura e oração.",
+      repeat: "weekly",
+    })]);
+    renderCalendar("2026-12-03");
+
+    const card = await screen.findByRole("button", { name: /Missa.*Capela da comunidade/ });
+    card.focus();
+    fireEvent.click(card);
+    const dialog = within(screen.getByRole("dialog", { name: "Missa" }));
+    expect(dialog.getAllByText("Missa", { exact: true })).toHaveLength(1);
+    expect(dialog.getByText(/Quinta-feira, 3 de dezembro/)).toHaveAttribute("datetime", "2026-12-03");
+    expect(dialog.getByText(/18h00 às 19h15/)).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: /Como chegar a Capela da comunidade/ })).toHaveAttribute("target", "_blank");
+    expect(dialog.getByText("Evento semanal")).toBeInTheDocument();
+    expect(dialog.getByText("Leitura e oração.")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(card).toHaveFocus();
+  });
+
+  it("não mostra rota ou seção de descrição quando esses dados estão ausentes", async () => {
+    serveEvents([occurrence("Encontro paroquial", "18:00", { description: " ", location: " ", type: "outro" })]);
+    renderCalendar("2026-12-03");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Encontro paroquial/ }));
+    const dialog = within(screen.getByRole("dialog", { name: "Encontro paroquial" }));
+    expect(dialog.getByText("Local a confirmar")).toBeInTheDocument();
+    expect(dialog.queryByRole("link", { name: /Como chegar/ })).not.toBeInTheDocument();
+    expect(dialog.queryByRole("heading", { name: "Sobre o evento" })).not.toBeInTheDocument();
+    expect(dialog.queryByText("Outro evento")).not.toBeInTheDocument();
+  });
+
   it("permite navegar para o próximo mês", async () => {
     renderCalendar("2026-12-02");
     fireEvent.click(screen.getByRole("button", { name: "Mês" }));
