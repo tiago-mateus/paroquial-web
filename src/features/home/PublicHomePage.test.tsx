@@ -55,9 +55,32 @@ describe("PublicHomePage", () => {
     )));
     renderHome("/sao-jose");
     const events = await screen.findByRole("list", { name: "Eventos de hoje" });
-    const links = within(events).getAllByRole("link", { name: /18:00.*A seguir/ });
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link).toHaveAttribute("href", "/calendario/sao-jose?date=2026-12-03");
+    const cards = within(events).getAllByRole("button", { name: /18:00.*A seguir/ });
+    expect(cards).toHaveLength(2);
+    cards[0].focus();
+    fireEvent.click(cards[0]);
+    const details = within(screen.getByRole("dialog", { name: "Missa na matriz" }));
+    expect(details.getByText(/18h00/)).toBeInTheDocument();
+    expect(details.getByRole("link", { name: /Como chegar a Igreja/ })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(cards[0]).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/calendario/sao-jose");
+  });
+
+  it("abre também os detalhes do próximo evento quando hoje não tem programação", async () => {
+    vi.setSystemTime(new Date("2026-12-03T16:00:00Z"));
+    server.use(http.get("*/api/v1/tenants/sao-jose/events", () => HttpResponse.json([{
+      id: "next", sourceId: "next", occurrenceId: "next", tenantSlug: "sao-jose",
+      title: "Encontro da comunidade", start: "2026-12-04T19:00:00",
+      type: "encontro", repeat: "none", repeatWeekdays: [],
+    }])));
+    renderHome("/sao-jose");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Encontro da comunidade.*19:00/ }));
+    expect(screen.getByRole("dialog", { name: "Encontro da comunidade" })).toHaveTextContent("Sexta-feira, 4 de dezembro");
+    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/calendario/sao-jose");
   });
 
   it("mantém os textos das ações fixos mesmo com valores legados", async () => {

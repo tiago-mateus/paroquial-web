@@ -13,7 +13,7 @@ import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
 import { getPublicEventDate, hasEventFinished, publicEventTypeLabels } from "../events/event.utils";
 import { useNow } from "../events/useNow";
 import { AgendaDayTimeline } from "./AgendaDayTimeline";
-import { AgendaEventDetails } from "./AgendaEventDetails";
+import { PublicEventDetails } from "../events/PublicEventDetails";
 import { PublicDatePicker } from "./components/PublicDatePicker";
 import {
   endOfMonth,
@@ -150,7 +150,7 @@ export function PublicCalendarPage() {
           </div>
           <div aria-busy={eventsQuery.isFetching}>
             {loadingDay ? (
-              <EventListSkeleton layout="agenda" />
+              <EventListSkeleton />
             ) : eventsQuery.isError ? (
               <ErrorState
                 title="Não foi possível carregar a agenda"
@@ -171,7 +171,7 @@ export function PublicCalendarPage() {
         </section>
       </div>
 
-      <AgendaEventDetails event={selectedEvent} onClose={closeDetails} tenantSlug={tenantSlug} locationContext={[tenantQuery.data?.name, tenantQuery.data?.cidade, tenantQuery.data?.estado].filter(Boolean).join(", ")} />
+      <PublicEventDetails event={selectedEvent} onClose={closeDetails} tenantSlug={tenantSlug} locationContext={[tenantQuery.data?.name, tenantQuery.data?.cidade, tenantQuery.data?.estado].filter(Boolean).join(", ")} />
     </main>
   );
 }

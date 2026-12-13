@@ -23,7 +23,7 @@ export function AgendaDayTimeline({ events, now, dayFinished, onSelect }: { even
     <EventList label="Eventos do dia">
       {events.map(event => (
         <li key={event.occurrenceId}>
-          <EventListItem layout="agenda" event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />
+          <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={dayFinished} onSelect={() => onSelect(event)} />
         </li>
       ))}
     </EventList>

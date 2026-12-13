@@ -1,14 +1,16 @@
+import { useCallback, useState } from "react";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
-import { getTenantEvents } from "../../shared/api/events";
+import { getTenantEvents, type CalendarEvent } from "../../shared/api/events";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
 import { parseWallClock, shiftDateKey, wallClockNow, wallDateKey } from "../../shared/lib/parishTime";
 import { resolveParishCover } from "../../shared/lib/parishCover";
+import { PublicEventDetails } from "../events/PublicEventDetails";
 import { EventListPlaceholder, EventListSkeleton } from "../events/EventListSkeleton";
 import { SectionHeading } from "../../shared/components/SectionHeading";
 import { getBrazilianWhatsappHref } from "../../shared/lib/phone";
@@ -26,6 +28,8 @@ import { TodayEventsList } from "./TodayEventsList";
 
 export function PublicHomePage() {
   const { tenantSlug = "" } = useParams();
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const closeEventDetails = useCallback(() => setSelectedEvent(null), []);
   const now = useNow();
   const today = getParishToday(now);
   const parishNow = wallClockNow(now);
@@ -120,12 +124,13 @@ export function PublicHomePage() {
               ) : eventsQuery.isError ? (
                 <ErrorState title="Não foi possível carregar a agenda" description="Tente novamente em instantes." />
               ) : (
-                <TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} />
+                <TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} onSelect={setSelectedEvent} />
               )}
             </section>
           </div>
         </div>
       </section>
+      <PublicEventDetails event={selectedEvent} onClose={closeEventDetails} tenantSlug={tenantSlug} locationContext={[tenantQuery.data.name, tenantQuery.data.cidade, tenantQuery.data.estado].filter(Boolean).join(", ")} />
     </main>
   );
 }
