@@ -128,6 +128,26 @@ describe("PublicCalendarPage", () => {
     expect(within(screen.getByRole("dialog")).getByText("Dia inteiro")).toBeInTheDocument();
   });
 
+  it("mostra a hora de término quando válida e mantém títulos e locais completos", async () => {
+    const title = "Celebração de encerramento da Festa de Nossa Senhora do Perpétuo Socorro";
+    const place = "Comunidade Nossa Senhora do Perpétuo Socorro e São Francisco das Chagas";
+    serveEvents([
+      occurrence(title, "08:00", { end: "2026-12-03T09:15:00", location: place }),
+      occurrence("Encontro aberto", "08:00", { end: "2026-12-03T07:00:00", location: " ", type: "encontro" }),
+    ]);
+    renderCalendar("2026-12-03");
+    const card = await screen.findByRole("button", { name: /Celebração de encerramento/ });
+    expect(within(card).getByText(title)).toBeInTheDocument();
+    expect(within(card).getByText(place)).toBeInTheDocument();
+    expect(within(card).getByText("08:00")).toHaveAttribute("datetime", "2026-12-03T08:00:00");
+    expect(within(card).getByText("até 09:15")).toHaveAttribute("datetime", "2026-12-03T09:15:00");
+    const simultaneous = within(screen.getByRole("button", { name: /Encontro aberto/ }));
+    expect(simultaneous.getByText("08:00")).toBeInTheDocument();
+    expect(simultaneous.getByText("Local a confirmar")).toBeInTheDocument();
+    expect(simultaneous.queryByText(/até 07:00/)).not.toBeInTheDocument();
+    expect(simultaneous.queryByText("Encontro", { exact: true })).not.toBeInTheDocument();
+  });
+
   it("combina tipo e local e restaura o foco ao limpar um resultado vazio", async () => {
     const longLocation = "Comunidade Nossa Senhora do Perpétuo Socorro e São Francisco das Chagas";
     serveEvents([
