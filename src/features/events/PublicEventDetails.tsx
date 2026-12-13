@@ -5,9 +5,9 @@ import { DirectionsLink } from "../../shared/components/DirectionsLink";
 import { PublicDialog } from "../../shared/components/PublicDialog";
 import { usePublicChurches } from "../../shared/hooks/usePublicChurches";
 import { formatWallDate, parseWallClock, wallDateKey } from "../../shared/lib/parishTime";
-import { formatEventTimeRange } from "../events/event.utils";
+import { formatEventTimeRange } from "./event.utils";
 
-export function AgendaEventDetails({ event, onClose, tenantSlug, locationContext }: { event: CalendarEvent | null; onClose: () => void; tenantSlug: string; locationContext?: string }) {
+export function PublicEventDetails({ event, onClose, tenantSlug, locationContext }: { event: CalendarEvent | null; onClose: () => void; tenantSlug: string; locationContext?: string }) {
   const location = event?.location?.trim();
   const churches = usePublicChurches(tenantSlug, { enabled: Boolean(location), retry: false });
 

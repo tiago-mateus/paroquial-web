@@ -2,7 +2,7 @@ import { CalendarClock } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../../shared/api/events";
 import { EmptyState } from "../../shared/components/PageState";
-import { getEventDisplayState, getNextPublicEventStart, getPublicEventDate, hasEventFinished } from "../events/event.utils";
+import { getEventDisplayState, getNextPublicEventStart, hasEventFinished } from "../events/event.utils";
 import { formatWallDate, parseWallClock } from "../../shared/lib/parishTime";
 import { EventListItem } from "../events/EventListItem";
 import { EventList } from "../events/EventList";
@@ -10,11 +10,11 @@ import { useNow } from "../events/useNow";
 
 const MAX_HOME_EVENTS = 3;
 
-export function TodayEventsList({ events, nextEvent, agendaHref }: { events: CalendarEvent[]; nextEvent?: CalendarEvent; agendaHref: string }) {
+export function TodayEventsList({ events, nextEvent, agendaHref, onSelect }: { events: CalendarEvent[]; nextEvent?: CalendarEvent; agendaHref: string; onSelect: (event: CalendarEvent) => void }) {
   const now = useNow();
 
   if (!events.length) {
-    if (nextEvent) return <NextEventLink event={nextEvent} agendaHref={agendaHref} />;
+    if (nextEvent) return <NextEventPreview event={nextEvent} onSelect={onSelect} />;
     return (
       <EmptyState
         icon={<CalendarClock size={20} />}
@@ -38,7 +38,7 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
       <EventList label="Eventos de hoje">
         {visibleEvents.map((event) => (
           <li key={`${event.occurrenceId}-${event.start}`}>
-            <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={firstActiveIndex < 0} href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
+            <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={firstActiveIndex < 0} onSelect={() => onSelect(event)} />
           </li>
         ))}
       </EventList>
@@ -54,12 +54,12 @@ export function TodayEventsList({ events, nextEvent, agendaHref }: { events: Cal
   );
 }
 
-function NextEventLink({ event, agendaHref }: { event: CalendarEvent; agendaHref: string }) {
+function NextEventPreview({ event, onSelect }: { event: CalendarEvent; onSelect: (event: CalendarEvent) => void }) {
   const eventTime = parseWallClock(event.start);
   return (
     <div className="grid gap-2">
       <p className="m-0 text-sm font-medium text-muted">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
-      <EventListItem event={event} state="next" href={`${agendaHref}?date=${getPublicEventDate(event.start)}`} />
+      <EventListItem event={event} state="next" onSelect={() => onSelect(event)} />
     </div>
   );
 }
