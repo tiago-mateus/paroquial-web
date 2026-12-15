@@ -48,6 +48,7 @@ export function resolveLinksPage(raw: LinksPageConfig | null | undefined, tenant
       enabled: flag(shortcuts.enabled, true),
       agenda: flag(shortcuts.agenda, true),
       churches: flag(shortcuts.churches, true),
+      ...(shortcuts.community === true ? { community: true } : {}),
       portal: flag(shortcuts.portal, true),
     },
   };

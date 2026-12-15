@@ -1,4 +1,4 @@
-import { CalendarDays, Home, Link2 } from 'lucide-react';
+import { CalendarDays, Heart, Home, Link2 } from 'lucide-react';
 import { ChurchIcon } from '../features/churches/ChurchIcon';
 import { Suspense, useEffect, useRef } from 'react';
 import { registerPageView } from '../shared/api/analytics';
@@ -30,7 +30,7 @@ function PublicShell() {
   const tenant = usePublicTenant(tenantSlug);
   const previousView = useRef<string | null>(null);
   useEffect(() => {
-    if (!page || !tenant.isSuccess) {
+    if (!page || page === "community" || !tenant.isSuccess) {
       previousView.current = null;
       return;
     }
@@ -49,6 +49,7 @@ function PublicShell() {
     <BottomNavigation variant="public" label="Navegação principal da paróquia" items={[
       {label:'Início',href:publicParishPath('home', tenantSlug),icon:Home},
       {label:'Agenda',href:publicParishPath('calendar', tenantSlug),icon:CalendarDays},
+      ...(tenant.data?.communityEnabled ? [{label:'Comunidade',href:publicParishPath('community', tenantSlug),icon:Heart}] : []),
       {label:'Igrejas',href:publicParishPath('churches', tenantSlug),icon:ChurchIcon},
       {label:'Links',href:publicParishPath('links', tenantSlug),icon:Link2,end:true},
     ]} />

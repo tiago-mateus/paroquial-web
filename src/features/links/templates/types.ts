@@ -27,10 +27,10 @@ export type ResolvedLinksPage = {
     showLocation: boolean;
   };
   style: ResolvedLinkStyle;
-  shortcuts: { enabled: boolean; agenda: boolean; churches: boolean; portal: boolean };
+  shortcuts: { enabled: boolean; agenda: boolean; churches: boolean; community?: boolean; portal: boolean };
 };
 
-export type ShortcutId = "agenda" | "churches" | "portal";
+export type ShortcutId = "agenda" | "churches" | "portal" | "community";
 export type ShortcutItem = { id: ShortcutId; label: string; hint: string; href: string; icon: LucideIcon };
 
 export type LinksTemplateProps = {

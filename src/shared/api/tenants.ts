@@ -28,6 +28,7 @@ export type ConfessionScheduleItem = {
 };
 
 export type Tenant = {
+  communityEnabled?: boolean;
   /** Ausente em paróquias antigas: nesse caso a página de links mantém o modelo Institucional. */
   linksPage?: LinksPageConfig | null;
   id: string;

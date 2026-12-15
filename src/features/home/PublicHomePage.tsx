@@ -102,6 +102,7 @@ export function PublicHomePage() {
                 includeLiturgy
                 action={<a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length > 0 ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}` : "Horários e celebrações"}<ArrowDown size={14} aria-hidden="true" /></a>}
               />
+              {tenantQuery.data.communityEnabled && <Link to={publicParishPath("community", tenantSlug)} className="flex items-center justify-between gap-3 rounded-2xl bg-selection p-4 text-primary hover:underline"><span><strong className="block font-display text-xl">Unidos em oração</strong>Compartilhe uma intenção ou reze pela comunidade.</span><ChevronRight aria-hidden="true" className="shrink-0" /></Link>}
               {bannersQuery.isError ? <div><p className="m-0 text-base text-muted">Não foi possível carregar os avisos da comunidade.</p><button type="button" onClick={() => void bannersQuery.refetch()} className="mt-1 min-h-11 rounded-lg text-sm font-semibold text-primary">Tentar novamente</button></div> : null}
             </div>
             <section className="grid min-w-0 gap-3 sm:gap-4" aria-labelledby="today-agenda-title">

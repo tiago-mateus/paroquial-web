@@ -31,13 +31,16 @@ const AdminParishPage = lazy(() => import("../features/admin/AdminParishPage").t
 const AdminSchedulesPage = lazy(() => import("../features/admin/AdminSchedulesPage").then(m => ({ default: m.AdminSchedulesPage })));
 const AdminSettingsPage = lazy(() => import("../features/admin/AdminSettingsPage").then(m => ({ default: m.AdminSettingsPage })));
 
+const AdminCommunity = lazy(() => import("../features/community/AdminCommunity"));
 const publicPageLoaders = {
+  community: () => import("../features/community/CommunityPage"),
   home: () => import("../features/home/PublicHomePage").then(m => ({ default: m.PublicHomePage })),
   calendar: () => import("../features/calendar/PublicCalendarPage").then(m => ({ default: m.PublicCalendarPage })),
   churches: () => import("../features/churches/PublicChurchesPage").then(m => ({ default: m.PublicChurchesPage })),
   links: () => import("../features/links/PublicLinksPage").then(m => ({ default: m.PublicLinksPage })),
 };
 const publicPages = {
+  community: lazy(publicPageLoaders.community),
   home: lazy(publicPageLoaders.home), calendar: lazy(publicPageLoaders.calendar),
   churches: lazy(publicPageLoaders.churches), links: lazy(publicPageLoaders.links),
 };
@@ -72,6 +75,7 @@ const routes = [
       { path: "conteudo", element: <AdminLegacyRedirect path="site/destaques" /> },
       { path: "site", element: <AdminSitePage /> },
       { path: "site/pagina-inicial", element: <AdminHomePage /> },
+      { path: "comunidade", element: <AdminCommunity /> },
       { path: "site/destaques", element: <AdminHighlightsPage /> },
       { path: "site/canais", element: <AdminChannelsPage /> },
       { path: "site/tema", element: <AdminLegacyRedirect path="site/pagina-inicial" /> },

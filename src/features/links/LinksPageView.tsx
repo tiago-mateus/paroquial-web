@@ -11,7 +11,7 @@ import { resolveLinksPage } from "./templates/resolve";
 
 type Props = {
   tenantSlug: string;
-  tenant: Pick<Tenant, "name" | "cidade" | "estado" | "homeHeader">;
+  tenant: Pick<Tenant, "name" | "cidade" | "estado" | "communityEnabled" | "homeHeader">;
   config: LinksPageConfig | null | undefined;
   links: PublicLink[];
   /** `undefined` enquanto carrega; `null` quando o mapa de igrejas não está disponível. */
@@ -28,7 +28,7 @@ type Props = {
 export function LinksPageView({ tenantSlug, tenant, config, links, churches, preview = false }: Props) {
   const page = useMemo(() => resolveLinksPage(config, tenant.name), [config, tenant.name]);
   const visible = useMemo(() => publicLinksOf(links), [links]);
-  const shortcuts = useMemo(() => buildShortcuts(tenantSlug, page.shortcuts, churches), [tenantSlug, page.shortcuts, churches]);
+  const shortcuts = useMemo(() => buildShortcuts(tenantSlug, { ...page.shortcuts, community: tenant.communityEnabled && page.shortcuts.community }, churches), [tenantSlug, page.shortcuts, churches, tenant.communityEnabled]);
   const coverUrl = resolveParishCover({
     headerConfig: { imageUrl: page.header.coverUrl || tenant.homeHeader?.imageUrl },
     churches: churches ?? [],

@@ -213,6 +213,7 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
               {page.shortcuts.enabled ? <div className="grid pl-8">
                 <Switch label="Agenda" hint="Horários de missas e eventos." checked={page.shortcuts.agenda} onChange={(value) => setShortcuts({ agenda: value })} />
                 <Switch label="Igrejas" hint={churches === null || (churches && !churches.length) ? "Oculto no site enquanto o mapa estiver indisponível ou sem igrejas." : "Comunidades, localização e mapa."} checked={page.shortcuts.churches} onChange={(value) => setShortcuts({ churches: value })} />
+                <Switch label="Comunidade" hint="Visível apenas com o mural de intenções ativo." checked={!!page.shortcuts.community} onChange={(community) => setShortcuts({ community })} />
                 <Switch label="Início" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
               </div> : null}
             </div>

@@ -14,6 +14,15 @@ export function parishApiRoutes(slug: string, { churches = false, highlights = f
 
   return [
     { method: "get", path: publicParish },
+    { method: "get", path: `${publicParish}/community/intentions` },
+    { method: "post", path: `${publicParish}/community/intentions` },
+    { method: "delete", path: `${publicParish}/community/intentions/:id` },
+    { method: "post", path: `${publicParish}/community/intentions/:id/pray` },
+    { method: "post", path: `${publicParish}/community/intentions/:id/report` },
+    { method: "get", path: `${adminParish}/community/summary` },
+    { method: "get", path: `${adminParish}/community/intentions` },
+    { method: "patch", path: `${adminParish}/community/intentions/:id` },
+    { method: "patch", path: `${adminParish}/community/settings` },
     { method: "post", path: `${publicParish}/analytics/views` },
     { method: "get", path: `${adminParish}/analytics` },
     { method: "put", path: adminParish },

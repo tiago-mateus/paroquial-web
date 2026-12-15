@@ -2,6 +2,7 @@ import type { LinksPageConfig } from "../../shared/api/linksPage";
 import type { ConfessionScheduleItem, HomeActionsConfig, HomeHeaderConfig } from "../../shared/api/tenants";
 
 export type MockTenant = {
+  communityEnabled?: boolean;
   id: string;
   slug: string;
   name: string;

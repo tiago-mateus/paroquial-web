@@ -1,4 +1,4 @@
-import { CalendarDays, Home } from "lucide-react";
+import { CalendarDays, Heart, Home } from "lucide-react";
 import type { PublicChurch } from "../../shared/api/churches";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { ChurchIcon } from "../churches/ChurchIcon";
@@ -20,5 +20,6 @@ export function buildShortcuts(tenantSlug: string, config: ResolvedLinksPage["sh
     items.push({ id: "churches", label: "Igrejas", hint, href: publicParishPath("churches", tenantSlug), icon: ChurchIcon });
   }
   if (config.portal) items.push({ id: "portal", label: "Início", hint: "Avisos e liturgia do dia", href: publicParishPath("home", tenantSlug), icon: Home });
+  if (config.community) items.push({ id: "community", label: "Comunidade", hint: "Intenções e orações", href: publicParishPath("community", tenantSlug), icon: Heart });
   return items;
 }

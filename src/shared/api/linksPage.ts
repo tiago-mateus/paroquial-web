@@ -44,6 +44,7 @@ export type LinksPageShortcutsConfig = {
   enabled?: boolean;
   agenda?: boolean;
   churches?: boolean;
+  community?: boolean;
   portal?: boolean;
 };
 

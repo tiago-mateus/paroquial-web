@@ -35,5 +35,8 @@ if (freemiumEnabled) {
 }
 
 export const config = {
+  headers: ["/comunidade/:tenantSlug", "/:tenantSlug/comunidade"].map(source => ({
+    source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+  })),
   rewrites: [...rewrites, ...(!freemiumEnabled && liturgyOrigin ? [{ source: "/api/v1/liturgy/today", destination: liturgyOrigin.origin + "/api/v1/liturgy/today" }] : []), { source: "/((?!api/|assets/).*)", destination: "/index.html" }],
 };

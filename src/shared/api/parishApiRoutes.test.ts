@@ -20,6 +20,14 @@ it("rewrites migrated resources for renamed parishes while admin routes remain a
   const { config } = await import("../../../vercel");
   expect(config.rewrites.slice(0, -1).map(route => route.source)).toEqual([
     "/api/v1/tenants/:tenantSlug",
+    "/api/v1/tenants/:tenantSlug/community/intentions",
+    "/api/v1/tenants/:tenantSlug/community/intentions/:id",
+    "/api/v1/tenants/:tenantSlug/community/intentions/:id/pray",
+    "/api/v1/tenants/:tenantSlug/community/intentions/:id/report",
+    "/api/v1/admin/tenants/:tenantSlug/community/summary",
+    "/api/v1/admin/tenants/:tenantSlug/community/intentions",
+    "/api/v1/admin/tenants/:tenantSlug/community/intentions/:id",
+    "/api/v1/admin/tenants/:tenantSlug/community/settings",
     "/api/v1/tenants/:tenantSlug/analytics/views",
     "/api/v1/admin/tenants/:tenantSlug/analytics",
     "/api/v1/admin/tenants/:tenantSlug",

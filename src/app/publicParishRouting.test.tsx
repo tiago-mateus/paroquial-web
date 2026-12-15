@@ -11,7 +11,7 @@ function CurrentAddress() {
 }
 
 describe("rotas públicas da paróquia", () => {
-  it.each(["inicio", "calendario", "igrejas"])("resolve /%s/{tenant} no layout público", segment => {
+  it.each(["inicio", "calendario", "igrejas", "comunidade"])("resolve /%s/{tenant} no layout público", segment => {
     const matches = matchRoutes(router.routes, `/${segment}/sao-jose`);
     expect(matches?.find(match => match.route.id === "public-parish")?.params.tenantSlug).toBe("sao-jose");
   });

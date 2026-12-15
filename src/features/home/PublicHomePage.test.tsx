@@ -27,13 +27,25 @@ describe("PublicHomePage", () => {
     expect(await screen.findByText("Agenda de hoje")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Evangelho do dia/ })).toBeInTheDocument();
     expect(await screen.findAllByText("Santa Missa")).not.toHaveLength(0);
-    expect(screen.getByRole("navigation", { name: "Navegação principal da paróquia" })).toBeInTheDocument();
+    const navigation = screen.getByRole("navigation", { name: "Navegação principal da paróquia" });
+    expect(within(navigation).getAllByRole("link")).toHaveLength(4);
+    expect(within(navigation).queryByText("Comunidade")).toBeNull();
     expect(screen.getByRole("link", { name: /Secretaria/i })).toHaveAttribute("href", "https://wa.me/5511999999999");
     expect(screen.queryByRole("link", { name: "Ver canais oficiais" })).not.toBeInTheDocument();
     const highlights = screen.getByRole("region", { name: "Destaques" });
     const agenda = screen.getByRole("region", { name: "Agenda de hoje" });
     expect(highlights.compareDocumentPosition(agenda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("link", { name: /eventos? hoje/ })).toHaveAttribute("href", "#today-agenda-title");
+  });
+
+  it("inclui Comunidade no centro da navegação quando o mural está ativo", async () => {
+    server.use(http.get("*/api/v1/tenants/sao-jose", () => HttpResponse.json({
+      slug: "sao-jose", id: "1", name: "São José", communityEnabled: true,
+    })));
+    renderHome("/sao-jose");
+    const navigation = within(screen.getByRole("navigation", { name: "Navegação principal da paróquia" }));
+    expect(await navigation.findByRole("link", { name: "Comunidade" })).toHaveAttribute("href", "/comunidade/sao-jose");
+    expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Comunidade", "Igrejas", "Links"]);
   });
 
   it("abre os horários de confissão a partir do hero", async () => {
