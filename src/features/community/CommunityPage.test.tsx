@@ -32,7 +32,7 @@ it("não oferece publicação quando o mural está desativado", async () => {
   server.use(http.get(root, () => HttpResponse.json({ slug: "teste" })));
   show();
   expect(await screen.findByText("Mural indisponível")).toBeInTheDocument();
-  expect(screen.queryByText("Compartilhar intenção")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pedir oração" })).toBeNull();
 });
 
 it("exige ciência da publicação, mantém o texto após erro e envia sem nome", async () => {
@@ -45,7 +45,7 @@ it("exige ciência da publicação, mantém o texto após erro e envia sem nome"
     }),
   );
   show();
-  fireEvent.click(await screen.findByText("Compartilhar intenção"));
+  fireEvent.click(await screen.findByRole("button", { name: "Pedir oração" }));
   const field = screen.getByLabelText(/Sua intenção/);
   fireEvent.change(field, { target: { value: "Pela paz" } });
   const publish = screen.getByText("Publicar intenção");
@@ -81,8 +81,8 @@ it("reverte a oração quando a API recusa e mantém a chave na nova tentativa",
     }),
   );
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Rezei por esta intenção" }));
-  expect(await screen.findByText("1 oração")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Rezar" }));
+  expect(await screen.findByText("1 pessoa rezou")).toBeInTheDocument();
   release();
   expect(await screen.findByText("Seja o primeiro a rezar")).toBeInTheDocument();
   server.use(
@@ -91,9 +91,51 @@ it("reverte a oração quando a API recusa e mantém a chave na nova tentativa",
       return HttpResponse.json({ ok: true });
     }),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Rezei por esta intenção" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rezar" }));
   await waitFor(() => expect(prayed).toBe(true));
   expect(await screen.findByText("Já rezei")).toBeDisabled();
   expect(keys.size).toBe(1);
   expect([...keys][0]).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+
+it("usa o seletor compacto sem alterar o filtro do servidor", async () => {
+  const filters: Array<string | null> = [];
+  server.use(
+    http.get(feed, ({ request }) => {
+      filters.push(new URL(request.url).searchParams.get("filter"));
+      return HttpResponse.json({ items: [], next: null });
+    }),
+  );
+  show();
+  expect(await screen.findByRole("heading", { name: "Intenções de oração", level: 1 })).toBeInTheDocument();
+  expect(screen.getByText("Tg 5,16")).toBeInTheDocument();
+  expect(await screen.findByText("Ainda não há intenções")).toBeInTheDocument();
+  const select = screen.getByRole("combobox", { name: "Filtrar intenções" });
+  expect(select).toHaveValue("recent");
+  fireEvent.change(select, { target: { value: "unanswered" } });
+  expect(await screen.findByText("Nenhuma intenção aguardando oração")).toBeInTheDocument();
+  expect(filters).toEqual(["recent", "unanswered"]);
+});
+
+it("move as opções para o cabeçalho, preservando exclusão, denúncia e foco", async () => {
+  server.use(http.get(feed, () => HttpResponse.json({
+    items: [{ id: "1", name: "Maria", content: "Pelas famílias", createdAt: new Date(), prayers: 8, mine: true }],
+    next: null,
+  })));
+  show();
+  expect(await screen.findByText("8 pessoas rezaram")).toBeInTheDocument();
+  const options = screen.getByRole("button", { name: "Mais opções da intenção" });
+  expect(options.closest("header")).toContainElement(screen.getByText("Maria"));
+  fireEvent.click(options);
+  expect(options).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: "Denunciar" })).toBeInTheDocument();
+  fireEvent.keyDown(options, { key: "Escape" });
+  expect(options).toHaveFocus();
+  expect(options).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(options);
+  fireEvent.click(screen.getByRole("button", { name: "Excluir intenção" }));
+  expect(screen.getByRole("dialog", { name: "Excluir intenção?" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(options).toHaveFocus();
 });

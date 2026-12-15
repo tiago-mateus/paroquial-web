@@ -40,6 +40,10 @@ A página de links tem seis layouts em [templates](../src/features/links/templat
 - [PageState](../src/shared/components/PageState.tsx) fornece estados vazios e de erro com título, descrição e ação opcional. Use a variante em linha quando a seção já fornece a superfície. Os esqueletos preservam a estrutura das listas quando há carregamento.
 - [AdminSaveBar](../src/features/admin/AdminSaveBar.tsx) sinaliza alterações pendentes, salvamento, sucesso e falha. Erros com ação permanecem no contexto do formulário. Notificações breves confirmam ações concluídas em outras superfícies.
 
+## Mural público
+
+O mural usa uma coluna de leitura, título Fraunces e uma passagem breve em fundo `selection`. “Pedir oração” é a única ação primária da página. O filtro é um seletor nativo e mantém os mesmos critérios do mural. As intenções usam `surface` e `line`, com identificação neutra e tempo relativo; a ação “Rezar” fica separada do menu de moderação.
+
 ## Responsividade e acessibilidade
 
 Em larguras pequenas, o painel usa navegação inferior e formulários de tela inteira. A barra lateral administrativa entra em 1024 px. A navegação pública tem quatro destinos fixos: Início, Agenda, Igrejas e Links. Quando o mural está ativo, o Início mostra “Rezar pelas intenções da comunidade” no rodapé do card da Liturgia; o mural mantém seu endereço próprio. A barra reserva espaço inferior para o conteúdo e a área segura. O FAB continua disponível nos fluxos que se beneficiam de uma ação sobre o mapa. A Agenda administrativa usa o botão textual no fluxo da página.
