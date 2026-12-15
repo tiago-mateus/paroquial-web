@@ -29,7 +29,7 @@ describe("PublicHomePage", () => {
     expect(await screen.findAllByText("Santa Missa")).not.toHaveLength(0);
     const navigation = screen.getByRole("navigation", { name: "Navegação principal da paróquia" });
     expect(within(navigation).getAllByRole("link")).toHaveLength(4);
-    expect(screen.queryByRole("link", { name: /Unidos em oração/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Rezar pelas intenções da comunidade" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Secretaria/i })).toHaveAttribute("href", "https://wa.me/5511999999999");
     expect(screen.queryByRole("link", { name: "Ver canais oficiais" })).not.toBeInTheDocument();
     const highlights = screen.getByRole("region", { name: "Destaques" });
@@ -38,16 +38,19 @@ describe("PublicHomePage", () => {
     expect(screen.getByRole("link", { name: /eventos? hoje/ })).toHaveAttribute("href", "#today-agenda-title");
   });
 
-  it("mostra o mural logo abaixo da Liturgia sem adicionar uma quinta aba", async () => {
+  it("mostra o atalho no rodapé da Liturgia sem adicionar uma quinta aba", async () => {
     server.use(http.get("*/api/v1/tenants/sao-jose", () => HttpResponse.json({
       slug: "sao-jose", id: "1", name: "São José", communityEnabled: true,
     })));
     renderHome("/sao-jose");
     const navigation = within(screen.getByRole("navigation", { name: "Navegação principal da paróquia" }));
-    const mural = await screen.findByRole("link", { name: /Unidos em oração/ });
+    const mural = await screen.findByRole("link", { name: "Rezar pelas intenções da comunidade" });
     const liturgy = screen.getByRole("link", { name: /Evangelho do dia/ }).closest("article");
     expect(mural).toHaveAttribute("href", "/comunidade/sao-jose");
-    expect(liturgy?.nextElementSibling).toBe(mural);
+    expect(liturgy).toContainElement(mural);
+    expect(liturgy?.querySelector("footer")).toContainElement(mural);
+    expect(screen.getByRole("link", { name: /Evangelho do dia/ })).not.toContainElement(mural);
+    expect(screen.getByRole("link", { name: /Evangelho do dia/ })).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Igrejas", "Links"]);
   });
 
