@@ -51,11 +51,11 @@ export function Feed({
       />
     );
   return (
-    <div className="grid min-w-0 gap-4">
-      {items.map((item) => (
-        <article key={item.id} className="grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <div className={`grid min-w-0 ${admin ? "gap-4" : "gap-3"}`}>
+      {items.map((item) => {
+        const metadata = (
           <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <strong className="text-primary [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
+            <strong className={`${admin ? "text-primary" : "text-sm font-semibold text-muted"} [overflow-wrap:anywhere]`}>{item.name || "Anônimo"}</strong>
             <time dateTime={item.createdAt} className="text-sm text-muted">
               {new Date(item.createdAt).toLocaleString("pt-BR", {
                 day: "numeric",
@@ -65,10 +65,18 @@ export function Feed({
               })}
             </time>
           </header>
-          <p className="m-0 whitespace-pre-wrap text-base leading-7 [overflow-wrap:anywhere]">{item.content}</p>
-          {children(item)}
-        </article>
-      ))}
+        );
+        return (
+          <article key={item.id} className={admin
+            ? "grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+            : "grid min-w-0 gap-2 rounded-2xl border border-line bg-surface p-3.5 sm:p-4"}>
+            {admin && metadata}
+            <p className={`m-0 whitespace-pre-wrap text-base ${admin ? "leading-7" : "leading-6"} [overflow-wrap:anywhere]`}>{item.content}</p>
+            {!admin && metadata}
+            {children(item)}
+          </article>
+        );
+      })}
       {feed.isFetchNextPageError && <p role="alert">{failure(feed.error)}</p>}
       {feed.hasNextPage && (
         <button

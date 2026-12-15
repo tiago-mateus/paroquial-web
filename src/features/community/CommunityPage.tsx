@@ -3,7 +3,6 @@ import { ChevronLeft, Heart, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageState } from "../../shared/components/PageState";
-import { SectionHeading } from "../../shared/components/SectionHeading";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { buttonClasses as buttons, fieldClasses } from "../../shared/styles/controls";
@@ -15,7 +14,7 @@ export default function CommunityPage() {
   const { tenantSlug = "" } = useParams();
   const tenant = usePublicTenant(tenantSlug);
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 pb-10 pt-3 sm:px-6">
+    <main className="mx-auto grid max-w-2xl gap-4 px-5 pb-10 pt-3 sm:gap-6 sm:px-6">
       <meta name="robots" content="noindex,nofollow" />
       <title>{`Comunidade · ${tenant.data?.name ?? "Paroquial"}`}</title>
       <Link
@@ -59,12 +58,12 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
   });
   return (
     <>
-      <header className="grid justify-items-center gap-3 rounded-2xl bg-selection px-5 py-8 text-center">
-        <Heart className="text-primary" aria-hidden="true" />
-        <h1 className="m-0 font-display text-4xl font-medium text-primary">Unidos em oração</h1>
-        <p className="m-0 max-w-sm leading-6">Compartilhe sua intenção e reze pelos irmãos da comunidade.</p>
+      <header className="grid min-w-0 justify-items-start gap-2">
+        <h1 className="m-0 font-display text-3xl font-semibold leading-tight sm:text-4xl">Intenções de oração</h1>
+        <p className="m-0 max-w-prose text-sm leading-6 text-muted sm:text-base">Compartilhe uma intenção ou reze pelas intenções da paróquia.</p>
         <button
-          className={buttons.primary.lg + " mt-2"}
+          type="button"
+          className={buttons.primary.md + " mt-1"}
           onClick={() => {
             publish.reset();
             setOpen(true);
@@ -79,17 +78,17 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
           Sua intenção foi compartilhada. Que nossa comunidade esteja unida em oração por você.
         </p>
       )}
-      <section className="grid min-w-0 gap-4">
-        <SectionHeading title="Intenções da comunidade" />
-        <div className="flex flex-wrap gap-2">
+      <section className="grid min-w-0 gap-3" aria-label="Mural de intenções">
+        <div className="flex flex-wrap items-center gap-1 border-b border-line pb-1" role="group" aria-label="Filtrar intenções">
           {[
             ["recent", "Recentes"],
-            ["unanswered", "Ainda sem orações"],
+            ["unanswered", "Sem orações"],
           ].map(([id, label]) => (
             <button
               key={id}
               aria-pressed={filter === id}
-              className={filter === id ? buttons.primary.md : buttons.secondary.md}
+              type="button"
+              className={buttons.ghost.md + (filter === id ? " bg-selection" : " text-muted")}
               onClick={() => setFilter(id)}
             >
               {label}
@@ -216,12 +215,14 @@ function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tena
   const deleting = dialog === "delete";
   return (
     <>
-      <footer className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <span aria-live="polite" className="w-full sm:w-auto sm:mr-auto text-sm text-muted">
+      <footer className="flex flex-wrap items-center gap-1 border-t border-line pt-1">
+        <span aria-live="polite" className="mr-auto text-sm text-muted">
           {count ? count + (count === 1 ? " oração" : " orações") : "Seja o primeiro a rezar"}
         </span>
         <button
-          className={buttons.secondary.md + " disabled:text-primary"}
+          type="button"
+          className={buttons.ghost.md + " px-3 disabled:text-primary"}
+          aria-label={prayed ? undefined : "Rezei por esta intenção"}
           disabled={prayed || mutation.isPending}
           onClick={() => mutation.mutate("pray")}
         >
@@ -231,9 +232,9 @@ function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tena
             fill={prayed ? "currentColor" : "none"}
             className={optimistic ? "motion-safe:animate-pulse" : ""}
           />
-          {prayed ? "Já rezei" : "Rezei por esta intenção"}
+          {prayed ? "Já rezei" : "Rezei"}
         </button>
-        <details className="relative ml-auto sm:ml-0">
+        <details className="relative">
           <summary
             aria-label="Mais opções"
             className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-selection"

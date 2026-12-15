@@ -10,12 +10,13 @@ import { DailyLiturgyCard } from "./DailyLiturgyCard";
 
 const ROTATION_INTERVAL = 6000;
 
-export function HomeHighlights({ banners, bannersLoading = false, reading, readingStatus = "ready", includeLiturgy = false, titleId = "home-highlights-title", action }: {
+export function HomeHighlights({ banners, bannersLoading = false, reading, readingStatus = "ready", includeLiturgy = false, afterLiturgy, titleId = "home-highlights-title", action }: {
   banners: PublicHomeBanner[];
   bannersLoading?: boolean;
   reading?: LiturgicalReading;
   readingStatus?: "loading" | "error" | "ready";
   includeLiturgy?: boolean;
+  afterLiturgy?: ReactNode;
   titleId?: string;
   action?: ReactNode;
 }) {
@@ -24,7 +25,7 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
   return <section className="min-w-0" aria-labelledby={titleId}>
     <SectionHeading id={titleId} title="Destaques" className="mb-3 flex-wrap items-center gap-y-1" action={action} />
     <div className="grid min-w-0 gap-3">
-      {includeLiturgy ? <DailyLiturgyCard reading={reading} status={readingStatus} /> : null}
+      {includeLiturgy ? <><DailyLiturgyCard reading={reading} status={readingStatus} />{afterLiturgy}</> : null}
       {hasAnnouncements ? <AnnouncementCarousel banners={banners} loading={bannersLoading} /> : null}
     </div>
   </section>;
