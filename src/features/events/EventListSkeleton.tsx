@@ -13,8 +13,8 @@ export function EventListPlaceholder({ count }: { count: number }) {
     <EventList>
       {Array.from({ length: count }, (_, index) => (
         <li key={index}>
-          <div className={`${eventRowGeometry} border border-line bg-surface`}>
-            <span className="col-start-1 row-start-1 row-span-2 flex items-center border-r border-line">
+          <div className={eventRowGeometry}>
+            <span className="col-start-1 row-start-1 row-span-2 flex items-start">
               <SkeletonShape className="h-3 w-8 rounded" />
             </span>
             <SkeletonShape className="col-start-2 row-start-1 h-4 w-3/4 max-w-48 self-end rounded" />

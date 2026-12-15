@@ -6,8 +6,7 @@ import { EventRowContent } from "./EventRowContent";
 type Props = { event: CalendarEvent; state: EventDisplayState; hideFinishedStatus?: boolean; onSelect: () => void };
 
 export function EventListItem({ event, state, onSelect, hideFinishedStatus = false }: Props) {
-  const highlighted = state === "next" || state === "happening";
-  const className = `${eventRowGeometry} w-full border border-line text-left transition-colors hover:bg-selection/75 active:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${highlighted ? "bg-selection" : "bg-surface"}`;
+  const className = `${eventRowGeometry} w-full bg-surface text-left transition-colors hover:bg-selection/75 active:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none`;
   return <button type="button" onClick={onSelect} aria-haspopup="dialog" className={className}>
     <EventRowContent event={event} state={state} hideFinishedStatus={hideFinishedStatus} />
   </button>;

@@ -55,6 +55,7 @@ describe("PublicCalendarPage", () => {
     renderCalendar("2026-12-03");
 
     const card = await screen.findByRole("button", { name: /Missa.*Capela da comunidade/ });
+    expect(within(card).getByText("até 19:15")).toHaveAttribute("datetime", "2026-12-03T19:15:00");
     card.focus();
     fireEvent.click(card);
     const dialog = within(screen.getByRole("dialog", { name: "Missa" }));
@@ -84,11 +85,11 @@ describe("PublicCalendarPage", () => {
   it("permite navegar para o próximo mês", async () => {
     renderCalendar("2026-12-02");
     fireEvent.click(screen.getByRole("button", { name: "Mês" }));
-    expect(screen.getByText("Dezembro de 2026")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dezembro de 2026" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /janeiro de 2027, mês adjacente/ }).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Próximo mês" }));
-    expect(screen.getByText("Janeiro de 2027")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Janeiro de 2027" })).toBeInTheDocument();
   });
 
   it("oferece a semana compacta e expande o mês, ambos de domingo a sábado", () => {

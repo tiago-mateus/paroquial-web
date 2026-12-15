@@ -19,23 +19,19 @@ export function EventRowContent({ event, state, hideFinishedStatus = false }: Pr
   const category = publicEventTypeLabels[event.type];
   const showCategory = event.type !== "outro" && category && !comparableLabel(event.title).includes(comparableLabel(category));
   return <>
-    <strong className="col-start-2 row-start-1 min-w-0 self-end text-base font-bold leading-5 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
-    <span className="col-start-1 row-start-1 row-span-2 flex min-w-0 flex-col self-stretch justify-center border-r border-line pr-1.5">
+    <strong className="col-start-2 row-start-1 min-w-0 self-start text-base font-bold leading-6 text-ink [overflow-wrap:anywhere]">{event.title}</strong>
+    <span className="col-start-1 row-start-1 row-span-2 flex min-w-0 flex-col self-start gap-0.5 [overflow-wrap:anywhere]">
       {hasStartTime ? (
-        <time dateTime={event.start} className={`text-base font-bold leading-5 tabular-nums ${highlighted ? "text-primary" : "text-ink"}`}>{start}</time>
+        <time dateTime={event.start} className={`text-base font-extrabold leading-6 tabular-nums ${highlighted ? "text-primary" : "text-ink"}`}>{start}</time>
       ) : (
         <span className="text-xs font-semibold leading-4 text-muted">{start}</span>
       )}
       {end && event.end ? <time dateTime={event.end} className="text-xs leading-4 text-muted tabular-nums">até {end}</time> : null}
+      {status && <span className={`text-xs font-semibold leading-4 ${highlighted ? "text-primary" : "text-muted"}`}>{status}</span>}
     </span>
-    <span className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 self-start">
+    <span className="col-start-2 row-start-2 grid min-w-0 gap-y-0.5 self-start">
       <span className="min-w-0 text-sm leading-5 text-muted [overflow-wrap:anywhere]">{event.location?.trim() || "Local a confirmar"}</span>
-      {status || showCategory ? (
-        <span className="flex flex-wrap gap-x-2 text-xs leading-4">
-          {status ? <span className={`font-semibold ${highlighted ? "text-primary" : "text-muted"}`}>{status}</span> : null}
-          {showCategory ? <span className="text-muted">{category}</span> : null}
-        </span>
-      ) : null}
+      {showCategory && <span className="text-xs leading-4 text-muted">{category}</span>}
     </span>
     <ChevronRight size={16} aria-hidden="true" className="col-start-3 row-start-1 row-span-2 self-center text-muted" />
   </>;

@@ -59,7 +59,9 @@ function NextEventPreview({ event, onSelect }: { event: CalendarEvent; onSelect:
   return (
     <div className="grid gap-2">
       <p className="m-0 text-sm font-medium text-muted">Próximo na agenda{eventTime === null ? "" : ` · ${formatWallDate(eventTime, { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "")}`}</p>
-      <EventListItem event={event} state="next" onSelect={() => onSelect(event)} />
+      <EventList>
+        <li><EventListItem event={event} state="next" onSelect={() => onSelect(event)} /></li>
+      </EventList>
     </div>
   );
 }
