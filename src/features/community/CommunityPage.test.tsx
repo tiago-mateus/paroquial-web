@@ -81,7 +81,7 @@ it("reverte a oração quando a API recusa e mantém a chave na nova tentativa",
     }),
   );
   show();
-  fireEvent.click(await screen.findByText("Rezei por esta intenção"));
+  fireEvent.click(await screen.findByRole("button", { name: "Rezei por esta intenção" }));
   expect(await screen.findByText("1 oração")).toBeInTheDocument();
   release();
   expect(await screen.findByText("Seja o primeiro a rezar")).toBeInTheDocument();
@@ -91,7 +91,7 @@ it("reverte a oração quando a API recusa e mantém a chave na nova tentativa",
       return HttpResponse.json({ ok: true });
     }),
   );
-  fireEvent.click(screen.getByText("Rezei por esta intenção"));
+  fireEvent.click(screen.getByRole("button", { name: "Rezei por esta intenção" }));
   await waitFor(() => expect(prayed).toBe(true));
   expect(await screen.findByText("Já rezei")).toBeDisabled();
   expect(keys.size).toBe(1);

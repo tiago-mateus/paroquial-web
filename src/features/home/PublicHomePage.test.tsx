@@ -29,7 +29,7 @@ describe("PublicHomePage", () => {
     expect(await screen.findAllByText("Santa Missa")).not.toHaveLength(0);
     const navigation = screen.getByRole("navigation", { name: "Navegação principal da paróquia" });
     expect(within(navigation).getAllByRole("link")).toHaveLength(4);
-    expect(within(navigation).queryByText("Comunidade")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Unidos em oração/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Secretaria/i })).toHaveAttribute("href", "https://wa.me/5511999999999");
     expect(screen.queryByRole("link", { name: "Ver canais oficiais" })).not.toBeInTheDocument();
     const highlights = screen.getByRole("region", { name: "Destaques" });
@@ -38,14 +38,17 @@ describe("PublicHomePage", () => {
     expect(screen.getByRole("link", { name: /eventos? hoje/ })).toHaveAttribute("href", "#today-agenda-title");
   });
 
-  it("inclui Comunidade no centro da navegação quando o mural está ativo", async () => {
+  it("mostra o mural logo abaixo da Liturgia sem adicionar uma quinta aba", async () => {
     server.use(http.get("*/api/v1/tenants/sao-jose", () => HttpResponse.json({
       slug: "sao-jose", id: "1", name: "São José", communityEnabled: true,
     })));
     renderHome("/sao-jose");
     const navigation = within(screen.getByRole("navigation", { name: "Navegação principal da paróquia" }));
-    expect(await navigation.findByRole("link", { name: "Comunidade" })).toHaveAttribute("href", "/comunidade/sao-jose");
-    expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Comunidade", "Igrejas", "Links"]);
+    const mural = await screen.findByRole("link", { name: /Unidos em oração/ });
+    const liturgy = screen.getByRole("link", { name: /Evangelho do dia/ }).closest("article");
+    expect(mural).toHaveAttribute("href", "/comunidade/sao-jose");
+    expect(liturgy?.nextElementSibling).toBe(mural);
+    expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Igrejas", "Links"]);
   });
 
   it("abre os horários de confissão a partir do hero", async () => {

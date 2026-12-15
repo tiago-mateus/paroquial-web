@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
+import { ArrowDown, CalendarDays, ChevronRight, Heart } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
 import { getTenantEvents, type CalendarEvent } from "../../shared/api/events";
@@ -100,9 +100,23 @@ export function PublicHomePage() {
                 reading={liturgyQuery.data}
                 readingStatus={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
                 includeLiturgy
+                afterLiturgy={tenant.communityEnabled ? (
+                  <Link
+                    to={publicParishPath("community", tenantSlug)}
+                    className="group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-ink transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:p-4"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-selection text-primary">
+                      <Heart size={19} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display text-lg font-semibold leading-tight">Unidos em oração</span>
+                      <span className="mt-0.5 block text-sm leading-5 text-muted">Compartilhe uma intenção ou reze pela comunidade.</span>
+                    </span>
+                    <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-primary" />
+                  </Link>
+                ) : null}
                 action={<a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length > 0 ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}` : "Horários e celebrações"}<ArrowDown size={14} aria-hidden="true" /></a>}
               />
-              {tenantQuery.data.communityEnabled && <Link to={publicParishPath("community", tenantSlug)} className="flex items-center justify-between gap-3 rounded-2xl bg-selection p-4 text-primary hover:underline"><span><strong className="block font-display text-xl">Unidos em oração</strong>Compartilhe uma intenção ou reze pela comunidade.</span><ChevronRight aria-hidden="true" className="shrink-0" /></Link>}
               {bannersQuery.isError ? <div><p className="m-0 text-base text-muted">Não foi possível carregar os avisos da comunidade.</p><button type="button" onClick={() => void bannersQuery.refetch()} className="mt-1 min-h-11 rounded-lg text-sm font-semibold text-primary">Tentar novamente</button></div> : null}
             </div>
             <section className="grid min-w-0 gap-3 sm:gap-4" aria-labelledby="today-agenda-title">
