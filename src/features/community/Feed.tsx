@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PageState } from "../../shared/components/PageState";
+import { SkeletonShape, SkeletonStatus } from "../../shared/components/PublicSkeleton";
 import { buttonClasses } from "../../shared/styles/controls";
 import { failure, type Intention, useIntentions } from "./community";
 
@@ -14,9 +15,11 @@ export function Feed({
   tenantId?: string;
   admin?: boolean;
   filter: string;
+  /** Renders the full public card, or only the actions in the admin card. */
   children: (item: Intention) => ReactNode;
 }) {
   const feed = useIntentions(slug, admin, filter, tenantId);
+  if (feed.isPending && !admin) return <IntentionListSkeleton />;
   if (feed.isPending)
     return (
       <div role="status" aria-label="Carregando intenções" className="grid gap-4">
@@ -44,7 +47,7 @@ export function Feed({
           admin
             ? "Nenhuma intenção nesta lista"
             : filter === "recent"
-              ? "Compartilhe a primeira intenção"
+              ? "Ainda não há intenções"
               : "Nenhuma intenção aguardando oração"
         }
         description={!admin && filter === "recent" ? "A comunidade está aqui para rezar com você." : undefined}
@@ -52,10 +55,10 @@ export function Feed({
     );
   return (
     <div className={`grid min-w-0 ${admin ? "gap-4" : "gap-3"}`}>
-      {items.map((item) => {
-        const metadata = (
+      {items.map((item) => admin ? (
+        <article key={item.id} className="grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <strong className={`${admin ? "text-primary" : "text-sm font-semibold text-muted"} [overflow-wrap:anywhere]`}>{item.name || "Anônimo"}</strong>
+            <strong className="text-primary [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
             <time dateTime={item.createdAt} className="text-sm text-muted">
               {new Date(item.createdAt).toLocaleString("pt-BR", {
                 day: "numeric",
@@ -65,18 +68,10 @@ export function Feed({
               })}
             </time>
           </header>
-        );
-        return (
-          <article key={item.id} className={admin
-            ? "grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6"
-            : "grid min-w-0 gap-2 rounded-2xl border border-line bg-surface p-3.5 sm:p-4"}>
-            {admin && metadata}
-            <p className={`m-0 whitespace-pre-wrap text-base ${admin ? "leading-7" : "leading-6"} [overflow-wrap:anywhere]`}>{item.content}</p>
-            {!admin && metadata}
-            {children(item)}
-          </article>
-        );
-      })}
+          <p className="m-0 whitespace-pre-wrap text-base leading-7 [overflow-wrap:anywhere]">{item.content}</p>
+          {children(item)}
+        </article>
+      ) : children(item))}
       {feed.isFetchNextPageError && <p role="alert">{failure(feed.error)}</p>}
       {feed.hasNextPage && (
         <button
@@ -88,5 +83,30 @@ export function Feed({
         </button>
       )}
     </div>
+  );
+}
+
+export function IntentionListSkeleton() {
+  return (
+    <SkeletonStatus label="Carregando intenções">
+      <div className="grid min-w-0 gap-3">
+        {[1, 2].map((index) => (
+          <div key={index} className="grid gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 sm:px-4">
+            <div className="flex items-center gap-2.5">
+              <SkeletonShape className="size-9 shrink-0 rounded-full" />
+              <div className="grid gap-1.5">
+                <SkeletonShape className="h-3 w-24 rounded-md" />
+                <SkeletonShape className="h-2.5 w-16 rounded" />
+              </div>
+            </div>
+            <SkeletonShape className="h-4 w-3/4 rounded" />
+            <div className="flex min-h-11 items-center justify-between gap-2 border-t border-line pt-2">
+              <SkeletonShape className="h-3 w-28 rounded" />
+              <SkeletonShape className="h-9 w-20 rounded-xl" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </SkeletonStatus>
   );
 }

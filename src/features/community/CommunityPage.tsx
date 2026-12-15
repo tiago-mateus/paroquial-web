@@ -1,31 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Heart, MoreHorizontal, Plus } from "lucide-react";
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { BookOpen, Check, ChevronDown, MoreHorizontal, Plus, UserRound } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import { PageState } from "../../shared/components/PageState";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
+import { IconButton } from "../../shared/components/IconButton";
+import { SkeletonShape, SkeletonStatus } from "../../shared/components/PublicSkeleton";
 import { buttonClasses as buttons, fieldClasses } from "../../shared/styles/controls";
 import { AdminFormDialog } from "../admin/AdminFormDialog";
+import { useNow } from "../events/useNow";
 import { community, failure, type Intention } from "./community";
-import { Feed } from "./Feed";
+import { Feed, IntentionListSkeleton } from "./Feed";
+import { intentionTimeLabel } from "./intentionTime";
 
 export default function CommunityPage() {
   const { tenantSlug = "" } = useParams();
   const tenant = usePublicTenant(tenantSlug);
   return (
-    <main className="mx-auto grid max-w-2xl gap-4 px-5 pb-10 pt-3 sm:gap-6 sm:px-6">
+    <main className="mx-auto grid min-w-0 max-w-2xl gap-5 px-4 pb-8 pt-5 sm:gap-6 sm:px-6 sm:pt-8">
       <meta name="robots" content="noindex,nofollow" />
-      <title>{`Comunidade · ${tenant.data?.name ?? "Paroquial"}`}</title>
-      <Link
-        className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-primary"
-        to={publicParishPath("home", tenantSlug)}
-      >
-        <ChevronLeft size={18} aria-hidden="true" />
-        {tenant.data?.name || "Início"}
-      </Link>
+      <title>{`Intenções de oração · ${tenant.data?.name ?? "Paroquial"}`}</title>
       {tenant.isPending ? (
-        <p role="status">Carregando comunidade…</p>
+        <SkeletonStatus label="Carregando comunidade…">
+          <div className="grid gap-3">
+            <SkeletonShape className="h-9 w-56 max-w-full rounded-lg" />
+            <SkeletonShape className="h-4 w-48 max-w-full rounded" />
+            <SkeletonShape className="h-14 w-full rounded-xl" />
+            <SkeletonShape className="mb-3 h-11 w-full rounded-xl sm:w-40" />
+            <IntentionListSkeleton />
+          </div>
+        </SkeletonStatus>
       ) : tenant.isError ? (
         <PageState
           title="Não foi possível carregar a paróquia"
@@ -46,7 +50,8 @@ export default function CommunityPage() {
 
 function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
   const client = useQueryClient();
-  const [filter, setFilter] = useState("recent");
+  const [filter, setFilter] = useState<"recent" | "unanswered">("recent");
+  const now = useNow();
   const [open, setOpen] = useState(false);
   const publish = useMutation({
     mutationFn: (body: unknown) => community(slug, false, "intentions", "POST", body, tenantId),
@@ -58,19 +63,26 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
   });
   return (
     <>
-      <header className="grid min-w-0 justify-items-start gap-2">
-        <h1 className="m-0 font-display text-3xl font-semibold leading-tight sm:text-4xl">Intenções de oração</h1>
-        <p className="m-0 max-w-prose text-sm leading-6 text-muted sm:text-base">Compartilhe uma intenção ou reze pelas intenções da paróquia.</p>
+      <header className="grid min-w-0 gap-3">
+        <div>
+          <h1 className="m-0 font-display text-[2rem] font-medium leading-tight tracking-tight text-ink sm:text-[2.5rem]">Intenções de oração</h1>
+          <p className="m-0 mt-1 text-sm leading-6 text-muted sm:text-base">Uma comunidade que reza unida.</p>
+        </div>
+        <figure className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-xl bg-selection px-3.5 py-3 text-ink sm:px-4">
+          <BookOpen size={19} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-primary" />
+          <blockquote className="m-0 text-[15px] font-medium italic leading-6">“Orai uns pelos outros.”</blockquote>
+          <figcaption className="ml-auto shrink-0 text-xs font-semibold text-ink">Tg 5,16</figcaption>
+        </figure>
         <button
           type="button"
-          className={buttons.primary.md + " mt-1"}
+          className={buttons.primary.md + " w-full focus-visible:outline-2 focus-visible:outline-focus sm:w-auto sm:justify-self-start"}
           onClick={() => {
             publish.reset();
             setOpen(true);
           }}
         >
           <Plus size={18} aria-hidden="true" />
-          Compartilhar intenção
+          Pedir oração
         </button>
       </header>
       {publish.isSuccess && (
@@ -78,25 +90,24 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
           Sua intenção foi compartilhada. Que nossa comunidade esteja unida em oração por você.
         </p>
       )}
-      <section className="grid min-w-0 gap-3" aria-label="Mural de intenções">
-        <div className="flex flex-wrap items-center gap-1 border-b border-line pb-1" role="group" aria-label="Filtrar intenções">
-          {[
-            ["recent", "Recentes"],
-            ["unanswered", "Sem orações"],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              aria-pressed={filter === id}
-              type="button"
-              className={buttons.ghost.md + (filter === id ? " bg-selection" : " text-muted")}
-              onClick={() => setFilter(id)}
+      <section className="grid min-w-0 gap-3" aria-labelledby="community-intentions-title">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+          <h2 id="community-intentions-title" className="m-0 text-[15px] font-bold leading-tight text-ink sm:text-lg">Intenções da comunidade</h2>
+          <div className={"relative " + (filter === "recent" ? "w-28" : "w-44")}>
+            <select
+              aria-label="Filtrar intenções"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value === "unanswered" ? "unanswered" : "recent")}
+              className={fieldClasses.sm + " min-h-11! appearance-none pr-7! text-[13px]! font-semibold"}
             >
-              {label}
-            </button>
-          ))}
+              <option value="recent">Recentes</option>
+              <option value="unanswered">Aguardando orações</option>
+            </select>
+            <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted" />
+          </div>
         </div>
         <Feed slug={slug} tenantId={tenantId} filter={filter}>
-          {(item) => <Actions slug={slug} tenantId={tenantId} item={item} />}
+          {(item) => <IntentionCard key={item.id} slug={slug} tenantId={tenantId} item={item} now={now} />}
         </Feed>
       </section>
       {open && (
@@ -128,8 +139,8 @@ function Compose({
   return (
     <AdminFormDialog
       open
-      eyebrow="Comunidade"
-      title="Compartilhar intenção"
+      eyebrow=""
+      title="Pedir oração"
       submitLabel="Publicar intenção"
       dirty={!!(content || name || consent)}
       pending={pending}
@@ -190,10 +201,31 @@ function Compose({
   );
 }
 
-function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tenantId: string }) {
+function IntentionCard({ slug, item, tenantId, now }: { slug: string; item: Intention; tenantId: string; now: Date }) {
   const client = useQueryClient();
   const [dialog, setDialog] = useState<"report" | "delete" | null>(null);
   const [reason, setReason] = useState("");
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const optionsId = useId();
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !optionsRef.current?.contains(event.target)) setOptionsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [optionsOpen]);
+
+  const openDialog = (action: "report" | "delete") => {
+    setOptionsOpen(false);
+    setReason("");
+    mutation.reset();
+    setDialog(action);
+  };
+
   const mutation = useMutation({
     mutationFn: (action: "pray" | "report" | "delete") =>
       community(
@@ -214,60 +246,76 @@ function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tena
   const prayed = item.prayed || optimistic;
   const deleting = dialog === "delete";
   return (
-    <>
-      <footer className="flex flex-wrap items-center gap-1 border-t border-line pt-1">
-        <span aria-live="polite" className="mr-auto text-sm text-muted">
-          {count ? count + (count === 1 ? " oração" : " orações") : "Seja o primeiro a rezar"}
+    <article className="grid min-w-0 gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-3 sm:gap-3 sm:px-4">
+      <header className="flex min-w-0 items-center gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-canvas text-muted" aria-hidden="true">
+          <UserRound size={17} strokeWidth={1.75} />
+        </span>
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <strong className="text-sm font-bold leading-5 text-ink [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
+          <time dateTime={item.createdAt} className="text-xs leading-4 text-muted">{intentionTimeLabel(item.createdAt, now)}</time>
+        </div>
+        <div
+          ref={optionsRef}
+          className="relative"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setOptionsOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && optionsOpen) {
+              event.preventDefault();
+              setOptionsOpen(false);
+              optionsButton.current?.focus();
+            }
+          }}
+        >
+          <IconButton
+            ref={optionsButton}
+            icon={MoreHorizontal}
+            label="Mais opções da intenção"
+            aria-expanded={optionsOpen}
+            aria-controls={optionsOpen ? optionsId : undefined}
+            onClick={() => setOptionsOpen((value) => !value)}
+          />
+          {optionsOpen && (
+            <div id={optionsId} className="absolute right-0 top-full z-10 grid w-44 rounded-xl border border-line bg-surface p-1 shadow-sm">
+              <button
+                type="button"
+                className={buttons.ghost.md + " justify-start focus-visible:outline-2 focus-visible:outline-focus disabled:text-muted"}
+                disabled={item.reported || mutation.isPending}
+                onClick={() => openDialog("report")}
+              >
+                {item.reported ? "Denúncia enviada" : "Denunciar"}
+              </button>
+              {item.mine && (
+                <button
+                  type="button"
+                  className={buttons.ghost.md + " justify-start text-danger focus-visible:outline-2 focus-visible:outline-focus"}
+                  disabled={mutation.isPending}
+                  onClick={() => openDialog("delete")}
+                >
+                  Excluir intenção
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+      <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-ink [overflow-wrap:anywhere]">{item.content}</p>
+      <footer className="flex min-w-0 items-center justify-between gap-2 border-t border-line pt-2">
+        <span aria-live="polite" className="min-w-0 text-[13px] leading-5 text-muted [overflow-wrap:anywhere]">
+          {count === 0 ? "Seja o primeiro a rezar" : count === 1 ? "1 pessoa rezou" : `${count} pessoas rezaram`}
         </span>
         <button
           type="button"
-          className={buttons.ghost.md + " px-3 disabled:text-primary"}
-          aria-label={prayed ? undefined : "Rezei por esta intenção"}
+          className={"inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
+            (prayed ? "border-line bg-surface text-muted disabled:opacity-100" : "border-transparent bg-selection text-primary enabled:hover:border-primary")}
           disabled={prayed || mutation.isPending}
           onClick={() => mutation.mutate("pray")}
         >
-          <Heart
-            size={17}
-            aria-hidden="true"
-            fill={prayed ? "currentColor" : "none"}
-            className={optimistic ? "motion-safe:animate-pulse" : ""}
-          />
-          {prayed ? "Já rezei" : "Rezei"}
+          {prayed ? <Check size={17} aria-hidden="true" /> : <PrayingHandsIcon />}
+          {prayed ? "Já rezei" : "Rezar"}
         </button>
-        <details className="relative">
-          <summary
-            aria-label="Mais opções"
-            className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-selection"
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </summary>
-          <div className="absolute bottom-full right-0 z-10 grid w-48 rounded-xl border border-line bg-surface p-1 shadow-lg">
-            <button
-              className={buttons.ghost.md}
-              disabled={item.reported || mutation.isPending}
-              onClick={(e) => {
-                e.currentTarget.closest("details")?.removeAttribute("open");
-                mutation.reset();
-                setDialog("report");
-              }}
-            >
-              {item.reported ? "Denúncia enviada" : "Denunciar"}
-            </button>
-            {item.mine && (
-              <button
-                className={buttons.ghost.md + " text-danger"}
-                disabled={mutation.isPending}
-                onClick={(e) => {
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                  mutation.reset();
-                  setDialog("delete");
-                }}
-              >
-                Excluir intenção
-              </button>
-            )}
-          </div>
-        </details>
       </footer>
       {mutation.isSuccess && mutation.variables === "report" && (
         <span role="status">Denúncia enviada à secretaria.</span>
@@ -280,7 +328,8 @@ function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tena
       {dialog && (
         <AdminFormDialog
           open
-          eyebrow="Comunidade"
+          eyebrow=""
+          returnFocusRef={optionsButton}
           title={deleting ? "Excluir intenção?" : "Denunciar intenção"}
           pending={mutation.isPending}
           submitLabel={deleting ? "Excluir" : "Enviar denúncia"}
@@ -320,6 +369,17 @@ function Actions({ slug, item, tenantId }: { slug: string; item: Intention; tena
           )}
         </AdminFormDialog>
       )}
-    </>
+    </article>
+  );
+}
+
+
+// Lucide does not include folded hands at this version. Match its 24 px outline grid.
+function PrayingHandsIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4.5a1.5 1.5 0 0 0-2.9-.5L6 12.5l-.4 3.2L2.5 19l3.5 3 3.8-3.8A7.5 7.5 0 0 0 12 13V4.5Z" />
+      <path d="M12 4.5a1.5 1.5 0 0 1 2.9-.5l3.1 8.5.4 3.2 3.1 3.3-3.5 3-3.8-3.8A7.5 7.5 0 0 1 12 13M9.2 10.5l-.8 3m6.4-3 .8 3" />
+    </svg>
   );
 }
