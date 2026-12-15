@@ -1,5 +1,5 @@
 import { ArrowUpRight, BookOpen } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import type { LiturgicalReading } from "../../shared/api/liturgy";
 import { SkeletonShape } from "../../shared/components/PublicSkeleton";
 import "./daily-liturgy.css";
@@ -16,7 +16,7 @@ function celebrationLabel(value?: string | null) {
   return value?.trim().replace(/^([2-6])ª\s*-?\s*feira\b/iu, (_, day: string) => weekdays[Number(day) - 2]);
 }
 
-export function DailyLiturgyCard({ reading, status, footer }: { reading?: LiturgicalReading; status: LiturgyStatus; footer?: ReactNode }) {
+export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalReading; status: LiturgyStatus }) {
   const descriptionId = useId();
   const reference = status === "ready" && reading?.referencia?.trim() ? gospelReference(reading.referencia) : undefined;
   const color = reference ? reading?.cor?.trim().toLocaleLowerCase("pt-BR") : "neutro";
@@ -26,10 +26,9 @@ export function DailyLiturgyCard({ reading, status, footer }: { reading?: Liturg
     : status === "error" ? "Liturgia indisponível no momento" : "Leitura de hoje ainda não disponível";
 
   return (
-    <article className={footer ? "daily-liturgy-card daily-liturgy-card--with-footer" : "daily-liturgy-card"} data-liturgy-color={color}>
+    <article data-liturgy-color={color} aria-busy={status === "loading"}>
       <a
         className="daily-liturgy"
-        aria-busy={status === "loading"}
         href="https://liturgiadiaria.edicoescnbb.com.br"
         target="_blank"
         rel="noopener noreferrer"
@@ -50,7 +49,6 @@ export function DailyLiturgyCard({ reading, status, footer }: { reading?: Liturg
         </div>
         <ArrowUpRight size={17} strokeWidth={1.75} aria-hidden="true" />
       </a>
-      {footer ? <footer className="daily-liturgy__footer">{footer}</footer> : null}
       {!reference ? <span className="sr-only" role="status">{message}</span> : null}
     </article>
   );

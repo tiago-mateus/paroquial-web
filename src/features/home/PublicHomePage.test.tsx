@@ -29,7 +29,7 @@ describe("PublicHomePage", () => {
     expect(await screen.findAllByText("Santa Missa")).not.toHaveLength(0);
     const navigation = screen.getByRole("navigation", { name: "Navegação principal da paróquia" });
     expect(within(navigation).getAllByRole("link")).toHaveLength(4);
-    expect(screen.queryByRole("link", { name: "Rezar pelas intenções da comunidade" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Intenções de oração/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Secretaria/i })).toHaveAttribute("href", "https://wa.me/5511999999999");
     expect(screen.queryByRole("link", { name: "Ver canais oficiais" })).not.toBeInTheDocument();
     const highlights = screen.getByRole("region", { name: "Destaques" });
@@ -38,18 +38,25 @@ describe("PublicHomePage", () => {
     expect(screen.getByRole("link", { name: /eventos? hoje/ })).toHaveAttribute("href", "#today-agenda-title");
   });
 
-  it("mostra o atalho no rodapé da Liturgia sem adicionar uma quinta aba", async () => {
-    server.use(http.get("*/api/v1/tenants/sao-jose", () => HttpResponse.json({
-      slug: "sao-jose", id: "1", name: "São José", communityEnabled: true,
-    })));
+  it("mostra a Liturgia, o card de oração e os comunicados nessa ordem", async () => {
+    server.use(
+      http.get("*/api/v1/tenants/sao-jose", () => HttpResponse.json({
+        slug: "sao-jose", id: "1", name: "São José", communityEnabled: true,
+      })),
+      http.get("*/api/v1/tenants/sao-jose/banners", () => HttpResponse.json([
+        { id: "1", titulo: "Comunicado paroquial", tipo: "text", descricao: "Aviso da semana" },
+      ])),
+    );
     renderHome("/sao-jose");
     const navigation = within(screen.getByRole("navigation", { name: "Navegação principal da paróquia" }));
-    const mural = await screen.findByRole("link", { name: "Rezar pelas intenções da comunidade" });
+    const mural = await screen.findByRole("link", { name: /^Intenções de oração/ });
     const liturgy = screen.getByRole("link", { name: /Evangelho do dia/ }).closest("article");
     expect(mural).toHaveAttribute("href", "/comunidade/sao-jose");
-    expect(liturgy).toContainElement(mural);
-    expect(liturgy?.querySelector("footer")).toContainElement(mural);
-    expect(screen.getByRole("link", { name: /Evangelho do dia/ })).not.toContainElement(mural);
+    expect(liturgy).not.toContainElement(mural);
+    expect(liturgy?.nextElementSibling).toBe(mural);
+    const announcements = await screen.findByRole("region", { name: "Comunicados da comunidade" });
+    expect(mural.nextElementSibling).toBe(announcements);
+    expect(mural).toHaveTextContent("Uma comunidade que reza unida.");
     expect(screen.getByRole("link", { name: /Evangelho do dia/ })).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Igrejas", "Links"]);
   });

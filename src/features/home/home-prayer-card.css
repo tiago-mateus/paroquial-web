@@ -1,0 +1,60 @@
+.home-prayer-card {
+  background-color: var(--color-selection);
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .home-prayer-card:hover {
+    background-color: color-mix(in srgb, var(--color-selection), var(--color-primary) 4%);
+  }
+}
+
+.home-prayer-card:active {
+  background-color: color-mix(in srgb, var(--color-selection), var(--color-primary) 7%);
+}
+
+.home-prayer-card__subtitle {
+  color: color-mix(in srgb, var(--color-muted) 85%, var(--color-ink));
+}
+
+.home-prayer-card__icon {
+  position: relative;
+  isolation: isolate;
+  background-color: color-mix(in srgb, var(--color-selection), var(--color-primary) 9%);
+}
+
+.home-prayer-card__icon::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-prayer-card__icon[data-breathing="true"] > svg {
+    animation: home-prayer-breath 2s ease-in-out;
+  }
+
+  .home-prayer-card__icon[data-breathing="true"]::before {
+    animation: home-prayer-ripple 2s ease-in-out;
+  }
+}
+
+@keyframes home-prayer-breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes home-prayer-ripple {
+  0%, 100% { transform: scale(1); opacity: 0; }
+  50% { transform: scale(1.14); opacity: 0.09; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-prayer-card { transition: none; }
+}
