@@ -24,6 +24,7 @@ import { useNow } from "../events/useNow";
 import { HighlightSkeletonCard, HomeHighlights } from "./HomeHighlights";
 import { DailyLiturgyPlaceholder } from "./DailyLiturgyCard";
 import { HomeHeader } from "./HomeHeader";
+import { HomePrayerCard } from "./HomePrayerCard";
 import { TodayEventsList } from "./TodayEventsList";
 
 export function PublicHomePage() {
@@ -100,14 +101,8 @@ export function PublicHomePage() {
                 reading={liturgyQuery.data}
                 readingStatus={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
                 includeLiturgy
-                liturgyFooter={tenant.communityEnabled ? (
-                  <Link
-                    to={publicParishPath("community", tenantSlug)}
-                    className="daily-liturgy__footer-link"
-                  >
-                    <span>Rezar pelas intenções da comunidade</span>
-                    <ChevronRight size={16} aria-hidden="true" className="shrink-0" />
-                  </Link>
+                afterLiturgy={tenant.communityEnabled ? (
+                  <HomePrayerCard href={publicParishPath("community", tenantSlug)} />
                 ) : null}
                 action={<a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length > 0 ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}` : "Horários e celebrações"}<ArrowDown size={14} aria-hidden="true" /></a>}
               />
