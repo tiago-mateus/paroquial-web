@@ -42,7 +42,7 @@ export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalRead
             {reference ? <>{" "}<span className="daily-liturgy__reference">{reference}</span></> : null}
           </h3>
           {celebration ? (
-            <p id={descriptionId} className="daily-liturgy__detail">{celebration}</p>
+            <p id={descriptionId} className="daily-liturgy__detail daily-liturgy__celebration">{celebration}</p>
           ) : !reference ? (
             <p className="daily-liturgy__detail" aria-hidden="true">{message}</p>
           ) : null}

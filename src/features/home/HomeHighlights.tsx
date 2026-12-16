@@ -7,6 +7,7 @@ import { IconButton } from "../../shared/components/IconButton";
 import { SectionHeading } from "../../shared/components/SectionHeading";
 import { SkeletonShape } from "../../shared/components/PublicSkeleton";
 import { DailyLiturgyCard } from "./DailyLiturgyCard";
+import "./home-highlights.css";
 
 const ROTATION_INTERVAL = 6000;
 
@@ -25,7 +26,14 @@ export function HomeHighlights({ banners, bannersLoading = false, reading, readi
   return <section className="min-w-0" aria-labelledby={titleId}>
     <SectionHeading id={titleId} title="Destaques" className="mb-3 flex-wrap items-center gap-y-1" action={action} />
     <div className="grid min-w-0 gap-3">
-      {includeLiturgy ? <><DailyLiturgyCard reading={reading} status={readingStatus} />{afterLiturgy}</> : null}
+      {includeLiturgy && (afterLiturgy ? (
+        <div className="home-highlight-shortcuts">
+          <div className="home-highlight-shortcuts__pair">
+            <DailyLiturgyCard reading={reading} status={readingStatus} />
+            {afterLiturgy}
+          </div>
+        </div>
+      ) : <DailyLiturgyCard reading={reading} status={readingStatus} />)}
       {hasAnnouncements ? <AnnouncementCarousel banners={banners} loading={bannersLoading} /> : null}
     </div>
   </section>;

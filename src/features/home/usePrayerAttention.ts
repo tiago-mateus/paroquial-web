@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
-const ENTER_DELAY = 4_000;
-const REPEAT_DELAY = 27_000;
-const BREATH_DURATION = 2_000;
-const MAX_BREATHS = 3;
+const SWAY_INTERVAL = 10_000;
+const SWAY_DURATION = 450;
+const MAX_SWAYS = 2;
 const VISIBLE_FRACTION = 0.5;
 
 export function usePrayerAttention() {
   const card = useRef<HTMLAnchorElement>(null);
-  const [breathing, setBreathing] = useState(false);
+  const [swaying, setSwaying] = useState(false);
+  const swayCount = useRef(0);
   const [interacted, setInteracted] = useState(false);
 
   useEffect(() => {
@@ -17,29 +17,25 @@ export function usePrayerAttention() {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let inView = false;
     let timer: number | undefined;
-    let count = 0;
-    let lastStarted: number | undefined;
     const canAnimate = () => inView && document.visibilityState === "visible" && !preference.matches;
 
-    const schedule = (delay: number) => {
-      if (!canAnimate() || count >= MAX_BREATHS) return;
+    const scheduleSway = (delay: number) => {
+      if (!canAnimate() || swayCount.current >= MAX_SWAYS) return;
       timer = window.setTimeout(() => {
         if (!canAnimate()) return;
-        count += 1;
-        lastStarted = Date.now();
-        setBreathing(true);
+        swayCount.current += 1;
+        setSwaying(true);
         timer = window.setTimeout(() => {
-          setBreathing(false);
-          schedule(REPEAT_DELAY - BREATH_DURATION);
-        }, BREATH_DURATION);
+          setSwaying(false);
+          scheduleSway(SWAY_INTERVAL - SWAY_DURATION);
+        }, SWAY_DURATION);
       }, delay);
     };
 
     const sync = () => {
       window.clearTimeout(timer);
-      setBreathing(false);
-      const untilRepeat = lastStarted === undefined ? 0 : REPEAT_DELAY - (Date.now() - lastStarted);
-      schedule(Math.max(ENTER_DELAY, untilRepeat));
+      setSwaying(false);
+      scheduleSway(swayCount.current === 0 ? 0 : SWAY_INTERVAL);
     };
 
     const observer = new IntersectionObserver((entries) => {
@@ -63,5 +59,5 @@ export function usePrayerAttention() {
     };
   }, [interacted]);
 
-  return { card, breathing: breathing && !interacted, stop: () => setInteracted(true) };
+  return { card, swaying: swaying && !interacted, stop: () => setInteracted(true) };
 }

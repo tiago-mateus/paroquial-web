@@ -49,8 +49,7 @@ describe("HomePrayerCard", () => {
   function show() {
     const result = render(<MemoryRouter><HomePrayerCard href="/comunidade/paroquia" /></MemoryRouter>);
     const card = screen.getByRole("link", { name: /^Intenções de oração/ });
-    const icon = card.querySelector(".home-prayer-card__icon");
-    return { ...result, card, icon };
+    return { ...result, card };
   }
 
   const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -63,75 +62,75 @@ describe("HomePrayerCard", () => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
-  it("aguarda quatro segundos visível, respira por dois e limita a três vezes", () => {
-    const { card, icon, unmount } = show();
+  it("balança ao entrar na tela e uma segunda vez após dez segundos", () => {
+    const { card, unmount } = show();
     expect(observe).toHaveBeenCalledWith(card);
     expect(card).toHaveAttribute("href", "/comunidade/paroquia");
     intersection(0.2);
     tick(40_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     intersection(1);
-    tick(3_999);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    tick(0);
+    expect(card).toHaveAttribute("data-swaying", "true");
+    tick(450);
+    expect(card).not.toHaveAttribute("data-swaying");
+    tick(9_549);
+    expect(card).not.toHaveAttribute("data-swaying");
     tick(1);
-    for (let i = 0; i < 3; i++) {
-      expect(icon).toHaveAttribute("data-breathing", "true");
-      tick(2_000);
-      expect(icon).not.toHaveAttribute("data-breathing");
-      if (i < 2) {
-        tick(24_999);
-        expect(icon).not.toHaveAttribute("data-breathing");
-        tick(1);
-      }
-    }
-    tick(27_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).toHaveAttribute("data-swaying", "true");
+    tick(450);
+    expect(card).not.toHaveAttribute("data-swaying");
+    tick(9_550);
+    expect(card).not.toHaveAttribute("data-swaying");
+    intersection(0);
+    intersection(1);
+    tick(30_000);
+    expect(card).not.toHaveAttribute("data-swaying");
     unmount();
     expect(disconnect).toHaveBeenCalledOnce();
   });
 
   it("cancela fora da tela ou em outra aba e espera após o retorno", () => {
-    const { icon } = show();
+    const { card } = show();
     intersection(1);
-    tick(3_000);
     intersection(0);
     tick(15_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     changeVisibility("hidden");
     intersection(1);
     tick(20_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     changeVisibility("visible");
-    tick(4_000);
-    expect(icon).toHaveAttribute("data-breathing");
+    tick(0);
+    expect(card).toHaveAttribute("data-swaying");
     changeVisibility("hidden");
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
   });
 
   it("respeita movimento reduzido e interrompe se a preferência mudar", () => {
     reduced = true;
-    const { icon } = show();
+    const { card } = show();
     intersection(1);
     tick(45_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     act(() => { reduced = false; onPreference(); });
-    tick(4_000);
-    expect(icon).toHaveAttribute("data-breathing");
+    tick(0);
+    expect(card).toHaveAttribute("data-swaying");
     act(() => { reduced = true; onPreference(); });
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     tick(90_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
   });
 
   it("interrompe ao tocar no card e não reativa na mesma visita", () => {
-    const { card, icon } = show();
+    const { card } = show();
     intersection(1);
-    tick(4_000);
-    expect(icon).toHaveAttribute("data-breathing");
+    tick(0);
+    expect(card).toHaveAttribute("data-swaying");
     fireEvent.pointerDown(card);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
     expect(disconnect).toHaveBeenCalledOnce();
     tick(100_000);
-    expect(icon).not.toHaveAttribute("data-breathing");
+    expect(card).not.toHaveAttribute("data-swaying");
   });
 });
