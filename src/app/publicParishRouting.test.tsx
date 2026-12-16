@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { matchRoutes, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { LegacyPublicParishRedirect } from "./routes";
-import { router } from "./router";
+import { initialPublicPage, router } from "./router";
 import { matchPublicParishPage, publicParishPath, publicParishRootPath } from "../shared/lib/publicParishRoutes";
 
 function CurrentAddress() {
@@ -31,6 +31,10 @@ describe("rotas públicas da paróquia", () => {
     expect(matches?.at(-1)?.route.path).toBe("/links/:tenantSlug");
   });
 
+  it.each(["/sao-jose", "/sao-jose/links", "/links/sao-jose"])("identifica os links em %s antes de renderizar", pathname => {
+    expect(initialPublicPage(matchRoutes(router.routes, pathname) ?? [], pathname)).toEqual({ tenant: "sao-jose", page: "links" });
+  });
+
   it("redireciona /links/ para a raiz preservando consulta e fragmento", async () => {
     render(<MemoryRouter initialEntries={["/links/sao-jose?origem=ig#canais"]}><Routes>
       <Route path="/links/:tenantSlug" element={<LegacyPublicParishRedirect page="links" />} />
@@ -42,6 +46,7 @@ describe("rotas públicas da paróquia", () => {
   it("prioriza a administração quando o identificador coincide com uma tela pública", () => {
     const matches = matchRoutes(router.routes, "/links/admin");
     expect(matches?.[0].route.path).toBe("/:tenantSlug/admin");
+    expect(initialPublicPage(matches ?? [], "/links/admin").page).toBeUndefined();
   });
 
   it("preserva a data e o fragmento ao redirecionar um link antigo", async () => {

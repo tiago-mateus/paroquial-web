@@ -4,7 +4,7 @@ import { RouteErrorPage } from "./RouteErrorPage";
 import { RouteLoading } from "./RouteLoading";
 import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
 import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
-import { legacyParishPatterns, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
+import { legacyParishPatterns, matchPublicParishPage, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
 import { demoMode, freemiumEnabled, launchMode } from "../shared/launchMode";
 
 const LandingPage = lazy(() => import("../features/marketing/LandingPage").then(m => ({ default: m.LandingPage })));
@@ -96,7 +96,11 @@ const routes = [
       return { path: publicParishPattern(page), element: <Page /> };
     }),
   },
-  ...publicParishPages.flatMap(page => legacyParishPatterns(page).map(path => ({ path, element: <LegacyPublicParishRedirect page={page} /> }))),
+  ...publicParishPages.flatMap(page => legacyParishPatterns(page).map(path => ({
+    id: page === "links" ? `legacy-links:${path}` : undefined,
+    path,
+    element: <LegacyPublicParishRedirect page={page} />,
+  }))),
 ];
 
 export const router = createBrowserRouter(routes.map(route => ({
@@ -107,4 +111,12 @@ export const router = createBrowserRouter(routes.map(route => ({
 
 export function preloadPublicPage(page: keyof typeof publicPageLoaders) {
   void publicPageLoaders[page]().catch(() => undefined);
+}
+
+export function initialPublicPage(matches: typeof router.state.matches, pathname: string) {
+  const legacyLinks = matches.find(match => match.route.id.startsWith("legacy-links:"));
+  if (legacyLinks) return { tenant: legacyLinks.params.tenantSlug, page: "links" as const };
+
+  const publicMatch = matches.find(match => match.route.id === "public-parish");
+  return { tenant: publicMatch?.params.tenantSlug, page: publicMatch && matchPublicParishPage(pathname) };
 }
