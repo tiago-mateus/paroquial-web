@@ -2,7 +2,8 @@ import { divIcon } from "leaflet";
 import { useEffect, useMemo, useRef } from "react";
 import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { ChurchLightMapLayer } from "../churches/ChurchLightMapLayer";
+import { ChurchBaseMapLayer } from "../churches/ChurchBaseMapLayer";
+import type { ChurchMapStyle } from "../churches/ChurchMapStylePicker";
 import type { ChurchLocation, LocationSource } from "./ChurchLocationPicker";
 import { churchPinAnchor, churchPinPopupAnchor } from "../churches/churchMarkerIcons";
 import { pinHeight, pinHtml, pinSize } from "./churchLocationPin";
@@ -15,6 +16,7 @@ type Props = {
   centerZoom?: number;
   /** Muda quando o mapa deve centralizar e aproximar no local (busca ou GPS). */
   focusKey: number;
+  mapStyle?: ChurchMapStyle;
   /**
    * "pin": pino arrastável e toque para marcar.
    * "center": o pino fica fixo no centro da tela e a pessoa move o mapa por baixo dele.
@@ -26,7 +28,7 @@ type Props = {
   onCenterChange?: (location: ChurchLocation, explicit?: boolean) => void;
 };
 
-export default function ChurchLocationPickerMap({ location, center, centerZoom = 13, focusKey, mode = "pin", interactive = true, onPick, onCenterChange }: Props) {
+export default function ChurchLocationPickerMap({ location, center, centerZoom = 13, focusKey, mapStyle = "light", mode = "pin", interactive = true, onPick, onCenterChange }: Props) {
   const hasLocation = location.latitude !== 0 || location.longitude !== 0;
   const initial = hasLocation ? location : center;
   const icon = useMemo(() => divIcon({ className: "church-map-div-icon", html: pinHtml, iconSize: [pinSize, pinHeight], iconAnchor: churchPinAnchor, popupAnchor: churchPinPopupAnchor }), []);
@@ -48,7 +50,7 @@ export default function ChurchLocationPickerMap({ location, center, centerZoom =
         attributionControl
         zoomAnimation={!reducedMotion()}
       >
-        <ChurchLightMapLayer />
+        <ChurchBaseMapLayer style={mapStyle} />
         <KeepSize />
         <FocusOnLocation location={location} focusKey={focusKey} />
         {mode === "center"

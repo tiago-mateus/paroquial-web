@@ -25,7 +25,7 @@ A aplicação tenta abrir em `http://localhost:5190`. Se a porta estiver ocupada
 
 - `VITE_API_URL`: endereço do backend.
 - `VITE_ENABLE_MOCKS=true`: usar MSW durante o desenvolvimento. Login, envio de e-mail e pagamento são simulados nesse modo.
-- `VITE_GOOGLE_MAPS_API_KEY`: habilitar busca de lugares e endereços no cadastro de igrejas, com Maps JavaScript API e Places API (New). Sem a chave, é possível marcar o mapa ou informar coordenadas.
+- `GOOGLE_MAPS_API_KEY` habilita a busca no cadastro de igrejas com Maps JavaScript API e Places API (New). A Geocoding API preenche o endereço ao marcar um ponto. A chave é usada no navegador e deve ser restrita aos domínios e às APIs do projeto.
 - `VITE_GEOCODING_URL`: serviço compatível com Nominatim para busca de endereços.
 - `VITE_SUBSCRIPTION_URL`: destino opcional de ajuda/demonstração da apresentação comercial.
 

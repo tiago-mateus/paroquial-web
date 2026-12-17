@@ -33,3 +33,14 @@ it("descarta resultados sem coordenadas válidas antes de abrir o mapa", async (
   const { searchPlaces } = await import("./geocoding");
   expect(await searchPlaces("Campinas")).toEqual([expect.objectContaining({ id: "3", latitude: -22.9, longitude: -47.1 })]);
 });
+
+it("agrupa endereços iguais próximos e preserva pontos distintos", async () => {
+  const place = { lon: "-46.63", name: "Praça da Sé", display_name: "Praça da Sé, São Paulo" };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [
+    { ...place, place_id: 1, lat: "-23.55" },
+    { ...place, place_id: 2, lat: "-23.5502" },
+    { ...place, place_id: 3, lat: "-23.553" },
+  ] }));
+  const { searchPlaces } = await import("./geocoding");
+  expect((await searchPlaces("Praça da Sé")).map(place => place.id)).toEqual(["1", "3"]);
+});

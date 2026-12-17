@@ -80,7 +80,16 @@ export async function searchPlaces(text: string, options: { near?: { latitude: n
     params.viewbox = [longitude - 0.6, latitude + 0.6, longitude + 0.6, latitude - 0.6].join(",");
   }
   const results = await request<NominatimResult[]>("/search", params, options.signal);
-  return results.map(toPlace).filter((place): place is GeocodedPlace => Boolean(place));
+  const distinct: GeocodedPlace[] = [];
+  const label = (place: GeocodedPlace) => `${place.name} ${place.address}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  for (const result of results) {
+    const place = toPlace(result);
+    if (!place) continue;
+    const duplicate = distinct.some(existing => label(existing) === label(place)
+      && Math.hypot(existing.latitude - place.latitude, existing.longitude - place.longitude) < 0.001);
+    if (!duplicate) distinct.push(place);
+  }
+  return distinct;
 }
 
 export async function reversePlace(location: { latitude: number; longitude: number }, signal?: AbortSignal) {

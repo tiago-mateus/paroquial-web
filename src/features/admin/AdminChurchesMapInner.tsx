@@ -1,9 +1,9 @@
 import { latLngBounds } from "leaflet";
 import { useEffect, useMemo } from "react";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { hasValidChurchCoordinates, type PublicChurch } from "../../shared/api/churches";
-import { ChurchLightMapLayer } from "../churches/ChurchLightMapLayer";
+import { ChurchBaseMapLayer } from "../churches/ChurchBaseMapLayer";
 import { ChurchMapMarkers } from "../churches/ChurchMapMarkers";
 import type { AdminChurchesMapProps } from "./AdminChurchesMap";
 import { brazilOverview } from "./churchMapViewport";
@@ -14,7 +14,7 @@ export default function AdminChurchesMapInner({ churches, selectedId, overviewKe
   const center: [number, number] = [first.latitude, first.longitude];
   return <div className="churches-map absolute inset-0 isolate" aria-label="Mapa de igrejas">
     <MapContainer center={center} zoom={valid.length ? 13 : 4} minZoom={2} maxZoom={19} zoomControl={false} scrollWheelZoom className="h-full w-full" zoomAnimation={!window.matchMedia("(prefers-reduced-motion: reduce)").matches}>
-      {mapStyle === "light" ? <ChurchLightMapLayer /> : mapStyle === "streets" ? <TileLayer maxZoom={19} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" /> : <TileLayer maxZoom={19} attribution="Tiles &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" />}
+      <ChurchBaseMapLayer style={mapStyle} />
       <ChurchMapMarkers cluster={false} churches={valid} selectedId={selectedId} onSelect={onSelect} onSelectGroup={onSelectGroup} />
       <MapViewport churches={valid} selectedId={selectedId} overviewKey={overviewKey} carouselHeight={carouselHeight} />
     </MapContainer>
