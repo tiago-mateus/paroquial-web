@@ -12,5 +12,5 @@ export function useAdminDraft<T>(initial: T, serverValue: T | undefined) {
     if (!dirty) { setValue(serverValue); setBaseline(serverValue); }
   }, [serverValue, dirty]);
   const commit = (saved: T) => { setValue(saved); setBaseline(saved); };
-  return { value, setValue, dirty, commit };
+  return { value, baseline, setValue, dirty, commit };
 }

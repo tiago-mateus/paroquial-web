@@ -46,7 +46,7 @@ describe('cover editor', () => {
     fireEvent.click(screen.getByRole('button', { name: /Suave/ }));
     expect(screen.getByRole('slider', { name: 'Escurecer imagem' })).toHaveValue('25');
     fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Alterações publicadas');
+    await screen.findByText('Página inicial publicada');
     expect((await getTenant('sao-jose')).homeHeader?.imageOpacity).toBe(0.75);
   });
 
@@ -71,7 +71,7 @@ describe('cover editor', () => {
     const days = screen.getAllByLabelText('Dias ou período');
     fireEvent.change(days[0], { target: { value: 'Sábado pela manhã' } });
     fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Alterações publicadas');
+    await screen.findByText('Página inicial publicada');
     const after = await getTenant('sao-jose');
     expect(after.telefone).toBe('(11) 98888-7777');
     expect(after.confessionSchedule?.[0].dayLabel).toBe('Sábado pela manhã');
@@ -97,10 +97,10 @@ describe('cover editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' }));
     server.use(http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug`, () => HttpResponse.json({ message: 'Falha ao salvar' }, { status: 500 })));
     fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Suas alterações foram mantidas');
+    expect(await screen.findByRole('alert')).toHaveTextContent('As alterações pendentes foram mantidas');
     expect(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' })).toHaveAttribute('aria-pressed', 'true');
     server.resetHandlers();
-    fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Alterações publicadas');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await screen.findByText('Página inicial publicada');
   });
 });

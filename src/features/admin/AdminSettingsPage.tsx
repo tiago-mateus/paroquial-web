@@ -1,12 +1,13 @@
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CheckCircle2, ChevronRight, Image, Link2, ShieldCheck } from "lucide-react";
+import { Building2, CheckCircle2, Image, Link2, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
 import { getTenantChurches } from "../../shared/api/churches";
 import { getAdminTenantLinks } from "../../shared/api/links";
 import { getTenant } from "../../shared/api/tenants";
+import { buttonClasses } from "../../shared/styles/controls";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminPage, AdminPageContent, AdminSurface, AdminSurfaceHeader } from "./AdminPage";
 
@@ -17,8 +18,28 @@ export function AdminSettingsPage() {
   const links = useQuery({ queryKey: ["admin", "links", tenantSlug], queryFn: () => getAdminTenantLinks(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
   const banners = useQuery({ queryKey: ["banners", tenantSlug], queryFn: () => getTenantBanners(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
   const activeLinks = links.data?.filter((link) => link.isActive !== false).length ?? 0;
+  const highlightsCount = banners.data?.length ?? 0;
+  const churchesCount = churches.data?.length ?? 0;
+  const hasIdentity = Boolean(tenant.data?.name && (tenant.data.telefone || tenant.data.contato));
+  const base = `/${tenantSlug}/admin`;
+  const rows = [
+    { label: "Identidade da paróquia", icon: ShieldCheck, query: tenant, ready: hasIdentity, value: hasIdentity ? "Nome e contato disponíveis" : "Dados de identificação ou contato incompletos", path: "paroquia/dados", action: "Editar dados e contato" },
+    { label: "Destaques da página inicial", icon: Image, query: banners, ready: highlightsCount > 0, value: highlightsCount ? `${highlightsCount} ${highlightsCount === 1 ? "destaque publicado" : "destaques publicados"}` : "Sem destaques publicados", path: "site/destaques", action: "Gerenciar destaques" },
+    { label: "Igrejas e capelas", icon: Building2, query: churches, ready: churchesCount > 0, value: churchesCount ? `${churchesCount} ${churchesCount === 1 ? "local cadastrado" : "locais cadastrados"}` : "Sem locais cadastrados", path: "paroquia/igrejas", action: "Gerenciar igrejas e capelas" },
+    { label: "Canais oficiais", icon: Link2, query: links, ready: activeLinks > 0, value: activeLinks ? `${activeLinks} ${activeLinks === 1 ? "canal ativo" : "canais ativos"}` : "Sem canais ativos", path: "site/canais", action: "Gerenciar canais" },
+  ];
 
-  return <AdminPage header={<AdminPageHeader title="Situação do site" description="Confira as informações disponíveis no site e acesse a área responsável." />}><AdminPageContent><AdminSurface labelledBy="publication-status-title"><AdminSurfaceHeader id="publication-status-title" title="Informações disponíveis" description="Dados que alimentam as telas públicas" /><StatusRow icon={<ShieldCheck size={18} />} label="Identidade da paróquia" value={tenant.isLoading ? "Verificando" : tenant.isError ? "Indisponível" : tenant.data?.name ?? "Indisponível"} href={`/${tenantSlug}/admin/paroquia/dados`} ready={!tenant.isLoading && !tenant.isError && Boolean(tenant.data?.name && (tenant.data.telefone || tenant.data.contato))} /><StatusRow icon={<Image size={18} />} label="Destaques da página inicial" value={banners.isLoading ? "Verificando" : banners.isError ? "Indisponível" : `${banners.data?.length ?? 0} publicados`} href={`/${tenantSlug}/admin/site/destaques`} ready={!banners.isLoading && !banners.isError && Boolean(banners.data?.length)} /><StatusRow icon={<Building2 size={18} />} label="Igrejas e capelas" value={churches.isLoading ? "Verificando" : churches.isError ? "Indisponível" : `${churches.data?.length ?? 0} locais`} href={`/${tenantSlug}/admin/paroquia/igrejas`} ready={!churches.isLoading && !churches.isError && Boolean(churches.data?.length)} /><StatusRow icon={<Link2 size={18} />} label="Canais oficiais" value={links.isLoading ? "Verificando" : links.isError ? "Indisponível" : `${activeLinks} ativos`} href={`/${tenantSlug}/admin/site/canais`} ready={!links.isLoading && !links.isError && activeLinks > 0} /></AdminSurface>
+  return <AdminPage header={<AdminPageHeader title="Situação do site" description="Confira as informações disponíveis no site e acesse a área responsável." />}><AdminPageContent>
+    <AdminSurface labelledBy="publication-status-title">
+      <AdminSurfaceHeader id="publication-status-title" title="Informações disponíveis" />
+      <ul className="m-0 list-none divide-y divide-line p-0">
+        {rows.map(({ label, icon: Icon, query, ready, value, path, action }) => (
+          <StatusRow key={path} icon={<Icon size={18} />} label={label} value={value} href={`${base}/${path}`} action={action}
+            ready={ready && !query.isFetching && !query.isError} checking={query.isFetching} failed={query.isError}
+            onRetry={() => void query.refetch()} />
+        ))}
+      </ul>
+    </AdminSurface>
     <AdminSurface className="py-5">
       <h2 className="m-0 font-display text-xl">Endereços públicos</h2>
       <dl className="m-0 mt-3 divide-y divide-line">
@@ -39,13 +60,21 @@ export function AdminSettingsPage() {
   </AdminPageContent></AdminPage>;
 }
 
-function StatusRow({ icon, label, value, href, ready }: { icon: ReactNode; label: string; value: string; href: string; ready: boolean }) {
-  return <Link to={href} className="flex min-h-16 items-center gap-3 border-b border-line px-1 py-3 last:border-b-0 hover:bg-selection/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+function StatusRow({ icon, label, value, href, action, ready, checking, failed, onRetry }: {
+  icon: ReactNode; label: string; value: string; href: string; action: string;
+  ready: boolean; checking: boolean; failed: boolean; onRetry: () => void;
+}) {
+  return <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2">
     <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center ${ready ? "text-success" : "text-primary"}`}>{ready ? <CheckCircle2 size={18} /> : icon}</span>
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0 flex-1 basis-40">
       <strong className="block text-sm font-semibold">{label}</strong>
-      <small className="mt-0.5 block text-sm text-muted [overflow-wrap:anywhere]">{value}</small>
+      <small role="status" className={`mt-0.5 block text-sm ${failed && !checking ? "text-danger" : "text-muted"}`}>
+        {checking ? "Verificando…" : failed ? "Não foi possível verificar" : value}
+      </small>
     </span>
-    <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted" />
-  </Link>;
+    {failed && !checking ? (
+      <button type="button" className={buttonClasses.ghost.md} aria-label={`Tentar novamente: ${label}`} onClick={onRetry}>Tentar novamente</button>
+    ) : null}
+    <Link to={href} className={buttonClasses.ghost.md}>{action}</Link>
+  </li>;
 }

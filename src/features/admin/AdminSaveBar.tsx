@@ -6,22 +6,26 @@ type AdminSaveBarProps = {
   pending: boolean;
   invalid?: boolean;
   saved: boolean;
+  successMessage?: string;
   error?: Error | null;
+  errorMessage?: string;
+  pendingDetails?: string;
   onDiscard?: () => void;
   label?: string;
   placement?: "fixed" | "inline";
 };
 
-export function AdminSaveBar({ dirty, pending, invalid, saved, error, onDiscard, label = "Salvar alterações", placement = "fixed" }: AdminSaveBarProps) {
+export function AdminSaveBar({ dirty, pending, invalid, saved, successMessage = "Alterações publicadas", error, errorMessage, pendingDetails, onDiscard, label = "Salvar alterações", placement = "fixed" }: AdminSaveBarProps) {
   const inline = placement === "inline";
   if (!inline && !dirty && !pending && !error) {
-    return <p role="status" className={`m-0 flex items-center gap-2 pt-4 text-sm ${saved ? "text-success" : "text-muted"}`}><CheckCircle2 size={16} aria-hidden="true" />{saved ? "Alterações publicadas" : "Tudo salvo"}</p>;
+    return <p role="status" className={`m-0 flex items-center gap-2 pt-4 text-sm ${saved ? "text-success" : "text-muted"}`}><CheckCircle2 size={16} aria-hidden="true" />{saved ? successMessage : "Tudo salvo"}</p>;
   }
-  let message = saved ? "Alterações publicadas" : "Tudo salvo";
+  let message = saved ? successMessage : "Tudo salvo";
   if (pending) message = onDiscard ? "Publicando…" : "Salvando alterações…";
-  else if (error) message = "Não foi possível salvar. Suas alterações foram mantidas. Tente novamente.";
+  else if (error) message = errorMessage ?? "Não foi possível salvar. Suas alterações foram mantidas. Tente novamente.";
   else if (invalid) message = "Revise os campos indicados";
   else if (dirty) message = onDiscard ? "Alterações não publicadas" : "Alterações não salvas";
+  if (dirty && pendingDetails) message += `${message.endsWith(".") || message.endsWith("…") ? "" : "."} ${pendingDetails}`;
 
   return <div className={inline
     ? "rounded-xl border border-line bg-surface px-3 py-2 sm:px-4"

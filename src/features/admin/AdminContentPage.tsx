@@ -36,6 +36,7 @@ import { AdminChannelFields } from "./AdminChannelFields";
 import { AdminFormDialog } from "./AdminFormDialog";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { AdminPage, AdminPageContent } from "./AdminPage";
+import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminSaveBar } from "./AdminSaveBar";
 import { isValidBrazilianPhone } from "../../shared/lib/phone";
 import { validateConfessionSchedule } from "./confessionSchedule";
@@ -82,33 +83,56 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["tenant", tenantSlug], queryFn: () => getTenant(tenantSlug), enabled: Boolean(tenantSlug), retry: false, refetchOnWindowFocus: false });
   const serverDraft = useMemo(() => query.data ? coverDraft(query.data) : undefined, [query.data]);
-  const { value: draft, setValue: setDraft, dirty, commit } = useAdminDraft<CoverDraft>({ homeHeader: {}, telefone: '', confessionSchedule: [] }, serverDraft);
+  const { value: draft, baseline, setValue: setDraft, dirty, commit } = useAdminDraft<CoverDraft>({ homeHeader: {}, telefone: '', confessionSchedule: [] }, serverDraft);
   const { value: themeDraft, setValue: setThemeDraft, dirty: themeDirty, commit: commitTheme } = useAdminDraft<ParishTheme>(defaultTheme, theme.data?.theme);
   const parsedTheme = normalizeThemeColors(themeDraft);
   const themeInvalid = !parsedTheme || Object.values(themeErrors(parsedTheme)).some(Boolean);
   const header = draft.homeHeader;
   const [saved, setSaved] = useState(false);
+  const [appliedColors, setAppliedColors] = useState<"browser" | "shared" | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const imageUrlError = getBannerUrlError(header.imageUrl);
   const invalid = (themeDirty && themeInvalid) || (dirty && (Boolean(imageUrlError) || !isValidBrazilianPhone(draft.telefone) || Boolean(Object.keys(validateConfessionSchedule(draft.confessionSchedule)).length)));
+  const phoneChanged = draft.telefone !== baseline.telefone;
+  const scheduleChanged = JSON.stringify(draft.confessionSchedule) !== JSON.stringify(baseline.confessionSchedule);
+  const pendingFields = [phoneChanged ? "telefone da Secretaria" : "", scheduleChanged ? "horários de confissão" : ""].filter(Boolean);
   const mutation = useMutation({
     mutationFn: async () => {
+      let colors = appliedColors;
       if (themeDirty && theme.data && parsedTheme) {
-        const result = await saveParishTheme(tenantSlug, theme.data.storage, parsedTheme);
+        const result = await saveParishTheme(tenantSlug, theme.data.storage, parsedTheme).catch((cause: unknown) => {
+          throw new Error("Não foi possível aplicar as cores. Suas alterações foram mantidas.", { cause });
+        });
         commitTheme(result.theme);
         queryClient.setQueryData(themeQueryKey(tenantSlug), result);
+        colors = result.storage === "browser" ? "browser" : "shared";
+        setAppliedColors(colors);
       }
-      if (!dirty && query.data) return query.data;
-      return updateTenantFields(tenantSlug, {
-      ...(JSON.stringify(header) !== JSON.stringify(serverDraft?.homeHeader) ? { homeHeader: { ...header, imageUrl: header.imageUrl?.trim() } } : {}),
-      ...(draft.telefone !== serverDraft?.telefone ? { telefone: draft.telefone } : {}),
-      ...(JSON.stringify(draft.confessionSchedule) !== JSON.stringify(serverDraft?.confessionSchedule) ? { confessionSchedule: draft.confessionSchedule } : {}),
-    });
+      if (!dirty && query.data) {
+        const message = colors === "browser" ? "Cores salvas neste navegador" : "Cores publicadas";
+        return { tenant: query.data, message };
+      }
+      const tenant = await updateTenantFields(tenantSlug, {
+        ...(JSON.stringify(header) !== JSON.stringify(baseline.homeHeader) ? { homeHeader: { ...header, imageUrl: header.imageUrl?.trim() } } : {}),
+        ...(phoneChanged ? { telefone: draft.telefone } : {}),
+        ...(scheduleChanged ? { confessionSchedule: draft.confessionSchedule } : {}),
+      }).catch((cause: unknown) => {
+        throw new Error("Não foi possível atualizar os dados da página inicial. As alterações pendentes foram mantidas.", { cause });
+      });
+      const message = colors === "browser" ? "Página inicial publicada. Cores salvas neste navegador." : "Página inicial publicada";
+      return { tenant, message };
     },
-    onSuccess: async (tenant) => { commit(coverDraft(tenant)); queryClient.setQueryData(["tenant", tenantSlug], tenant); setSaved(true); toast.success("Aparência publicada"); await queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] }); },
+    onSuccess: ({ tenant }) => {
+      commit(coverDraft(tenant));
+      queryClient.setQueryData(["tenant", tenantSlug], tenant);
+      setAppliedColors(null);
+      setSaved(true);
+      void queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] });
+    },
   });
+  const appliedColorsMessage = appliedColors === "browser" ? "As cores foram salvas neste navegador." : "As cores foram aplicadas.";
   const updateHeader = (value: HomeHeaderConfig) => { setDraft({ ...draft, homeHeader: value }); setSaved(false); mutation.reset(); };
-  return <AdminPage header={<AdminSectionTabs compact />}>
+  return <AdminPage header={<AdminPageHeader title="Aparência do portal" description="Personalize a página inicial e as cores da paróquia." />}>
     <AdminPageContent width="wide" className="admin-save-content">
       <UnsavedChanges dirty={dirty || themeDirty} />
       {query.isLoading || theme.isPending ? <HomeSkeleton /> : theme.isError ? <QueryError title="Não foi possível carregar o tema" onRetry={() => theme.refetch()} /> : query.isError || !query.data ? <QueryError title="Não foi possível carregar a página inicial" onRetry={() => query.refetch()} /> :
@@ -117,7 +141,11 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
           if ((dirty || themeDirty) && !invalid && !mutation.isPending) mutation.mutate();
         }}>
           <AdminSaveBar placement="inline" dirty={dirty || themeDirty} pending={mutation.isPending} invalid={invalid && (dirty || themeDirty)} saved={saved}
-            error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
+            error={mutation.error}
+            successMessage={mutation.data?.message}
+            errorMessage={mutation.error && appliedColors ? `${appliedColorsMessage} ${mutation.error.message}` : mutation.error?.message}
+            pendingDetails={pendingFields.length ? `Inclui ${pendingFields.join(" e ")}.` : undefined}
+            label={mutation.isError ? "Tentar novamente" : "Publicar alterações"} onDiscard={() => setConfirmDiscard(true)} />
           <HomeCoverEditor
             tenantSlug={tenantSlug}
             tenant={{ ...query.data, telefone: draft.telefone, confessionSchedule: draft.confessionSchedule }}
@@ -141,6 +169,7 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
           {confirmDiscard ? <DiscardChangesDialog confirmLabel="Descartar alterações" description="Seu rascunho será substituído pelas configurações salvas." onStay={() => setConfirmDiscard(false)} onLeave={() => {
             if (serverDraft) commit(serverDraft);
             if (theme.data) commitTheme(theme.data.theme);
+            setAppliedColors(null);
             setSaved(false);
             mutation.reset();
             setConfirmDiscard(false);

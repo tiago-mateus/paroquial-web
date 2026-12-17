@@ -69,8 +69,8 @@ export function HomeCoverEditor({ tenantSlug, tenant, header, onChange, onTenant
   return <div className="grid min-w-0 items-start gap-5 @3xl/admin:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] @3xl/admin:gap-8">
     <div className="min-w-0">
       {active ? <button type="button" className={buttonClasses.ghost.md} onClick={() => navigate(null)}><ArrowLeft size={18} aria-hidden="true" />Voltar para Aparência do portal</button> : null}
-      <h1 ref={heading} tabIndex={-1} className="mb-2 mt-0 font-display text-3xl">{active?.label ?? 'Aparência do portal'}</h1>
-      {!active ? <><p className="mb-5 mt-0 text-sm text-muted">Personalize a página inicial e as cores da paróquia.</p>
+      <h2 ref={heading} tabIndex={-1} className="mb-2 mt-0 font-display text-2xl">{active?.label ?? 'Personalização'}</h2>
+      {!active ? <>
         <div className="divide-y divide-line">
           {modules.map(({ id, label, description, icon: Icon }) => <button key={id} type="button" onClick={() => navigate(id)} className="flex min-h-16 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-selection/50 focus-visible:outline-2 focus-visible:outline-focus">
             <Icon size={20} className="shrink-0 text-primary" aria-hidden="true" />

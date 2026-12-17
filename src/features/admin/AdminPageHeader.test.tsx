@@ -4,17 +4,17 @@ import { describe, expect, it } from "vitest";
 import { AdminPageHeader } from "./AdminPageHeader";
 
 describe("shared admin header", () => {
-  it("keeps the accessible heading and navigation without a visible header", () => {
+  it("shows the page title, description and public destination", () => {
     render(<MemoryRouter initialEntries={["/sao-jose/admin/site/canais"]}><Routes>
       <Route path="/:tenantSlug/admin">
-        <Route path="site/canais" element={<AdminPageHeader showBack title="Canais oficiais" publicHref="/links/sao-jose" />} />
+        <Route path="site/canais" element={<AdminPageHeader showBack title="Canais oficiais" description="Gerencie os canais da paróquia." publicHref="/links/sao-jose" />} />
       </Route>
     </Routes></MemoryRouter>);
-    expect(document.querySelectorAll("header")).toHaveLength(0);
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Canais oficiais" })).not.toHaveClass("sr-only");
+    expect(screen.getByText("Gerencie os canais da paróquia.")).toBeVisible();
     const header = document.querySelector<HTMLElement>("[data-admin-page-header]")!;
     expect(within(header).getByRole("link", { name: "Voltar para Site público" })).toHaveAttribute("href", "/sao-jose/admin/site");
-    expect(within(header).queryByRole("link", { name: "Ver site público" })).not.toBeInTheDocument();
+    expect(within(header).getByRole("link", { name: "Ver site público" })).toHaveAttribute("href", "/links/sao-jose");
   });
 
 });
