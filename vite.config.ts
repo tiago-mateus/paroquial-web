@@ -59,11 +59,10 @@ function localDemoData(integratedTenant: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ["PAROQUIAL_", "BLOB_", "DATABASE_URL"]));
-  const env = loadEnv(mode, process.cwd(), ["VITE_FREEMIUM_ENABLED", "VITE_PAROQUIAL_API_TENANT", "PAROQUIAL_API_ORIGIN", "GOOGLE_MAPS_API_KEY"]);
+  const env = loadEnv(mode, process.cwd(), ["VITE_FREEMIUM_ENABLED", "VITE_PAROQUIAL_API_TENANT", "PAROQUIAL_API_ORIGIN"]);
   const upstream = env.VITE_FREEMIUM_ENABLED === "true" ? env.PAROQUIAL_API_ORIGIN : undefined;
   const proxy = upstream ? { "/api/v1": { target: upstream } } : undefined;
   return {
-    define: { "import.meta.env.GOOGLE_MAPS_API_KEY": JSON.stringify(env.GOOGLE_MAPS_API_KEY ?? "") },
     preview: { proxy },
     plugins: [react(), tailwindcss(), localLaunchSession(), ...(upstream ? [] : [localDemoData(env.VITE_PAROQUIAL_API_TENANT?.trim() ?? "")])],
     build: {

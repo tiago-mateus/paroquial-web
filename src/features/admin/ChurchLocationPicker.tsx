@@ -1,4 +1,3 @@
-import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { ArrowLeft, Check, CheckCircle2, LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -9,28 +8,11 @@ import { pinHeight, pinHtml, pinSize } from "./churchLocationPin";
 import { ChurchMapStylePicker, type ChurchMapStyle } from "../churches/ChurchMapStylePicker";
 
 const FallbackMap = lazy(() => import("./ChurchLocationPickerMap"));
-const mapsKey = import.meta.env.GOOGLE_MAPS_API_KEY?.trim();
-if (mapsKey) setOptions({ key: mapsKey, v: "weekly", language: "pt-BR", region: "BR" });
 
 export type ChurchLocation = { latitude: number; longitude: number };
 export type LocationSource = "map" | "search" | "gps";
 
 async function reverseAddress(point: ChurchLocation, signal: AbortSignal) {
-  if (mapsKey) {
-    try {
-      const { Geocoder } = await importLibrary("geocoding");
-      signal.throwIfAborted();
-      const { results } = await new Geocoder().geocode({
-        location: { lat: point.latitude, lng: point.longitude },
-      });
-      signal.throwIfAborted();
-      const address = results.find(result => result.formatted_address?.trim())?.formatted_address;
-      if (address) return address;
-    } catch {
-      signal.throwIfAborted();
-      // Sem acesso ao Google ou sem resultado, tenta o provedor alternativo.
-    }
-  }
   return (await reversePlace(point, signal))?.address;
 }
 
@@ -68,7 +50,6 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   onLocationChange: (location: ChurchLocation) => void;
   onAddressChange: (address: string) => void;
 }) {
-  const [googleFailed, setGoogleFailed] = useState(false);
   const [selectionError, setSelectionError] = useState("");
   const [mapDraft, setMapDraft] = useState<MapDraft>();
   const searchOrigin = validLocation(location) ? location : searchNear;
@@ -85,7 +66,6 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   const publicAddressRef = useRef<HTMLTextAreaElement>(null);
   addressRef.current = address;
   const hasLocation = validLocation(location);
-  const useGoogle = Boolean(mapsKey) && !googleFailed;
 
   useEffect(() => () => { window.clearTimeout(reverseTimer.current); reverseAbort.current?.abort(); }, []);
 
@@ -155,17 +135,8 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
       <h3 id="church-location-title" className="order-first col-span-full m-0 flex items-center gap-2 text-base font-semibold text-ink"><MapPin size={18} className="text-primary" aria-hidden="true" />{registration && hasLocation ? "Revise a localização" : `Onde fica a ${placeLabel}?`}</h3>
       {!hasLocation && !registration ? <p role="status" className="mb-3 mt-1 text-sm text-muted">Nenhum local selecionado. Busque um endereço ou marque a localização no mapa.</p> : null}
       {!expanded ? <div className={classNames("mt-3", registration && hasLocation && "order-2 md:col-start-2 md:row-span-3 md:row-start-2 md:mt-0")}>
-        {useGoogle ? <GoogleLocationMap location={location} center={center} searchNear={searchOrigin} onLocationChange={(next, source) => {
-          onLocationChange(next);
-          if (source === "map") suggestAddressFor(next);
-          else {
-            window.clearTimeout(reverseTimer.current);
-            reverseAbort.current?.abort();
-            setSuggestion(null);
-          }
-        }} onAddressChange={onAddressChange} onError={(message) => { setGoogleFailed(true); setSelectionError(message); }} onSelectionError={setSelectionError} />
-          : !registration || !hasLocation ? <LocationSearch search={search} onSelect={selectSearchResult} /> : null}
-        {(registration || hasLocation) && !useGoogle ? (
+        {!registration || !hasLocation ? <LocationSearch search={search} onSelect={selectSearchResult} /> : null}
+        {registration || hasLocation ? (
           <div className={classNames(mapFrameClass, "mt-3 h-28", registration && "md:h-40")} aria-label={hasLocation ? "Prévia da localização escolhida" : "Mapa da região da paróquia"}>
             {!isTest ? <Suspense fallback={<div className="h-full bg-selection/40" />}><FallbackMap key={`${location.latitude},${location.longitude}`} location={location} center={center} centerZoom={centerZoom} focusKey={0} mapStyle={mapStyle} interactive={false} /></Suspense> : null}
           </div>
@@ -519,93 +490,4 @@ function ExpandedLocationPicker({ location, center, centerZoom, initialDraft, pl
     </div>,
     document.body,
   );
-}
-
-function GoogleLocationMap({ location, center, searchNear, onLocationChange, onAddressChange, onError, onSelectionError }: {
-  location: ChurchLocation;
-  center: ChurchLocation;
-  searchNear?: ChurchLocation;
-  onLocationChange: (location: ChurchLocation, source: "map" | "search") => void;
-  onAddressChange: (address: string) => void;
-  onError: (message: string) => void;
-  onSelectionError: (message: string) => void;
-}) {
-  const mapElement = useRef<HTMLDivElement>(null);
-  const searchElement = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<google.maps.Map | null>(null);
-  const markerRef = useRef<google.maps.Marker | null>(null);
-  const locationChangeRef = useRef(onLocationChange);
-  const addressChangeRef = useRef(onAddressChange);
-  const errorRef = useRef(onSelectionError);
-  locationChangeRef.current = onLocationChange;
-  addressChangeRef.current = onAddressChange;
-  errorRef.current = onSelectionError;
-
-  useEffect(() => {
-    let cancelled = false;
-    let autocomplete: google.maps.places.PlaceAutocompleteElement | undefined;
-    let mapListener: google.maps.MapsEventListener | undefined;
-    async function init() {
-      try {
-        const [{ Map, MapTypeControlStyle }, { PlaceAutocompleteElement }] = await Promise.all([
-          importLibrary("maps"), importLibrary("places"),
-        ]);
-        if (cancelled || !mapElement.current || !searchElement.current) return;
-        const initial = validLocation(location) ? location : center;
-        const map = new Map(mapElement.current, {
-          center: { lat: initial.latitude, lng: initial.longitude },
-          zoom: validLocation(location) ? 16 : 12,
-          mapTypeControl: true,
-          mapTypeControlOptions: { style: MapTypeControlStyle.DROPDOWN_MENU, mapTypeIds: ["roadmap", "satellite", "hybrid", "terrain"] },
-          streetViewControl: false,
-          fullscreenControl: false,
-          gestureHandling: "cooperative",
-        });
-        mapRef.current = map;
-        if (validLocation(location)) markerRef.current = new google.maps.Marker({ map, position: { lat: location.latitude, lng: location.longitude }, title: "Local selecionado" });
-        autocomplete = new PlaceAutocompleteElement({
-          includedRegionCodes: ["br"],
-          ...(searchNear && validLocation(searchNear) ? { locationBias: { center: { lat: searchNear.latitude, lng: searchNear.longitude }, radius: 30_000 } } : {}),
-        });
-        autocomplete.placeholder = "Buscar igreja, rua ou endereço";
-        autocomplete.style.width = "100%";
-        searchElement.current.appendChild(autocomplete);
-        autocomplete.addEventListener("gmp-select", async (event: google.maps.places.PlacePredictionSelectEvent) => {
-          try {
-            const place = event.placePrediction.toPlace();
-            await place.fetchFields({ fields: ["formattedAddress", "location"] });
-            if (cancelled || !place.location) { errorRef.current("Não foi possível localizar esse resultado. Tente outro endereço."); return; }
-            const next = { latitude: place.location.lat(), longitude: place.location.lng() };
-            locationChangeRef.current(next, "search");
-            if (place.formattedAddress) addressChangeRef.current(place.formattedAddress);
-            map.panTo(place.location);
-            map.setZoom(17);
-            errorRef.current("");
-          } catch { errorRef.current("Não foi possível carregar o endereço. Tente novamente ou marque no mapa."); }
-        });
-        mapListener = map.addListener("click", (event: google.maps.MapMouseEvent) => {
-          if (event.latLng) locationChangeRef.current({ latitude: event.latLng.lat(), longitude: event.latLng.lng() }, "map");
-        });
-      } catch { if (!cancelled) onError("O Google Maps não carregou. Use a busca ou marque o local no mapa abaixo."); }
-    }
-    void init();
-    return () => { cancelled = true; mapListener?.remove(); autocomplete?.remove(); mapRef.current = null; markerRef.current?.setMap(null); markerRef.current = null; };
-    // The map is created once per editor opening; changes are synchronized below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (!validLocation(location)) { markerRef.current?.setMap(null); return; }
-    const position = { lat: location.latitude, lng: location.longitude };
-    if (!markerRef.current) markerRef.current = new google.maps.Marker({ map, position, title: "Local selecionado" });
-    else { markerRef.current.setMap(map); markerRef.current.setPosition(position); }
-    map.panTo(position);
-  }, [location]);
-
-  return <div className="rounded-xl border border-line">
-    <div className="flex items-center gap-2 rounded-t-xl border-b border-line bg-white px-3 py-2"><Search size={17} className="shrink-0 text-muted" aria-hidden="true" /><div ref={searchElement} aria-label="Buscar endereço no Google Maps" className="min-w-0 flex-1 text-sm" /></div>
-    <div ref={mapElement} className="h-64 w-full rounded-b-xl sm:h-80" role="application" aria-label="Mapa para marcar localização" />
-  </div>;
 }
