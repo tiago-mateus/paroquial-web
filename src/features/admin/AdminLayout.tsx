@@ -4,7 +4,7 @@ import { RouteLoading } from '../../app/RouteLoading';
 import { RequireAdmin } from '../auth/RequireAdmin';
 import { logout } from '../auth/auth.api';
 import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
-import { Outlet, useParams } from 'react-router-dom';
+import { Outlet, useLocation, useParams } from 'react-router-dom';
 import { publicParishRootPath } from '../../shared/lib/publicParishRoutes';
 import { AppToaster } from '../../shared/components/AppToaster';
 import { BottomNavigation } from '../../shared/components/BottomNavigation';
@@ -22,6 +22,7 @@ export function AdminRoute() {
 
 export function AdminLayout() {
   const { tenantSlug = '' } = useParams();
+  const { pathname } = useLocation();
   useApplyParishTheme(tenantSlug);
   const parish = usePublicTenant(tenantSlug, { retry: false });
   const base = `/${tenantSlug}/admin`;
@@ -50,7 +51,16 @@ export function AdminLayout() {
       </div>}
       {!localAdminAccess && !launchMode && !freemiumEnabled && <SubscriptionBanner />}
       <main id="admin-main" tabIndex={-1} className="@container/admin m-0 min-w-0 max-w-none p-0 pb-[var(--admin-nav-offset)] focus:outline-none"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
-      <div className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon}) => ({label,icon,href:path ? `${base}/${path}` : base,end:!path}))} /></div>
+      <div className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon,items}) => {
+        const href = path ? `${base}/${path}` : base;
+        const active = !path
+          ? pathname === base || pathname === `${base}/`
+          : pathname === href || pathname.startsWith(`${href}/`) || items.some(item => {
+            const subHref = `${base}/${item.path}`;
+            return pathname === subHref || pathname.startsWith(`${subHref}/`);
+          });
+        return { label, icon, href, end: !path, active };
+      })} /></div>
     </div>
     <AppToaster />
   </>;

@@ -15,12 +15,13 @@
 
   .home-highlight-shortcuts__pair .daily-liturgy,
   .home-highlight-shortcuts__pair .home-prayer-card {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    align-items: start;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    align-items: center;
     height: 100%;
-    gap: 6px;
-    padding: 8px;
+    min-height: 54px;
+    gap: 8px;
+    padding: 8px 10px;
     border: 1px solid var(--color-line);
     border-radius: 12px;
     background: var(--color-surface);
@@ -32,9 +33,9 @@
   }
 
   .home-highlight-shortcuts__pair :is(.daily-liturgy__icon, .home-prayer-card__icon) {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
   }
 
   .home-highlight-shortcuts__pair :is(.daily-liturgy__icon, .home-prayer-card__icon) svg {
@@ -42,45 +43,49 @@
     height: 16px;
   }
 
-  .home-highlight-shortcuts__pair .daily-liturgy {
-    border-color: transparent;
+  .home-highlight-shortcuts__pair .daily-liturgy__icon {
     background: var(--liturgy-bg);
     color: var(--liturgy-text);
   }
+
   .home-highlight-shortcuts__pair .daily-liturgy__title {
     display: block;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
   }
+
   .home-highlight-shortcuts__pair .daily-liturgy__reference {
     display: block;
-    margin-top: 2px;
-    color: var(--liturgy-detail);
+    margin-top: 1px;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
   }
+
   .home-highlight-shortcuts__pair .daily-liturgy__celebration { display: none; }
+
   .home-highlight-shortcuts__pair .home-prayer-card__title {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.3;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
   }
+
   .home-highlight-shortcuts__pair .home-prayer-card__subtitle {
-    font-size: 0.875rem;
-    line-height: 1.3;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: var(--color-muted);
   }
 
   @media (hover: hover) {
-    .home-highlight-shortcuts__pair .home-prayer-card:hover {
+    .home-highlight-shortcuts__pair .home-prayer-card:hover,
+    .home-highlight-shortcuts__pair .daily-liturgy:hover {
       background: var(--color-selection);
     }
-    .home-highlight-shortcuts__pair .daily-liturgy:hover {
-      background: color-mix(in srgb, var(--liturgy-bg) 91%, black);
-    }
   }
-  .home-highlight-shortcuts__pair .home-prayer-card:active {
-    background: var(--color-selection);
-  }
+  .home-highlight-shortcuts__pair .home-prayer-card:active,
   .home-highlight-shortcuts__pair .daily-liturgy:active {
-    background: color-mix(in srgb, var(--liturgy-bg) 86%, black);
+    background: var(--color-selection);
   }
 }
 

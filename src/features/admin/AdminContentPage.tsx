@@ -447,7 +447,7 @@ function BannerList({ banners, organizing, disabled, reordering, onEdit, onReord
   return <>
     <div id="highlight-gallery" className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-label="Destaques publicados" aria-busy={reordering}>
       {banners.map((banner, index) => (
-        <article key={banner.id} data-drag-item aria-label={banner.titulo} className={`flex w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-2xl border bg-surface transition-colors motion-reduce:transition-none ${draggingIndex === index ? "border-primary bg-selection/40" : overIndex === index && draggingIndex !== null ? "border-primary ring-2 ring-focus/20" : "border-line"}`}>
+        <article key={banner.id} data-drag-item aria-label={banner.titulo} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface transition-colors motion-reduce:transition-none ${draggingIndex === index ? "border-primary bg-selection/40" : overIndex === index && draggingIndex !== null ? "border-primary ring-2 ring-focus/20" : "border-line"}`}>
           {organizing ? <header className="flex min-h-14 items-center gap-2 border-b border-line/60 bg-selection/30 px-2 py-1">
             <DragHandle disabled={disabled || reordering} label={`destaque ${banner.titulo}`} handleProps={handleProps(index)} onKeyDown={(event) => { if (event.key === "ArrowUp" && index > 0) { event.preventDefault(); onReorder(index, index - 1); } else if (event.key === "ArrowDown" && index < banners.length - 1) { event.preventDefault(); onReorder(index, index + 1); } }} />
             <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-ink">{index + 1}º destaque</span>

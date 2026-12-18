@@ -92,9 +92,9 @@ export function PublicHomePage() {
       />
 
       <section className="mx-auto max-w-6xl px-5 sm:px-6">
-        <div className="pb-8 pt-5 sm:pt-6">
-          <div className="grid min-w-0 gap-4 sm:gap-8">
-            <div className="grid min-w-0 gap-3">
+        <div className="pb-8 pt-3.5 sm:pt-6">
+          <div className="grid min-w-0 gap-3.5 sm:gap-7">
+            <div className="grid min-w-0 gap-2.5">
               <HomeHighlights
                 banners={bannersQuery.data ?? []}
                 bannersLoading={bannersQuery.isLoading}

@@ -56,7 +56,7 @@ function PreviewCanvas({ device, source, tenantSlug, tenant, churches }: Pick<Pr
 
   return <div ref={frame} role="region" aria-label="Prévia rolável da página de links" tabIndex={0}
     data-preview-device={device}
-    className={`mx-auto max-h-[min(38rem,62dvh)] w-full min-w-0 overflow-auto overscroll-contain rounded-xl border border-line bg-canvas outline-offset-2 [scrollbar-gutter:stable] ${device === "mobile" ? "max-w-[392px]" : ""}`}>
+    className={`mx-auto max-h-[min(38rem,62dvh)] w-full min-w-0 overflow-auto overscroll-contain rounded-xl border border-line bg-canvas outline-offset-2 [scrollbar-width:thin] ${device === "mobile" ? "max-w-[392px]" : ""}`}>
     <div className="relative mx-auto overflow-hidden" style={{ width: width * scale, height: Math.ceil(size.content * scale) }}>
       <div ref={canvas} inert aria-hidden="true" className="absolute top-0 left-0 origin-top-left bg-canvas"
         style={{ width, minHeight: height, transform: `scale(${scale})` }}>

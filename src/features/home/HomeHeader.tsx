@@ -56,7 +56,7 @@ type HomeAction = {
 };
 
 const actionCardBaseClass = (preview: boolean) =>
-  `grid min-w-0 grid-cols-[1.125rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-3 text-left transition-colors duration-200 ${preview ? "min-h-[70px]" : "min-h-16 sm:min-h-[70px] sm:px-4"}`;
+  `flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 ${preview ? "min-h-12" : "min-h-11 sm:min-h-[54px] sm:justify-start sm:px-4"}`;
 
 export function HomeHeader({
   tenantName,
@@ -216,16 +216,16 @@ function SecretaryAction({
 }) {
   const content = (
     <>
-      <span className="inline-flex items-center justify-center">
-        <MessageCircleMore size={18} aria-hidden="true" />
+      <span className="inline-flex shrink-0 items-center justify-center">
+        <MessageCircleMore size={17} aria-hidden="true" />
       </span>
 
-      <span className="contents">
-        <span className="min-w-0 break-words text-sm font-bold leading-5">
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-bold leading-5">
           {action.label}
         </span>
 
-        <small className="col-span-2 text-[13px] font-medium leading-5 text-inherit">
+        <small className="sr-only sm:not-sr-only sm:block sm:truncate sm:text-xs sm:font-medium sm:leading-4 sm:text-inherit">
           {action.subtitle}
         </small>
       </span>

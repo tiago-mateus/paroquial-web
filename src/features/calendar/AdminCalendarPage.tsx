@@ -299,19 +299,21 @@ export function AdminCalendarPage() {
         <section aria-labelledby="admin-agenda-period" className="agenda-work-area mx-auto w-full max-w-300 min-w-0">
           {requestedEventMissing ? <p role="status" className="my-3 text-sm text-warning">Este compromisso não está mais disponível. Confira a programação abaixo.</p> : null}
           {offline ? <p role="status" className="agenda-offline-notice mb-6 border-b border-line py-3 text-base leading-6 text-accent-ink">Você está sem conexão. A programação já carregada continua disponível. Reconecte-se para salvar alterações.</p> : null}
-          <AdminCalendarNavigator
-            view={view}
-            onViewChange={setView}
-            selectedDate={selectedDate}
-            onToday={() => selectDate(today)}
-            onChangePeriod={changePeriod}
-            onOpenMonth={() => setMonthSheetOpen(true)}
-          />
-          <div className="mt-3 flex justify-start md:justify-end">
-            <button type="button" ref={createButtonRef} onClick={openCreateFromToolbar} className={buttonClasses.primary.md}><Plus size={18} aria-hidden="true" />Novo evento</button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <AdminCalendarNavigator
+                view={view}
+                onViewChange={setView}
+                selectedDate={selectedDate}
+                onToday={() => selectDate(today)}
+                onChangePeriod={changePeriod}
+                onOpenMonth={() => setMonthSheetOpen(true)}
+              />
+            </div>
+            <button type="button" ref={createButtonRef} onClick={openCreateFromToolbar} className={`${buttonClasses.primary.md} shrink-0`}><Plus size={18} aria-hidden="true" />Novo evento</button>
           </div>
           {/* Só a lista tem o minicalendário ao lado; mês e semana usam a largura toda. */}
-          <div className={`agenda-content-columns mt-3 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
+          <div className={`agenda-content-columns mt-4 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
           <div className="agenda-program-column min-w-0">
           <AdminEventFilters
             inline

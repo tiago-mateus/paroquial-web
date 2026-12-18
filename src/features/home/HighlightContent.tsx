@@ -56,7 +56,7 @@ export function HighlightContent({ banner, variant = "public" }: { banner: Publi
     </div>;
   }
 
-  const layout = compact ? showImage ? "min-h-48 justify-end @min-[32rem]:min-h-56" : "min-h-36 justify-center" : "justify-end";
+  const layout = compact ? (showImage ? "min-h-48 justify-end @min-[32rem]:min-h-56" : "min-h-36 justify-center") : (showImage ? "justify-end" : "justify-start pt-5");
   return <div className="@container flex min-w-0 flex-1 flex-col"><div className={`relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-primary ${layout} ${image && !compact ? "aspect-[16/10] min-h-min" : ""}`} style={{ background, color: text }}>
     {showImage ? <img key={image} src={image} alt="" onError={() => setFailedImage(image ?? null)} className="absolute inset-0 h-full w-full object-cover" /> : null}
     <div className={`relative isolate min-w-0 p-4 ${showImage ? "mt-auto" : ""}`}>

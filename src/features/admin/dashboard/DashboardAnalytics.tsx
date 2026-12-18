@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, CalendarDays, Church, Eye, ExternalLink, Facebook, Home, Instagram, Link2, MousePointer2, Youtube, type LucideIcon } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarDays, ChevronDown, Church, Eye, ExternalLink, Facebook, Home, Instagram, Link2, MousePointer2, Youtube, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { analyticsPeriods, getTenantAnalytics, publicPages, type AnalyticsPeriod, type PublicPage } from "../../../shared/api/analytics";
@@ -53,12 +53,15 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
         </h2>
         <p className="mb-0 mt-1 text-sm text-muted">Atividade nas páginas e nos links do site público.</p>
       </div>
-      <select aria-label="Período dos acessos" value={period} onChange={event => {
-        const selected = analyticsPeriods.find(days => String(days) === event.target.value);
-        if (selected !== undefined) setPeriod(selected);
-      }} className="ml-auto min-h-11 max-w-full rounded-lg border border-control-border bg-surface px-2 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {analyticsPeriods.map(days => <option key={days} value={days}>{days === 1 ? "Hoje" : `Últimos ${days} dias`}</option>)}
-      </select>
+      <span className="relative ml-auto inline-block shrink-0 self-start">
+        <select aria-label="Período dos acessos" value={period} onChange={event => {
+          const selected = analyticsPeriods.find(days => String(days) === event.target.value);
+          if (selected !== undefined) setPeriod(selected);
+        }} className="h-11 max-w-full appearance-none rounded-xl border border-control-border bg-surface pl-3.5 pr-9 text-sm font-semibold text-ink transition-colors hover:border-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus">
+          {analyticsPeriods.map(days => <option key={days} value={days}>{days === 1 ? "Hoje" : `Últimos ${days} dias`}</option>)}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" size={16} aria-hidden="true" />
+      </span>
     </header>
 
     <p role="status" className="sr-only">

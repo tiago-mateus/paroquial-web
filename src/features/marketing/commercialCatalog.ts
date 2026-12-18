@@ -5,36 +5,78 @@ export type CommercialCycle = typeof commercialCycles[number];
 export const cycleLabels = { monthly: "Mensal", annual: "Anual" } as const;
 
 export type CommercialPlan = {
-  id: "free" | "basic" | "premium" | "pro";
+  id: "free" | "premium" | "pro";
   name: string;
+  idealFor: string;
   description: string;
   monthly: number;
   annual: number;
+  templatesCount: number;
   limits: { channels: number | null; events: number | null; churches: number | null; highlights: number };
+  extras: readonly string[];
 };
 
 export const commercialPlans: readonly CommercialPlan[] = [
-  { id: "free", name: "Gratuito", description: "Para colocar a Matriz e seus horários na internet.", monthly: 0, annual: 0, limits: { channels: 3, events: 30, churches: 1, highlights: 0 } },
-  { id: "basic", name: "Básico", description: "Para organizar a agenda e reunir as capelas da paróquia.", monthly: 2790, annual: 27000, limits: { channels: 10, events: 120, churches: 10, highlights: 3 } },
-  { id: "premium", name: "Premium", description: "Para equipes que divulgam festas, campanhas e celebrações o ano todo.", monthly: 4990, annual: 49000, limits: { channels: 30, events: 400, churches: 30, highlights: 10 } },
-  { id: "pro", name: "Pro", description: "Para paróquias e santuários com grande volume de programação.", monthly: 7990, annual: 79000, limits: { channels: null, events: null, churches: null, highlights: 20 } },
+  {
+    id: "free",
+    name: "Gratuito",
+    idealFor: "Para começar com a Igreja Matriz",
+    description: "Coloque os horários da Matriz, a liturgia diária e os contatos essenciais no ar hoje mesmo.",
+    monthly: 0,
+    annual: 0,
+    templatesCount: 2,
+    limits: { channels: 3, events: 30, churches: 1, highlights: 0 },
+    extras: [
+      "Liturgia Diária automática e Confissões",
+      "Endereço paroquial.app/suaparoquia",
+    ],
+  },
+  {
+    id: "premium",
+    name: "Essencial",
+    idealFor: "Ideal para a rotina da paróquia e PASCOM",
+    description: "Organize capelas, agenda ilimitada, campanhas em destaque, Mural de Orações e estatísticas.",
+    monthly: 4990,
+    annual: 49000,
+    templatesCount: 6,
+    limits: { channels: null, events: null, churches: 15, highlights: 10 },
+    extras: [
+      "Cores e capa fotográfica personalizadas",
+      "Mural de Orações com moderação",
+      "Estatísticas de acesso e cliques no painel",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    idealFor: "Para grandes paróquias e equipes maiores",
+    description: "Capelas, agenda e canais sem limites, até 20 destaques ativos e acompanhamento próximo.",
+    monthly: 8990,
+    annual: 89000,
+    templatesCount: 6,
+    limits: { channels: null, events: null, churches: null, highlights: 20 },
+    extras: [
+      "Tudo do plano Essencial incluso",
+      "Implantação assistida pela nossa equipe",
+      "Suporte prioritário pelo WhatsApp",
+    ],
+  },
 ] as const;
 
-
-
 export const capacityRows = [
-  ["channels", "Canais oficiais"],
-  ["events", "Eventos por mês"],
   ["churches", "Igrejas e capelas"],
-  ["highlights", "Destaques ativos"],
+  ["events", "Agenda (eventos/mês)"],
+  ["channels", "Canais oficiais"],
+  ["highlights", "Destaques de campanhas"],
 ] as const;
 
 export function capacityLabel(plan: CommercialPlan, resource: keyof CommercialPlan["limits"]) {
   const value = plan.limits[resource];
-  if (value === null) return "Sem teto comercial previsto";
-  if (value === 0) return "Sem destaques";
+  if (value === null) return "Ilimitado";
+  if (value === 0) return "Não incluso";
   if (resource === "churches" && value === 1) return "1 (Matriz)";
-  return String(value);
+  if (resource === "highlights") return `Até ${value} ativos`;
+  return `Até ${value}`;
 }
 
 export function commercialPrice(plan: CommercialPlan, cycle: CommercialCycle) {
