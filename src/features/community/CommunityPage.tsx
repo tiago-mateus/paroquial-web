@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, ChevronDown, MoreHorizontal, Plus, UserRound } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, MoreHorizontal, Plus, UserRound } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { PageState } from "../../shared/components/PageState";
 import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import { IconButton } from "../../shared/components/IconButton";
@@ -66,6 +67,13 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
     <>
       <header className="grid min-w-0 gap-3">
         <div>
+          <Link
+            to={publicParishPath("home", slug)}
+            className="mb-2 inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-lg pr-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Voltar para Início
+          </Link>
           <h1 className="m-0 font-display text-[2rem] font-medium leading-tight tracking-tight text-ink sm:text-[2.5rem]">Intenções de oração</h1>
           <p className="m-0 mt-1 text-sm leading-6 text-muted sm:text-base">Uma comunidade que reza unida.</p>
         </div>

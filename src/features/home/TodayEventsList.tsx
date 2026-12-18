@@ -38,7 +38,13 @@ export function TodayEventsList({ events, nextEvent, agendaHref, onSelect }: { e
       <EventList label="Eventos de hoje">
         {visibleEvents.map((event) => (
           <li key={`${event.occurrenceId}-${event.start}`}>
-            <EventListItem event={event} state={getEventDisplayState(event, now, nextStart)} hideFinishedStatus={firstActiveIndex < 0} onSelect={() => onSelect(event)} />
+            <EventListItem
+              event={event}
+              state={getEventDisplayState(event, now, nextStart)}
+              hideFinishedStatus={firstActiveIndex < 0}
+              hideEndTime
+              onSelect={() => onSelect(event)}
+            />
           </li>
         ))}
       </EventList>

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { freemiumEnabled } from "../../shared/launchMode";
 import { LandingPage } from "./LandingPage";
 
 describe("Página de apresentação", () => {
@@ -24,9 +25,13 @@ describe("Página de apresentação", () => {
     );
     expect(essencial).toHaveTextContent(/49,90 por mês/);
 
-    expect(within(plans).getByRole("link", { name: "Solicitar plano gratuito" })).toHaveAttribute(
+    expect(
+      within(plans).getByRole("link", {
+        name: freemiumEnabled ? "Começar gratuitamente" : "Solicitar plano gratuito",
+      }),
+    ).toHaveAttribute(
       "href",
-      "/assinar/interesse?plano=free&ciclo=monthly",
+      freemiumEnabled ? "/assinar/gratuito" : "/assinar/interesse?plano=free&ciclo=monthly",
     );
   });
 

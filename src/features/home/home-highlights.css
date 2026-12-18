@@ -25,15 +25,24 @@
 @container (width < 560px) {
   .home-highlight-shortcuts__pair {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-surface);
+  }
+
+  .home-highlight-shortcuts__pair .daily-liturgy,
+  .home-highlight-shortcuts__pair .home-prayer-card {
+    border: 0;
+    border-radius: 0;
+    padding: 10px 14px;
   }
 
   .home-highlight-shortcuts__pair .home-prayer-card {
-    min-height: 50px;
+    min-height: 54px;
     grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: 10px;
-    padding: 8px 12px;
-    border-radius: 12px;
+    border-top: 1px solid var(--color-line);
   }
 
   .home-highlight-shortcuts__pair .home-prayer-card__icon {

@@ -35,7 +35,7 @@ describe("PublicHomePage", () => {
     const highlights = screen.getByRole("region", { name: "Destaques" });
     const agenda = screen.getByRole("region", { name: "Agenda de hoje" });
     expect(highlights.compareDocumentPosition(agenda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("link", { name: /eventos? hoje/ })).toHaveAttribute("href", "#today-agenda-title");
+    expect(screen.queryByRole("link", { name: /eventos? hoje/ })).not.toBeInTheDocument();
   });
 
   it("mostra a Liturgia, o card de oração e os comunicados nessa ordem", async () => {
@@ -56,7 +56,7 @@ describe("PublicHomePage", () => {
     expect(liturgy?.nextElementSibling).toBe(mural);
     const announcements = await screen.findByRole("region", { name: "Comunicados da comunidade" });
     expect(mural.compareDocumentPosition(announcements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(mural).toHaveTextContent("Abrir mural de oração");
+    expect(mural).toHaveTextContent("Peça ou reze pela comunidade");
     expect(screen.getByRole("link", { name: /Evangelho do dia/ })).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Igrejas", "Links"]);
   });
@@ -80,7 +80,7 @@ describe("PublicHomePage", () => {
     )));
     renderHome("/sao-jose");
     const events = await screen.findByRole("list", { name: "Eventos de hoje" });
-    const cards = within(events).getAllByRole("button", { name: /18:00.*A seguir/ });
+    const cards = within(events).getAllByRole("button", { name: /A seguir.*18:00/ });
     expect(cards).toHaveLength(2);
     cards[0].focus();
     fireEvent.click(cards[0]);

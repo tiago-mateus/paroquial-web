@@ -50,7 +50,7 @@ const ANCHOR_IDS = new Set(["demonstracao", "planos", "duvidas", "assinatura"]);
 
 export function LandingPage() {
   const catalog = useCommercialCatalog();
-  const freeAvailable = Boolean(catalog.freeSignup);
+  const freeAvailable = catalog.freeAvailable;
   const contactHref = subscriptionHref("annual", undefined, "demo");
   const institutionalHref = subscriptionHref("annual", undefined, "institutional");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

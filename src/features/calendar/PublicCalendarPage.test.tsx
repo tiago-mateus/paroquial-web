@@ -159,7 +159,7 @@ describe("PublicCalendarPage", () => {
     renderCalendar("2026-12-03");
     const festa = await screen.findByRole("button", { name: /Festa.*Dia inteiro/ });
     expect(festa).not.toHaveTextContent("Em andamento");
-    expect(screen.getByRole("button", { name: /Vigília.*00:00.*Encerrado/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Vigília.*Encerrado.*00:00/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Missa.*A seguir/ })).toBeInTheDocument();
     fireEvent.click(festa);
     expect(within(screen.getByRole("dialog")).getByText("Dia inteiro")).toBeInTheDocument();

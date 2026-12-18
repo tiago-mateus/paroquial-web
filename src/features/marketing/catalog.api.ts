@@ -28,14 +28,26 @@ export async function getCommercialCatalog(signal?: AbortSignal) {
 
 export function useCommercialCatalog() {
   const [catalog, setCatalog] = useState<z.output<typeof schema>>();
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(
+    freemiumEnabled ? "loading" : "idle",
+  );
   useEffect(() => {
     if (!freemiumEnabled) return;
     const abort = new AbortController();
-    void getCommercialCatalog(abort.signal).then(setCatalog).catch(() => undefined);
+    void getCommercialCatalog(abort.signal)
+      .then((data) => {
+        setCatalog(data);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setStatus("error");
+      });
     return () => abort.abort();
   }, []);
+  const freeSignup = catalog?.plans.free.availability === "self_service" ? catalog.freeSignup : undefined;
   return {
     plans: catalog ? commercialPlans.map(plan => ({ ...plan, ...catalog.plans[plan.id] })) : commercialPlans,
-    freeSignup: catalog?.plans.free.availability === "self_service" ? catalog.freeSignup : undefined,
+    freeSignup,
+    freeAvailable: status === "loading" ? freemiumEnabled : Boolean(freeSignup),
   };
 }

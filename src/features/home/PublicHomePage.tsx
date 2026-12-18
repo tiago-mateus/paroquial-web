@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
 import { getTenantEvents, type CalendarEvent } from "../../shared/api/events";
@@ -22,10 +22,11 @@ import { getParishToday, getPublicEventsForDate } from "../calendar/calendar.uti
 import { getPublicEventDate } from "../events/event.utils";
 import { useNow } from "../events/useNow";
 import { HighlightSkeletonCard, HomeHighlights } from "./HomeHighlights";
-import { DailyLiturgyPlaceholder } from "./DailyLiturgyCard";
+import { DailyLiturgyCard, DailyLiturgyPlaceholder } from "./DailyLiturgyCard";
 import { HomeHeader } from "./HomeHeader";
 import { HomePrayerCard } from "./HomePrayerCard";
 import { TodayEventsList } from "./TodayEventsList";
+import "./home-highlights.css";
 
 export function PublicHomePage() {
   const { tenantSlug = "" } = useParams();
@@ -92,45 +93,71 @@ export function PublicHomePage() {
       />
 
       <section className="mx-auto max-w-6xl px-5 sm:px-6">
-        <div className="pb-8 pt-3.5 sm:pt-6">
-          <div className="grid min-w-0 gap-3.5 sm:gap-7">
-            <div className="grid min-w-0 gap-2.5">
-              <HomeHighlights
-                banners={bannersQuery.data ?? []}
-                bannersLoading={bannersQuery.isLoading}
-                reading={liturgyQuery.data}
-                readingStatus={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
-                includeLiturgy
-                afterLiturgy={tenant.communityEnabled ? (
-                  <HomePrayerCard href={publicParishPath("community", tenantSlug)} />
-                ) : null}
-                action={<a href="#today-agenda-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><CalendarDays size={15} aria-hidden="true" />{todayEvents.length > 0 ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}` : "Horários e celebrações"}<ArrowDown size={14} aria-hidden="true" /></a>}
-              />
-              {bannersQuery.isError ? <div><p className="m-0 text-base text-muted">Não foi possível carregar os avisos da comunidade.</p><button type="button" onClick={() => void bannersQuery.refetch()} className="mt-1 min-h-11 rounded-lg text-sm font-semibold text-primary">Tentar novamente</button></div> : null}
-            </div>
-            <section className="grid min-w-0 gap-3 sm:gap-4" aria-labelledby="today-agenda-title">
-              <SectionHeading id="today-agenda-title" title="Agenda de hoje" description={<span className="font-medium leading-5">{formatDateLong(today)}</span>} className="scroll-mt-5 flex-wrap items-center gap-x-2 gap-y-1 pt-1 [&_h2]:scroll-mt-5" action={
-                <Link
-                  to={agendaHref}
-                  className="group inline-flex min-h-11 flex-none items-center gap-1 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-primary transition-colors duration-200 hover:border-control-border hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:text-sm"
-                >
-                  Ver agenda
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
-                    size={15}
+        <div className="pb-8 pt-3.5 sm:pt-5">
+          <div className="grid min-w-0 gap-4 sm:gap-6">
+            <div className="home-highlight-shortcuts">
+              {tenant.communityEnabled ? (
+                <div className="home-highlight-shortcuts__pair">
+                  <DailyLiturgyCard
+                    reading={liturgyQuery.data}
+                    status={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
                   />
-                </Link>
-              } />
-
-              {eventsQuery.isLoading ? (
-                <EventListSkeleton count={2} label="Carregando agenda…" />
-              ) : eventsQuery.isError ? (
-                <ErrorState title="Não foi possível carregar a agenda" description="Tente novamente em instantes." />
+                  <HomePrayerCard href={publicParishPath("community", tenantSlug)} />
+                </div>
               ) : (
-                <TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} onSelect={setSelectedEvent} />
+                <DailyLiturgyCard
+                  reading={liturgyQuery.data}
+                  status={liturgyQuery.isLoading ? "loading" : liturgyQuery.isError ? "error" : "ready"}
+                />
               )}
-            </section>
+            </div>
+
+            <div className="grid min-w-0 gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
+              <div className="grid min-w-0 gap-2.5 lg:col-span-7">
+                <HomeHighlights
+                  banners={bannersQuery.data ?? []}
+                  bannersLoading={bannersQuery.isLoading}
+                />
+                {bannersQuery.isError ? (
+                  <div>
+                    <p className="m-0 text-base text-muted">Não foi possível carregar os avisos da comunidade.</p>
+                    <button type="button" onClick={() => void bannersQuery.refetch()} className="mt-1 min-h-11 rounded-lg text-sm font-semibold text-primary">
+                      Tentar novamente
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <section className="grid min-w-0 gap-3 lg:col-span-5" aria-labelledby="today-agenda-title">
+                <SectionHeading
+                  id="today-agenda-title"
+                  title="Agenda de hoje"
+                  description={<span className="font-medium leading-5">{formatDateLong(today)}</span>}
+                  className="scroll-mt-5 flex-wrap items-start gap-x-2 gap-y-1 [&_h2]:scroll-mt-5"
+                  action={
+                    <Link
+                      to={agendaHref}
+                      className="group -mr-2 inline-flex min-h-11 flex-none touch-manipulation items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-selection active:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                    >
+                      Ver agenda
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="transition-transform duration-150 group-hover:translate-x-0.5"
+                        size={15}
+                      />
+                    </Link>
+                  }
+                />
+
+                {eventsQuery.isLoading ? (
+                  <EventListSkeleton count={2} label="Carregando agenda…" />
+                ) : eventsQuery.isError ? (
+                  <ErrorState title="Não foi possível carregar a agenda" description="Tente novamente em instantes." />
+                ) : (
+                  <TodayEventsList events={todayEvents} nextEvent={nextEvent} agendaHref={agendaHref} onSelect={setSelectedEvent} />
+                )}
+              </section>
+            </div>
           </div>
         </div>
       </section>

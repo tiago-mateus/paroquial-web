@@ -39,7 +39,14 @@ export function DailyLiturgyCard({ reading, status }: { reading?: LiturgicalRead
         <div className="daily-liturgy__copy">
           <h3 className="daily-liturgy__title">
             <span>Evangelho do dia</span>
-            {reference ? <>{" "}<span className="daily-liturgy__reference">{reference}</span></> : null}
+            {reference ? (
+              <>
+                {" "}
+                <span className="daily-liturgy__sep" aria-hidden="true">·</span>
+                {" "}
+                <span className="daily-liturgy__reference">{reference}</span>
+              </>
+            ) : null}
           </h3>
           {celebration ? (
             <p id={descriptionId} className="daily-liturgy__detail daily-liturgy__celebration">{celebration}</p>

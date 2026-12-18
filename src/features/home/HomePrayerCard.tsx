@@ -21,10 +21,10 @@ export function HomePrayerCard({ href }: { href: string }) {
         <PrayingHandsIcon size={22} />
       </span>
       <span className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">
-        <span className="home-prayer-card__title text-base font-semibold leading-tight">Intenções de oração</span>
-        <span className="home-prayer-card__subtitle text-sm font-normal leading-5">Abrir mural de oração</span>
+        <span className="home-prayer-card__title text-sm font-bold leading-tight">Intenções de oração</span>
+        <span className="home-prayer-card__subtitle text-xs font-normal leading-5">Peça ou reze pela comunidade</span>
       </span>
-      <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="text-primary" />
+      <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
     </Link>
   );
 }
