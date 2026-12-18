@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { getTenantEvents } from '../../../shared/api/events';
+import { getAdminTenantEvents, getTenantEvents } from '../../../shared/api/events';
 import { IconButton } from '../../../shared/components/IconButton';
 import { addDays, getEventCountsByDate, getMonthGrid, getWeekDays, isSameDay, startOfWeek, toDateKey } from '../calendar.utils';
 
@@ -13,14 +13,19 @@ type Props = {
   displayedDate: Date;
   onSelectDate: (date: Date) => void;
   onNavigateDate: (date: Date) => void;
+  scope?: 'public' | 'admin';
 };
 
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const viewStorageKey = 'paroquial-public-calendar-view';
+const viewStorageKeys = {
+  public: 'paroquial-public-calendar-view',
+  admin: 'paroquial-admin-calendar-view',
+} as const;
 
-export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDate, onSelectDate, onNavigateDate }: Props) {
+export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDate, onSelectDate, onNavigateDate, scope = 'public' }: Props) {
+  const viewStorageKey = viewStorageKeys[scope];
   const [view, setView] = useState<View>(() => {
     try {
       const saved = sessionStorage.getItem(viewStorageKey);
@@ -39,8 +44,12 @@ export function PublicDatePicker({ tenantSlug, today, selectedDate, displayedDat
   const rangeStart = toDateKey(cells[0].date);
   const rangeEnd = toDateKey(cells[cells.length - 1].date);
   const eventsQuery = useQuery({
-    queryKey: ['events', tenantSlug, rangeStart, rangeEnd],
-    queryFn: ({ signal }) => getTenantEvents(tenantSlug, rangeStart, rangeEnd, signal),
+    queryKey: scope === 'admin'
+      ? ['admin', 'events', tenantSlug, rangeStart, rangeEnd]
+      : ['events', tenantSlug, rangeStart, rangeEnd],
+    queryFn: ({ signal }) => scope === 'admin'
+      ? getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd, signal)
+      : getTenantEvents(tenantSlug, rangeStart, rangeEnd, signal),
     enabled: Boolean(tenantSlug),
   });
   const counts = getEventCountsByDate(eventsQuery.data ?? []);

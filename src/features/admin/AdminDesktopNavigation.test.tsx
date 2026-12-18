@@ -13,7 +13,8 @@ function renderNavigation(path = '/sao-jose/admin') {
 describe('AdminDesktopNavigation', () => {
   it('makes all administrative destinations available without opening a menu', () => {
     const navigation = renderNavigation();
-    expect(within(navigation).getByRole('link', { name: 'Eventos' })).toHaveAttribute('href', '/sao-jose/admin/calendario');
+    expect(within(navigation).getByRole('link', { name: 'Agenda' })).toHaveAttribute('href', '/sao-jose/admin/calendario');
+    expect(within(navigation).getByRole('link', { name: 'Horários de confissão' })).toHaveAttribute('href', '/sao-jose/admin/calendario/confissoes');
     expect(within(navigation).getByRole('link', { name: 'Igrejas e capelas' })).toHaveAttribute('href', '/sao-jose/admin/paroquia/igrejas');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /menu administrativo/i })).not.toBeInTheDocument();
@@ -25,7 +26,7 @@ describe('AdminDesktopNavigation', () => {
     fireEvent.click(destination);
     expect(destination).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Paróquia' })).toHaveAttribute('aria-current', 'page');
-    expect(within(navigation).getByRole('link', { name: 'Eventos' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Agenda' })).toBeInTheDocument();
     expect(document.body.style.overflow).not.toBe('hidden');
   });
 

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { getTenantChurches } from '../../shared/api/churches';
 import type { CalendarEvent, CreateEventRequest } from '../../shared/api/events';
 import {
   createEvent,
@@ -9,63 +11,63 @@ import {
   getAdminTenantEvents,
   updateEvent,
 } from '../../shared/api/events';
-import { getTenantChurches } from '../../shared/api/churches';
-import { AdminPageHeader } from '../admin/AdminPageHeader';
-import { AdminCalendarNavigator } from './admin/components/AdminCalendarNavigator';
-import { AdminEventFilters } from './admin/components/AdminEventFilters';
-import { eventTypeOptions, parseCalendarView, type CalendarViewMode } from './admin/calendarAdmin.constants';
-import { AdminEventListSkeleton } from './admin/components/AdminEventList';
-import { AdminListView } from './admin/components/AdminListView';
-import { AdminMonthSheet } from './admin/components/AdminMonthSheet';
-import { AdminMonthView } from './admin/components/AdminMonthView';
-import { AdminWeekBoard } from './admin/components/AdminWeekBoard';
-import { Agenda } from './components/Agenda';
-import type { EventEditor, EventFormError } from './admin/components/AdminEventFormDialog';
-import { DeleteEventDialog } from './admin/components/DeleteEventDialog';
+import { ErrorState } from '../../shared/components/PageState';
+import { shiftDateKey } from '../../shared/lib/parishTime';
+import { buttonClasses, fieldClasses } from '../../shared/styles/controls';
+import { AdminCreateAction } from '../admin/AdminCreateAction';
 import { AdminPage, AdminPageContent } from '../admin/AdminPage';
-import { publicParishPath } from '../../shared/lib/publicParishRoutes';
-import { Plus, X } from 'lucide-react';
+import { AdminSectionTabs } from '../admin/AdminSectionTabs';
+import { EventListSkeleton } from '../events/EventListSkeleton';
+import { getPublicEventDate, hasEventFinished, publicEventTypeLabels } from '../events/event.utils';
+import { useNow } from '../events/useNow';
+import { AdminEventList } from './admin/components/AdminEventList';
 import {
-  addDays,
-  getMonthGridBounds,
-  getWeekDays,
+  AdminEventFormDialog,
+  type EventEditor,
+  type EventFormError,
+} from './admin/components/AdminEventFormDialog';
+import { DeleteEventDialog } from './admin/components/DeleteEventDialog';
+import {
+  endOfMonth,
+  formatSelectedDate,
+  getParishToday,
+  getPublicEventsForDate,
+  isSameDay,
   parseDateKey,
-  shiftMonth,
   startOfMonth,
   toDateKey,
 } from './calendar.utils';
-
-const AdminEventFormDialog = lazy(() => import('./admin/components/AdminEventFormDialog').then(m => ({ default: m.AdminEventFormDialog })));
+import { PublicDatePicker } from './components/PublicDatePicker';
 
 export function AdminCalendarPage() {
   const { tenantSlug = '' } = useParams();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const today = useMemo(() => new Date(), []);
+  const now = useNow();
+  const today = getParishToday(now);
   const dateParam = searchParams.get('date');
-  const selectedDate = useMemo(() => parseDateKey(dateParam) ?? today, [dateParam, today]);
-  // O modo vive na URL (?view=): sobrevive a recarregar, voltar e compartilhar o link.
-  const view: CalendarViewMode = parseCalendarView(searchParams.get('view'));
-  const [dateNavigation, setDateNavigation] = useState(0);
-  const handledDateNavigation = useRef(0);
-  const requestedDateKey = useRef<string | null>(null);
-  const programRef = useRef<HTMLElement>(null);
-  const weekDays = getWeekDays(selectedDate, true);
-  // Um único intervalo (a grade completa do mês) cobre mês, semana e lista:
-  // trocar de modo reaproveita os mesmos dados, sem nova requisição.
-  const gridBounds = getMonthGridBounds(selectedDate);
-  const rangeStart = toDateKey(gridBounds.start);
-  const rangeEnd = toDateKey(gridBounds.end);
-  const monthKey = toDateKey(startOfMonth(selectedDate)).slice(0, 7);
-  const [monthSheetOpen, setMonthSheetOpen] = useState(false);
+  const selectedDate = parseDateKey(dateParam) ?? today;
+  const selectedKey = toDateKey(selectedDate);
+  const todayKey = toDateKey(today);
+
+  const dayHeading = useRef<HTMLHeadingElement>(null);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const focusSelectedDay = useRef(false);
+  const displayedMonth = startOfMonth(selectedDate);
+  const monthStart = toDateKey(displayedMonth);
+  const monthEnd = toDateKey(endOfMonth(displayedMonth));
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState({ date: '', type: '', location: '' });
+  const [calendarCursor, setCalendarCursor] = useState<{ selectedKey: string; date: Date } | null>(null);
+  const displayedDate = calendarCursor?.selectedKey === selectedKey ? calendarCursor.date : selectedDate;
+
   const [editor, setEditor] = useState<EventEditor | null>(null);
   const [closingDialog, setClosingDialog] = useState(false);
   const dialogContainerRef = useRef<HTMLDivElement>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<CalendarEvent | null>(null);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [offline, setOffline] = useState(() => !navigator.onLine);
+
   const actionParam = searchParams.get('action');
   const handledActionRef = useRef<string | null>(null);
   const createButtonRef = useRef<HTMLButtonElement>(null);
@@ -81,19 +83,24 @@ export function AdminCalendarPage() {
     };
   }, []);
 
-  /** Atualiza a URL preservando os demais parâmetros (data, modo, ação). */
-  const updateParams = useCallback((changes: Record<string, string>, replace = false) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      Object.entries(changes).forEach(([key, value]) => next.set(key, value));
-      return next;
-    }, { replace });
-  }, [setSearchParams]);
+  useEffect(() => {
+    if (dateParam !== selectedKey) {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set('date', selectedKey);
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [dateParam, selectedKey, setSearchParams]);
 
   useEffect(() => {
-    if (dateParam === toDateKey(selectedDate)) return;
-    updateParams({ date: toDateKey(selectedDate) }, true);
-  }, [dateParam, selectedDate, updateParams]);
+    if (!focusSelectedDay.current) return;
+    focusSelectedDay.current = false;
+    dayHeading.current?.focus();
+  }, [selectedKey]);
 
   useEffect(() => {
     if (actionParam !== 'new') return;
@@ -108,23 +115,27 @@ export function AdminCalendarPage() {
   }, [actionParam, dateParam, searchParams, setSearchParams, today]);
 
   const eventsQuery = useQuery({
-    queryKey: ['admin', 'events', tenantSlug, rangeStart, rangeEnd],
-    queryFn: ({ signal }) => getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd, signal),
+    queryKey: ['admin', 'events', tenantSlug, monthStart, monthEnd],
+    queryFn: ({ signal }) => getAdminTenantEvents(tenantSlug, monthStart, monthEnd, signal),
     enabled: Boolean(tenantSlug),
-    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === tenantSlug ? previous : undefined,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === tenantSlug ? previous : undefined,
   });
+
   const churchesQuery = useQuery({
     queryKey: ['churches', tenantSlug],
     queryFn: () => getTenantChurches(tenantSlug),
     enabled: Boolean(tenantSlug),
     retry: false,
   });
+
   const refreshEvents = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['admin', 'events', tenantSlug] }),
       queryClient.invalidateQueries({ queryKey: ['events', tenantSlug] }),
     ]);
   }, [queryClient, tenantSlug]);
+
   const createMutation = useMutation({
     mutationFn: (input: CreateEventRequest) => createEvent(tenantSlug, input),
     onSuccess: refreshEvents,
@@ -139,12 +150,10 @@ export function AdminCalendarPage() {
     onSuccess: refreshEvents,
   });
 
-  // Referência estável: evita reiniciar o formulário aberto a cada renderização.
   const churches = useMemo(() => churchesQuery.data ?? [], [churchesQuery.data]);
   const churchesStatus = churchesQuery.isLoading ? 'loading' : churchesQuery.isError ? 'error' : 'ready';
   const resetCreate = createMutation.reset;
   const resetUpdate = updateMutation.reset;
-  // Cada abertura do formulário começa sem o erro da tentativa anterior.
   useEffect(() => {
     if (!editor) return;
     resetCreate();
@@ -156,87 +165,103 @@ export function AdminCalendarPage() {
   const [requestedEventMissing, setRequestedEventMissing] = useState(false);
   useEffect(() => {
     if (!requestedEvent || !eventsQuery.isSuccess || eventsQuery.isPlaceholderData) return;
-    const match = events.find(event => event.occurrenceId === requestedEvent);
+    const match = events.find((event) => event.occurrenceId === requestedEvent);
     setRequestedEventMissing(!match);
     if (match) setEditor({ kind: 'edit', event: match });
     const next = new URLSearchParams(searchParams);
     next.delete('event');
     setSearchParams(next, { replace: true });
   }, [requestedEvent, events, eventsQuery.isSuccess, eventsQuery.isPlaceholderData, searchParams, setSearchParams]);
-  const weekStartKey = toDateKey(weekDays[0]);
-  const weekEndKey = toDateKey(weekDays[6]);
-  // Cada modo recorta o mesmo conjunto carregado: semana, mês (só dias do mês) ou grade do mês.
-  const scopeEvents = useMemo(() => events.filter(event => {
-    const key = toDateKey(new Date(event.start));
-    if (view === 'week') return key >= weekStartKey && key <= weekEndKey;
-    if (view === 'list') return key.startsWith(monthKey);
-    return true;
-  }), [events, view, weekStartKey, weekEndKey, monthKey]);
-  const filteredEvents = useMemo(
-    () =>
-      scopeEvents.filter((event) => {
-        const matchesType = typeFilter === 'all' || event.type === typeFilter;
-        const term = search.trim().toLocaleLowerCase('pt-BR');
-        const matchesSearch =
-          !term ||
-          [event.title, event.location, event.description].some((value) =>
-            value?.toLocaleLowerCase('pt-BR').includes(term),
-          );
-        return matchesType && matchesSearch;
-      }),
-    [search, scopeEvents, typeFilter],
+
+  const selectedEvents = useMemo(
+    () => getPublicEventsForDate(events, selectedKey),
+    [events, selectedKey],
   );
+  const types = [...new Set(selectedEvents.map((event) => event.type))].filter((type) =>
+    Object.hasOwn(publicEventTypeLabels, type),
+  );
+  const locations = [
+    ...new Set(selectedEvents.map((event) => event.location?.trim() ?? '').filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const selectedType = filters.date === selectedKey ? types.find((type) => type === filters.type) ?? '' : '';
+  const selectedLocation =
+    filters.date === selectedKey && locations.includes(filters.location) ? filters.location : '';
+  const filtered = Boolean(selectedType || selectedLocation);
+  const visibleEvents = filtered
+    ? selectedEvents.filter(
+        (event) =>
+          (!selectedType || event.type === selectedType) &&
+          (!selectedLocation || (event.location?.trim() ?? '') === selectedLocation),
+      )
+    : selectedEvents;
+
+  const dayFinished =
+    selectedEvents.length > 0 && selectedEvents.every((event) => hasEventFinished(event, now));
+  const findNextDay =
+    eventsQuery.isSuccess && !eventsQuery.isPlaceholderData && (dayFinished || selectedEvents.length === 0);
+  const dayAfterSelection = shiftDateKey(selectedKey, 1);
+  const nextStart = dayAfterSelection < todayKey ? todayKey : dayAfterSelection;
+  const nextEnd = shiftDateKey(nextStart, 29);
+  const nextEvents = useQuery({
+    queryKey: ['admin', 'events', tenantSlug, nextStart, nextEnd],
+    queryFn: ({ signal }) => getAdminTenantEvents(tenantSlug, nextStart, nextEnd, signal),
+    enabled: Boolean(tenantSlug) && findNextDay,
+    retry: false,
+  });
+  const nextKey =
+    findNextDay && nextEvents.isSuccess
+      ? nextEvents.data.reduce<string | null>((earliest, event) => {
+          const key = getPublicEventDate(event.start);
+          return key && key >= nextStart && key <= nextEnd && !hasEventFinished(event, now) && (!earliest || key < earliest)
+            ? key
+            : earliest;
+        }, null)
+      : null;
+  const nextDate = parseDateKey(nextKey);
+
+  const loadingDay = eventsQuery.isLoading || eventsQuery.isPlaceholderData;
+  const daySummary = loadingDay
+    ? 'Carregando eventos…'
+    : eventsQuery.isError
+      ? 'Programação indisponível'
+      : filtered
+        ? `${visibleEvents.length} de ${selectedEvents.length} eventos`
+        : dayFinished
+          ? 'Programação encerrada'
+          : selectedEvents.length === 0
+            ? 'Nenhum evento'
+            : `${selectedEvents.length} ${selectedEvents.length === 1 ? 'evento' : 'eventos'}`;
+
+  const canFilter =
+    eventsQuery.isSuccess && !eventsQuery.isPlaceholderData && (types.length > 1 || locations.length > 1);
+
   const selectDate = (date: Date) => {
-    requestedDateKey.current = toDateKey(date);
-    setDateNavigation((request) => request + 1);
-    updateParams({ date: toDateKey(date) });
-  };
-  const selectedDateKey = toDateKey(selectedDate);
-  useEffect(() => {
-    // Navigate only after an explicit date choice and after the requested period has loaded.
-    // Refetches, edits and filters must not move the person's reading position.
-    if (!dateNavigation || handledDateNavigation.current === dateNavigation || requestedDateKey.current !== selectedDateKey || eventsQuery.isFetching || monthSheetOpen) return;
-    // Só a lista rola até a data; nos outros modos o pedido é dado como atendido,
-    // para não rolar de surpresa quando a pessoa trocar para a lista depois.
-    if (view !== 'list') { handledDateNavigation.current = dateNavigation; return; }
-    const frame = requestAnimationFrame(() => {
-      // A lista só tem dias com evento: vai ao grupo da data ou ao próximo que existir.
-      const groups = Array.from(programRef.current?.querySelectorAll<HTMLElement>('[data-program-date]') ?? []);
-      const target = groups.find(group => (group.dataset.programDate ?? '') >= selectedDateKey) ?? groups.at(-1) ?? programRef.current;
-      if (!target) return;
-      target.scrollIntoView?.({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-      handledDateNavigation.current = dateNavigation;
+    setCalendarCursor(null);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('date', toDateKey(date));
+      return next;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [dateNavigation, selectedDateKey, eventsQuery.isFetching, monthSheetOpen, view]);
-  const openCreate = () => setEditor({ kind: 'create', date: selectedDate });
+  };
+
   const openCreateFromToolbar = () => {
     restoreCreateFocusRef.current = true;
-    openCreate();
+    setEditor({ kind: 'create', date: selectedDate });
   };
   const openDuplicate = (event: CalendarEvent) =>
     setEditor({ kind: 'create', date: new Date(event.start), source: event });
-  // Ações de evento compartilhadas pelos três modos: o fluxo de edição e exclusão é um só.
   const editEvent = (event: CalendarEvent) => setEditor({ kind: 'edit', event });
-  const requestDelete = (event: CalendarEvent) => { deleteMutation.reset(); setDeleteCandidate(event); };
+  const requestDelete = (event: CalendarEvent) => {
+    deleteMutation.reset();
+    setDeleteCandidate(event);
+  };
+  const clearFilters = () => {
+    setFilters({ date: selectedKey, type: '', location: '' });
+    filterTrigger.current?.focus();
+  };
+
   const mutationError = createMutation.error ?? updateMutation.error;
   const formError = useMemo(() => toEventFormError(mutationError), [mutationError]);
-  const isFiltered = Boolean(search.trim()) || typeFilter !== 'all';
-  const clearFilters = () => {
-    setSearch('');
-    setTypeFilter('all');
-  };
-  const closeMonthSheet = useCallback(() => setMonthSheetOpen(false), []);
-  const closeFilters = useCallback(() => setFiltersOpen(false), []);
-
-  /** Anterior/próximo respeita o modo: semana anda 7 dias, mês e lista andam um mês. */
-  function changePeriod(amount: number) {
-    const next = view === 'week' ? addDays(selectedDate, amount * 7) : shiftMonth(selectedDate, amount);
-    updateParams({ date: toDateKey(next) });
-  }
-  const setView = (mode: CalendarViewMode) => updateParams({ view: mode });
-  /** Do mês para a semana daquele dia. */
-  const openDayInWeek = (date: Date) => updateParams({ date: toDateKey(date), view: 'week' });
 
   useEffect(() => {
     if (editor || actionParam === 'new' || !restoreCreateFocusRef.current) return;
@@ -253,15 +278,23 @@ export function AdminCalendarPage() {
       } else {
         await updateMutation.mutateAsync({ id: editor.event.sourceId || editor.event.id, input });
       }
+      const createdDate = editor.kind === 'create' ? parseDateKey(input.start.slice(0, 10)) : null;
       await finishDialog();
       setEditor(null);
-      toast.success(editor.kind === 'edit' ? 'Alterações salvas' : editor.source ? 'Evento duplicado' : 'Evento criado', { id, duration: 4000 });
+      if (createdDate && toDateKey(createdDate) !== selectedKey) {
+        selectDate(createdDate);
+      }
+      toast.success(
+        editor.kind === 'edit' ? 'Alterações salvas' : editor.source ? 'Evento duplicado' : 'Evento criado',
+        { id, duration: 2000 },
+      );
     } catch {
       toast.dismiss(id);
     } finally {
       setClosingDialog(false);
     }
   }
+
   async function confirmDelete() {
     if (!deleteCandidate) return;
     const id = toast.loading('Excluindo…');
@@ -270,7 +303,7 @@ export function AdminCalendarPage() {
       await finishDialog();
       setDeleteCandidate(null);
       setEditor(null);
-      toast.success('Evento excluído', { id, description: deleteCandidate.title, duration: 4000 });
+      toast.success('Evento excluído', { id, description: deleteCandidate.title, duration: 2000 });
     } catch {
       toast.dismiss(id);
     } finally {
@@ -281,144 +314,224 @@ export function AdminCalendarPage() {
   async function finishDialog() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setClosingDialog(true);
-    const panels = dialogContainerRef.current?.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? [];
-    await Promise.all(Array.from(panels, async (panel) => {
-      if (!panel.animate) return;
-      const animation = panel.animate(
-        [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(16px)' }],
-        { duration: 180, easing: 'ease-in', fill: 'forwards' },
-      );
-      const backdrop = panel.parentElement?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
-      await Promise.all([animation.finished.catch(() => {}), backdrop?.finished.catch(() => {})]);
-    }));
+    const panels =
+      dialogContainerRef.current?.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? [];
+    await Promise.all(
+      Array.from(panels, async (panel) => {
+        if (!panel.animate) return;
+        const animation = panel.animate(
+          [
+            { opacity: 1, transform: 'translateY(0)' },
+            { opacity: 0, transform: 'translateY(12px)' },
+          ],
+          { duration: 100, easing: 'ease-in', fill: 'forwards' },
+        );
+        const backdrop = panel.parentElement?.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 100,
+          fill: 'forwards',
+        });
+        await Promise.all([animation.finished.catch(() => {}), backdrop?.finished.catch(() => {})]);
+      }),
+    );
   }
+
+  const isTodaySelected = isSameDay(selectedDate, today);
 
   return (
     <AdminPage
       className="agenda-page bg-canvas max-w-full overflow-x-clip"
-      header={
-        <AdminPageHeader
-          title="Agenda"
-          description="Gerencie missas, encontros e celebrações publicadas no site."
-          publicHref={publicParishPath('calendar', tenantSlug)}
-          publicLabel="Ver agenda pública"
-          publicShortLabel="Ver no site"
-          primaryAction={{
-            kind: 'create',
-            label: 'Novo evento',
-            showMobileLabel: true,
-            icon: Plus,
-            onClick: openCreateFromToolbar,
-            buttonRef: createButtonRef,
-            mobileHidden: Boolean(editor || deleteCandidate || monthSheetOpen || filtersOpen),
-          }}
-        />
-      }
+      header={<AdminSectionTabs compact />}
     >
-      <AdminPageContent width="wide" className="agenda-page-content max-w-none gap-0 px-4 pb-8 pt-3 md:px-6 md:pt-4 xl:px-8">
-        <section aria-labelledby="admin-agenda-period" className="agenda-work-area mx-auto w-full max-w-300 min-w-0">
-          {requestedEventMissing ? <p role="status" className="my-3 text-sm text-warning">Este compromisso não está mais disponível. Confira a programação abaixo.</p> : null}
-          {offline ? <p role="status" className="agenda-offline-notice mb-6 border-b border-line py-3 text-base leading-6 text-accent-ink">Você está sem conexão. A programação já carregada continua disponível. Reconecte-se para salvar alterações.</p> : null}
-          <AdminCalendarNavigator
-            view={view}
-            onViewChange={setView}
-            selectedDate={selectedDate}
-            onToday={() => selectDate(today)}
-            onChangePeriod={changePeriod}
-            onOpenMonth={() => setMonthSheetOpen(true)}
-          />
-          {/* Só a lista tem o minicalendário ao lado; mês e semana usam a largura toda. */}
-          <div className={`agenda-content-columns mt-4 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
-          <div className="agenda-program-column min-w-0">
-          <AdminEventFilters
-            inline
-            onOpen={() => setFiltersOpen(true)}
-            scope={view === 'week' ? 'week' : 'month'}
-            search={search}
-            type={typeFilter}
-            mobileOpen={filtersOpen}
-            isFiltered={isFiltered}
-            onSearchChange={setSearch}
-            onTypeChange={setTypeFilter}
-            onClear={clearFilters}
-            onCloseMobile={closeFilters}
-            resultCount={filteredEvents.length}
-          />
-          {isFiltered ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-3" aria-label="Filtros ativos">
-            {!eventsQuery.isLoading && !eventsQuery.isError ? <p role="status" className="m-0 text-sm text-muted">{filteredEvents.length} de {scopeEvents.length} eventos</p> : null}
-            {typeFilter !== 'all' ? <button type="button" onClick={() => setTypeFilter('all')} aria-label="Remover filtro de tipo" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted hover:bg-selection/35">{eventTypeOptions.find(([value]) => value === typeFilter)?.[1]}<X size={15} aria-hidden="true" /></button> : null}
-            {search.trim() ? <button type="button" onClick={() => setSearch('')} aria-label="Remover filtro de busca" className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted hover:bg-selection/35"><span className="min-w-0 break-words [overflow-wrap:anywhere]">Busca: “{search.trim()}”</span><X size={15} className="shrink-0" aria-hidden="true" /></button> : null}
-          </div> : null}
-          <section ref={programRef} className="min-w-0 scroll-mt-4" aria-label={view === 'week' ? 'Eventos da semana' : 'Eventos do mês'}>
-            {eventsQuery.isLoading ? <AdminEventListSkeleton /> : eventsQuery.isError ? (
-              <div role="alert" className="agenda-load-error px-4 py-12 text-center [&_h3]:m-0 [&_h3]:text-lg [&_h3]:font-bold [&_p]:mb-0 [&_p]:mt-2 [&_p]:text-base [&_p]:text-muted"><h3>Não foi possível carregar a agenda</h3><p>Verifique sua conexão e tente novamente.</p><button type="button" onClick={() => eventsQuery.refetch()} className="agenda-empty-action mt-4 min-h-11 rounded-xl border border-line px-4 text-base text-primary hover:bg-selection">Tentar novamente</button></div>
-            ) : view === 'week' ? (
-              <AdminWeekBoard events={filteredEvents} selectedDate={selectedDate} today={today} isFiltered={isFiltered} onSelectDate={selectDate} onEdit={editEvent} />
-            ) : view === 'month' ? (
-              <AdminMonthView
-                events={filteredEvents}
-                selectedDate={selectedDate}
-                today={today}
-                isFiltered={isFiltered}
-                onSelectDay={selectDate}
-                onOpenDay={openDayInWeek}
-                onEdit={editEvent}
-                onDuplicate={openDuplicate}
-                onDelete={requestDelete}
-                onCreate={openCreate}
-                onClearFilters={clearFilters}
-              />
-            ) : (
-              <AdminListView
-                events={filteredEvents}
-                selectedDate={selectedDate}
-                today={today}
-                isFiltered={isFiltered}
-                onEdit={editEvent}
-                onDuplicate={openDuplicate}
-                onDelete={requestDelete}
-                onCreate={openCreate}
-                onClearFilters={clearFilters}
-              />
-            )}
+      <h1 className="sr-only">Agenda</h1>
+      <AdminPageContent
+        width="wide"
+        className="agenda-page-content max-w-none gap-4 px-3 pt-3 pb-20 sm:px-6 sm:pt-5 md:px-6 lg:pb-8 xl:px-8"
+      >
+        {requestedEventMissing ? (
+          <p role="status" className="mx-auto m-0 w-full max-w-6xl text-sm text-warning">
+            Este compromisso não está mais disponível. Confira a programação abaixo.
+          </p>
+        ) : null}
+        {offline ? (
+          <p
+            role="status"
+            className="agenda-offline-notice mx-auto m-0 w-full max-w-6xl border-b border-line pb-3 text-sm leading-6 text-accent-ink"
+          >
+            Você está sem conexão. A programação já carregada continua disponível. Reconecte-se para salvar alterações.
+          </p>
+        ) : null}
+
+        <div className="mx-auto grid w-full max-w-6xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-10">
+          <section className="min-w-0 lg:col-start-2 lg:row-start-1" aria-label="Navegação da agenda">
+            <PublicDatePicker
+              scope="admin"
+              tenantSlug={tenantSlug}
+              today={today}
+              selectedDate={selectedDate}
+              displayedDate={displayedDate}
+              onSelectDate={selectDate}
+              onNavigateDate={(date) => setCalendarCursor({ selectedKey, date })}
+            />
           </section>
-          </div>
-          {view === 'list' ? <aside className="agenda-calendar-aside sticky top-4 hidden min-w-0 border-l border-line/60 pl-5 @4xl/admin:block [&>h2]:m-0 [&>h2]:mb-1 [&>h2]:text-xs [&>h2]:font-semibold [&>h2]:uppercase [&>h2]:tracking-[0.06em] [&>h2]:text-muted" aria-label="Consulta de datas">
-            <h2>Ir para uma data</h2>
-            <Agenda events={events} selectedDate={selectedDate} view="month" onSelectDate={selectDate} selectionTone="blue" plain className="agenda-month-calendar [&>div:first-child]:mb-2 [&>div:first-child]:pb-1 [&_[role=grid]]:bg-transparent [&_[role=gridcell]]:min-h-10 md:[&_[role=gridcell]]:min-h-10 [&_[role=gridcell]]:gap-0.5 [&_[role=gridcell]]:bg-transparent [&_[role=gridcell]>span:first-child]:size-7 [&_[role=gridcell]>span:first-child]:text-sm [&_[role=row]]:gap-0 [&>div:nth-child(2)]:gap-0 [&>div:nth-child(2)_span]:py-1 [&>div:nth-child(2)_span]:text-xs [&>div:nth-child(2)_span]:font-medium [&>div:nth-child(2)_span]:tracking-normal [&>div:nth-child(2)_span]:normal-case [&>div:first-child_strong]:text-sm [&>div:first-child_strong]:font-semibold" />
-          </aside> : null}
-          </div>
-        </section>
+
+          <section className="grid min-w-0 gap-2 lg:col-start-1 lg:row-start-1" aria-labelledby="selected-date-title">
+            <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 sm:pb-1">
+              <h2
+                ref={dayHeading}
+                id="selected-date-title"
+                tabIndex={-1}
+                className="col-span-2 m-0 scroll-mt-5 min-[440px]:col-span-1 font-display text-[1.375rem] font-medium leading-tight text-ink [overflow-wrap:anywhere] sm:text-3xl"
+              >
+                {formatSelectedDate(selectedDate)}
+              </h2>
+              <p className="col-start-1 row-start-2 m-0 text-sm leading-6 text-muted" aria-live="polite">
+                {(isTodaySelected ? 'Hoje · ' : '') + daySummary}
+              </p>
+              <div className="col-start-2 row-start-2 flex items-center gap-2 justify-self-end min-[440px]:row-span-2 min-[440px]:row-start-1">
+                {canFilter ? (
+                  <button
+                    ref={filterTrigger}
+                    type="button"
+                    aria-expanded={filtersOpen}
+                    aria-controls="agenda-filters"
+                    onClick={() => setFiltersOpen((open) => !open)}
+                    className={`${buttonClasses.ghost.md} px-2.5 ${filtered ? 'bg-selection' : ''}`}
+                  >
+                    <SlidersHorizontal size={16} aria-hidden="true" />
+                    {filtered ? 'Filtros ativos' : 'Filtrar'}
+                  </button>
+                ) : null}
+                <AdminCreateAction
+                  label="Novo evento"
+                  showMobileLabel
+                  onClick={openCreateFromToolbar}
+                  buttonRef={createButtonRef}
+                  mobileHidden={Boolean(editor || deleteCandidate)}
+                />
+              </div>
+            </header>
+
+            <div
+              id="agenda-filters"
+              hidden={!filtersOpen || !canFilter}
+              className="grid min-w-0 gap-2 sm:grid-cols-2"
+            >
+              {types.length > 1 ? (
+                <label className="min-w-0 text-sm font-semibold">
+                  Tipo de evento
+                  <select
+                    className={`${fieldClasses.md} mt-1`}
+                    value={selectedType}
+                    onChange={(event) =>
+                      setFilters({ date: selectedKey, type: event.target.value, location: selectedLocation })
+                    }
+                  >
+                    <option value="">Todos os tipos</option>
+                    {types.map((type) => (
+                      <option key={type} value={type}>
+                        {publicEventTypeLabels[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {locations.length > 1 ? (
+                <label className="min-w-0 text-sm font-semibold">
+                  Local
+                  <select
+                    className={`${fieldClasses.md} mt-1`}
+                    value={selectedLocation}
+                    onChange={(event) =>
+                      setFilters({ date: selectedKey, type: selectedType, location: event.target.value })
+                    }
+                  >
+                    <option value="">Todos os locais</option>
+                    {locations.map((location) => (
+                      <option key={location} value={location}>
+                        {location}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+
+            <div aria-busy={eventsQuery.isFetching}>
+              {loadingDay ? (
+                <EventListSkeleton />
+              ) : eventsQuery.isError ? (
+                <ErrorState
+                  title="Não foi possível carregar a agenda"
+                  description="Verifique sua conexão e tente novamente."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => void eventsQuery.refetch()}
+                      className="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary-hover"
+                    >
+                      Tentar novamente
+                    </button>
+                  }
+                />
+              ) : (
+                <AdminEventList
+                  events={visibleEvents}
+                  now={now}
+                  dayFinished={dayFinished}
+                  isFiltered={filtered}
+                  emptyScope="day"
+                  onEdit={editEvent}
+                  onDuplicate={openDuplicate}
+                  onDelete={requestDelete}
+                  onCreate={openCreateFromToolbar}
+                  onClearFilters={clearFilters}
+                />
+              )}
+            </div>
+
+            {nextDate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  focusSelectedDay.current = true;
+                  selectDate(nextDate);
+                }}
+                className="flex min-h-11 w-fit items-center gap-3 rounded-lg px-2 py-1 text-left text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <span>
+                  Próxima data com eventos{' '}
+                  <span className="block text-sm font-medium text-muted">{formatSelectedDate(nextDate)}</span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" className="shrink-0" />
+              </button>
+            ) : null}
+          </section>
+        </div>
       </AdminPageContent>
-      <AdminMonthSheet
-        open={monthSheetOpen}
-        events={events}
-        selectedDate={selectedDate}
-        onSelectDate={selectDate}
-        onToday={() => selectDate(today)}
-        onClose={closeMonthSheet}
-      />
 
       <div ref={dialogContainerRef}>
-      {editor ? <Suspense fallback={<p role="status" className="fixed left-1/2 top-6 z-50 m-0 -translate-x-1/2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink">Carregando formulário…</p>}>
-        <AdminEventFormDialog
-        editor={editor}
-        churches={churches}
-        churchesStatus={churchesStatus}
-        pending={createMutation.isPending || updateMutation.isPending || closingDialog}
-        error={formError}
-        onClose={() => setEditor(null)}
-        onSubmit={saveEvent}
-        onDelete={() => { deleteMutation.reset(); if (editor?.kind === 'edit') setDeleteCandidate(editor.event); }}
+        {editor ? (
+          <AdminEventFormDialog
+            editor={editor}
+            churches={churches}
+            churchesStatus={churchesStatus}
+            pending={createMutation.isPending || updateMutation.isPending || closingDialog}
+            error={formError}
+            onClose={() => setEditor(null)}
+            onSubmit={saveEvent}
+            onDelete={() => {
+              deleteMutation.reset();
+              if (editor?.kind === 'edit') setDeleteCandidate(editor.event);
+            }}
+          />
+        ) : null}
+        <DeleteEventDialog
+          event={deleteCandidate}
+          pending={deleteMutation.isPending || closingDialog}
+          error={deleteMutation.isError}
+          onCancel={() => setDeleteCandidate(null)}
+          onConfirm={() => void confirmDelete()}
         />
-      </Suspense> : null}
-      <DeleteEventDialog
-        event={deleteCandidate}
-        pending={deleteMutation.isPending || closingDialog}
-        error={deleteMutation.isError}
-        onCancel={() => setDeleteCandidate(null)}
-        onConfirm={() => void confirmDelete()}
-      />
       </div>
     </AdminPage>
   );

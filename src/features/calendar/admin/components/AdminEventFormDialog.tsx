@@ -1,12 +1,26 @@
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock3, Info, LoaderCircle, MapPin, Repeat2, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Church,
+  ClipboardList,
+  Flame,
+  Heart,
+  LoaderCircle,
+  MapPin,
+  Sparkles,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { type FormEvent, type MouseEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PublicChurch } from "../../../../shared/api/churches";
 import type { CalendarEvent, CreateEventRequest, EventType, RepeatOption } from "../../../../shared/api/events";
-import { classNames } from "../../../../shared/lib/classNames";
 import { IconButton } from "../../../../shared/components/IconButton";
+import { classNames } from "../../../../shared/lib/classNames";
+import { buttonClasses } from "../../../../shared/styles/controls";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "../../../admin/AdminFormStyles";
-import { buttonClasses, fieldClasses } from "../../../../shared/styles/controls";
 import { AdminNotice } from "../../../admin/AdminNotice";
 import { DiscardChangesDialog, UnsavedChanges } from "../../../admin/UnsavedChanges";
 
@@ -24,6 +38,9 @@ type Values = {
   repeatWeekdays: number[];
 };
 
+type FieldKey = "title" | "description" | "location" | "date" | "startTime" | "endTime" | "repeatUntil" | "repeatWeekdays";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
 export type EventEditor =
   | { kind: "create"; date: Date; source?: CalendarEvent }
   | { kind: "edit"; event: CalendarEvent };
@@ -33,17 +50,23 @@ export type EventFormError = { message: string; fields?: Record<string, string[]
 
 export type ChurchesStatus = "loading" | "error" | "ready";
 
-const typeOptions: Array<[EventType, string]> = [
-  ["missa", "Missa"],
-  ["novena", "Novena"],
-  ["reuniao", "Reunião"],
-  ["encontro", "Encontro"],
-  ["adoracao", "Adoração"],
-  ["movimento", "Movimento"],
-  ["outro", "Outro"],
-];
+const typeOptions = [
+  { value: "missa" as EventType, label: "Missa", icon: Church, placeholder: "Ex.: Santa Missa" },
+  { value: "adoracao" as EventType, label: "Adoração", icon: Heart, placeholder: "Ex.: Adoração ao Santíssimo" },
+  { value: "novena" as EventType, label: "Novena", icon: Flame, placeholder: "Ex.: Novena de São José" },
+  { value: "encontro" as EventType, label: "Encontro", icon: Users, placeholder: "Ex.: Terço dos Homens" },
+  { value: "reuniao" as EventType, label: "Reunião", icon: ClipboardList, placeholder: "Ex.: Reunião pastoral" },
+  { value: "movimento" as EventType, label: "Movimento", icon: Sparkles, placeholder: "Ex.: Grupo de Oração" },
+  { value: "outro" as EventType, label: "Outro", icon: CalendarDays, placeholder: "Ex.: Evento da comunidade" },
+] as const;
 
-// Ordem de exibição começando na segunda, como o restante da agenda administrativa.
+const durationPresets = [
+  { label: "45 min", minutes: 45 },
+  { label: "1h", minutes: 60 },
+  { label: "1h30", minutes: 90 },
+  { label: "Sem término", minutes: null },
+] as const;
+
 const weekdayOptions: Array<{ value: number; short: string; long: string; plural: string }> = [
   { value: 1, short: "Seg", long: "segunda-feira", plural: "segundas" },
   { value: 2, short: "Ter", long: "terça-feira", plural: "terças" },
@@ -55,7 +78,7 @@ const weekdayOptions: Array<{ value: number; short: string; long: string; plural
 ];
 
 /** Campos da API mapeados para os campos do formulário. */
-const serverFieldMap: Record<string, keyof Values> = {
+const serverFieldMap: Record<string, FieldKey> = {
   title: "title",
   start: "startTime",
   end: "endTime",
@@ -100,6 +123,48 @@ function defaults(editor: EventEditor, churches: PublicChurch[]): Values {
   };
 }
 
+function areValuesEqual(a: Values, b: Values) {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.location === b.location &&
+    a.locationChoice === b.locationChoice &&
+    a.date === b.date &&
+    a.startTime === b.startTime &&
+    a.endTime === b.endTime &&
+    a.type === b.type &&
+    a.repeat === b.repeat &&
+    a.repeatUntil === b.repeatUntil &&
+    JSON.stringify([...a.repeatWeekdays].sort()) === JSON.stringify([...b.repeatWeekdays].sort())
+  );
+}
+
+function validateStepOneFields(values: Values): FieldErrors {
+  const next: FieldErrors = {};
+  if (!values.title.trim()) next.title = "Informe o título do evento.";
+  else if (values.title.trim().length < 3) next.title = "Use pelo menos 3 caracteres.";
+  if (!values.date) next.date = "Informe a data.";
+  if (!values.startTime) next.startTime = "Informe o início.";
+  if (values.endTime && values.startTime && values.endTime <= values.startTime) {
+    next.endTime = "Deve ser após o início.";
+  }
+  return next;
+}
+
+function validateStepTwoFields(values: Values): FieldErrors {
+  const next: FieldErrors = {};
+  if (values.locationChoice === "__other" && !values.location.trim()) {
+    next.location = "Informe o local.";
+  }
+  if (values.repeat === "weekly" && values.repeatWeekdays.length === 0) {
+    next.repeatWeekdays = "Escolha pelo menos um dia.";
+  }
+  if (values.repeat !== "none" && (!values.repeatUntil || values.repeatUntil < values.date)) {
+    next.repeatUntil = "Escolha uma data igual ou posterior ao evento.";
+  }
+  return next;
+}
+
 export function AdminEventFormDialog({
   editor,
   churches,
@@ -122,83 +187,77 @@ export function AdminEventFormDialog({
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const customLocationRef = useRef<HTMLInputElement>(null);
   const requestCloseRef = useRef<() => void>(() => undefined);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const lastEditorRef = useRef<EventEditor | null>(null);
   const previousStartRef = useRef("");
+  const typeGroupName = useId();
+
+  const [initialValues, setInitialValues] = useState<Values>(() =>
+    editor ? defaults(editor, churches) : defaults({ kind: "create", date: new Date() }, []),
+  );
+  const [values, setValues] = useState<Values>(initialValues);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [weekdaysTouched, setWeekdaysTouched] = useState(false);
+  const [locationTouched, setLocationTouched] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    control,
-    setValue,
-    setError,
-    setFocus,
-    getValues,
-    formState: { errors, isDirty, dirtyFields },
-  } = useForm<Values>();
-  const values = watch();
-  const repeat = values.repeat;
-  const locationChoice = values.locationChoice;
+  const [createStep, setCreateStep] = useState<"details" | "schedule">("details");
+
+  const isDirty = useMemo(() => !areValuesEqual(values, initialValues), [values, initialValues]);
   requestCloseRef.current = () => {
     if (pendingRef.current) return;
     if (isDirty) setDiscardOpen(true);
     else onClose();
   };
 
-  // Reinicia o formulário somente ao abrir um novo editor. Quando a lista de igrejas
-  // chega depois, atualiza os valores padrão sem apagar o que já foi digitado.
   useEffect(() => {
     if (!editor) {
       lastEditorRef.current = null;
       return;
     }
-    const initial = defaults(editor, churches);
+    const nextInitial = defaults(editor, churches);
     if (lastEditorRef.current !== editor) {
       lastEditorRef.current = editor;
-      reset(initial);
-      previousStartRef.current = initial.startTime;
-      setDetailsOpen(Boolean(initial.description));
+      setInitialValues(nextInitial);
+      setValues(nextInitial);
+      setErrors({});
+      setWeekdaysTouched(false);
+      setLocationTouched(false);
+      previousStartRef.current = nextInitial.startTime;
+      setDetailsOpen(Boolean(nextInitial.description));
+      setCreateStep("details");
     } else {
-      reset(initial, { keepDirtyValues: true });
+      setInitialValues(nextInitial);
+      if (!locationTouched) {
+        setValues((current) => ({ ...current, locationChoice: nextInitial.locationChoice }));
+      }
     }
-  }, [churches, editor, reset]);
+  }, [churches, editor, locationTouched]);
 
-  // Ao mudar a data, um único dia da semana ainda não escolhido manualmente
-  // acompanha a nova data. Séries com vários dias são preservadas.
-  const dateDirty = Boolean(dirtyFields.date);
-  const weekdaysDirty = Array.isArray(dirtyFields.repeatWeekdays)
-    ? dirtyFields.repeatWeekdays.some(Boolean)
-    : Boolean(dirtyFields.repeatWeekdays);
-  useEffect(() => {
-    if (!editor || !values.date || !dateDirty || weekdaysDirty) return;
-    const current = getValues("repeatWeekdays") ?? [];
-    const next = weekdayOf(values.date);
-    if (current.length <= 1 && current[0] !== next) setValue("repeatWeekdays", [next]);
-  }, [dateDirty, editor, getValues, setValue, values.date, weekdaysDirty]);
-
-  // Erros de validação do servidor aparecem junto aos campos correspondentes.
   useEffect(() => {
     if (!error?.fields || pending) return;
     if (error.fields.description?.length) setDetailsOpen(true);
+    if (["title", "start", "end"].some((key) => error.fields?.[key]?.length)) setCreateStep("details");
+    const mapped: FieldErrors = {};
     for (const [field, messages] of Object.entries(error.fields)) {
       const target = serverFieldMap[field];
-      if (target && messages.length) setError(target, { type: "server", message: messages[0] });
+      if (target && messages.length) mapped[target] = messages[0];
     }
-    const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus());
+    setErrors((current) => ({ ...current, ...mapped }));
+    const frame = requestAnimationFrame(() =>
+      contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus(),
+    );
     return () => cancelAnimationFrame(frame);
-  }, [error, pending, setError]);
+  }, [error, pending]);
 
   useEffect(() => {
     if (!editor) return;
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    // No mobile, focus the close control instead of opening the virtual keyboard.
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
     const timer = window.setTimeout(() => {
       if (contentRef.current) contentRef.current.scrollTop = 0;
@@ -220,7 +279,7 @@ export function AdminEventFormDialog({
         panelRef.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
         ) ?? [],
-      );
+      ).filter((element) => !element.closest("[hidden]"));
       const first = focusable[0];
       const last = focusable.at(-1);
       if (!first || !last) return;
@@ -243,52 +302,140 @@ export function AdminEventFormDialog({
 
   if (!editor) return null;
 
-  const submit = handleSubmit(async (formValues) => {
-    const selectedDate = new Date(`${formValues.date}T12:00:00`);
+  const isDuplicate = editor.kind === "create" && Boolean(editor.source);
+  const isGuidedCreate = editor.kind === "create" && !editor.source;
+  const isSeriesEdit = editor.kind === "edit" && editor.event.repeat !== "none";
+  const unchangedEdit = editor.kind === "edit" && !isDirty;
+  const showStepOne = !isGuidedCreate || createStep === "details";
+  const showStepTwo = !isGuidedCreate || createStep === "schedule";
+
+  function clearError(key: FieldKey) {
+    setErrors((current) => {
+      if (!current[key]) return current;
+      const copy = { ...current };
+      delete copy[key];
+      return copy;
+    });
+  }
+
+  function focusFirstInvalid() {
+    requestAnimationFrame(() =>
+      contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus(),
+    );
+  }
+
+  function advanceStep() {
+    const stepErrors = validateStepOneFields(values);
+    if (Object.keys(stepErrors).length > 0) {
+      setErrors((current) => ({ ...current, ...stepErrors }));
+      focusFirstInvalid();
+      return;
+    }
+    setCreateStep("schedule");
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }
+
+  function handleContinueClick(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    advanceStep();
+  }
+
+  async function submitForm() {
+    const allErrors = { ...validateStepOneFields(values), ...validateStepTwoFields(values) };
+    if (Object.keys(allErrors).length > 0) {
+      setErrors(allErrors);
+      if (allErrors.title || allErrors.date || allErrors.startTime || allErrors.endTime) {
+        setCreateStep("details");
+      }
+      focusFirstInvalid();
+      return;
+    }
+
+    const selectedDate = new Date(`${values.date}T12:00:00`);
     const location =
-      formValues.locationChoice === "__other"
-        ? formValues.location.trim()
-        : formValues.locationChoice.trim();
+      values.locationChoice === "__other"
+        ? values.location.trim()
+        : values.locationChoice.trim();
     await onSubmit({
-      title: formValues.title.trim(),
-      description: formValues.description.trim() || undefined,
+      title: values.title.trim(),
+      description: values.description.trim() || undefined,
       location: location || undefined,
-      start: `${formValues.date}T${formValues.startTime}:00`,
-      end: formValues.endTime ? `${formValues.date}T${formValues.endTime}:00` : undefined,
-      type: formValues.type,
-      repeat: formValues.repeat,
+      start: `${values.date}T${values.startTime}:00`,
+      end: values.endTime ? `${values.date}T${values.endTime}:00` : undefined,
+      type: values.type,
+      repeat: values.repeat,
       repeatUntil:
-        formValues.repeat !== "none" && formValues.repeatUntil
-          ? formValues.repeatUntil
+        values.repeat !== "none" && values.repeatUntil
+          ? values.repeatUntil
           : undefined,
       repeatWeekdays:
-        formValues.repeat === "weekly" ? [...formValues.repeatWeekdays].sort() : undefined,
+        values.repeat === "weekly" ? [...values.repeatWeekdays].sort() : undefined,
       repeatMonthDay:
-        formValues.repeat === "monthly" ? selectedDate.getDate() : undefined,
+        values.repeat === "monthly" ? selectedDate.getDate() : undefined,
     });
-  });
+  }
 
-  // Mantém a duração ao mover o início, quando o término continua no mesmo dia.
-  const startTimeField = register("startTime", {
-    required: "Informe o início.",
-    deps: ["endTime"],
-    onChange: () => {
-      const nextStart = getValues("startTime");
-      const previousStart = previousStartRef.current;
-      previousStartRef.current = nextStart;
-      const end = getValues("endTime");
-      const duration = minutesOf(end) - minutesOf(previousStart);
-      if (!end || !previousStart || !nextStart || duration <= 0) return;
-      const nextEnd = minutesOf(nextStart) + duration;
-      if (nextEnd < 24 * 60) setValue("endTime", timeOf(nextEnd), { shouldDirty: true, shouldValidate: true });
-    },
-  });
+  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    if (isGuidedCreate && createStep === "details") {
+      advanceStep();
+      return;
+    }
+    void submitForm();
+  }
+
+  function handleStartChange(nextStart: string) {
+    const previousStart = previousStartRef.current;
+    previousStartRef.current = nextStart;
+    setValues((current) => {
+      let nextEndTime = current.endTime;
+      const duration = minutesOf(current.endTime) - minutesOf(previousStart);
+      if (current.endTime && previousStart && nextStart && duration > 0) {
+        const nextEnd = minutesOf(nextStart) + duration;
+        if (nextEnd < 24 * 60) nextEndTime = timeOf(nextEnd);
+      }
+      return { ...current, startTime: nextStart, endTime: nextEndTime };
+    });
+    clearError("startTime");
+    clearError("endTime");
+  }
+
+  function handleDateChange(nextDate: string) {
+    setValues((current) => {
+      const nextWeekdays =
+        !weekdaysTouched && nextDate && current.repeatWeekdays.length <= 1
+          ? [weekdayOf(nextDate)]
+          : current.repeatWeekdays;
+      return { ...current, date: nextDate, repeatWeekdays: nextWeekdays };
+    });
+    clearError("date");
+  }
+
+  function applyDurationPreset(presetMinutes: number | null) {
+    if (presetMinutes === null) {
+      setValues((current) => ({ ...current, endTime: "" }));
+      clearError("endTime");
+      return;
+    }
+    const startMinutes = minutesOf(values.startTime);
+    if (Number.isNaN(startMinutes)) return;
+    const nextEnd = startMinutes + presetMinutes;
+    if (nextEnd < 24 * 60) {
+      setValues((current) => ({ ...current, endTime: timeOf(nextEnd) }));
+      clearError("endTime");
+    }
+  }
 
   const fieldClass = fieldClassName;
   const labelClass = labelClassName;
-  const isDuplicate = editor.kind === "create" && Boolean(editor.source);
-  const isSeriesEdit = editor.kind === "edit" && editor.event.repeat !== "none";
-  const unchangedEdit = editor.kind === "edit" && !isDirty;
+  const repeat = values.repeat;
+  const locationChoice = values.locationChoice;
+  const currentTypeOption = typeOptions.find((option) => option.value === values.type) ?? typeOptions[0];
+  const CurrentTypeIcon = currentTypeOption.icon;
+  const currentDurationMinutes =
+    values.startTime && values.endTime ? minutesOf(values.endTime) - minutesOf(values.startTime) : null;
   const durationLabel = formatDuration(values.startTime, values.endTime);
   const recurrenceSummary = describeRecurrence(values);
   const generalError = error
@@ -297,12 +444,17 @@ export function AdminEventFormDialog({
       : error.message || "Não foi possível salvar. Tente novamente."
     : undefined;
 
+  const locationOptions: Array<{ value: string; label: string }> = [
+    { value: "", label: "Local a definir" },
+    ...churches.map((c) => ({ value: c.nome, label: c.nome })),
+    { value: "__other", label: "Outro local..." },
+  ];
+  const selectedLocationOption = locationOptions.find((o) => o.value === locationChoice);
+
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/30 md:items-center md:p-5"
-      onMouseDown={(event) =>
-        event.target === event.currentTarget && requestCloseRef.current()
-      }
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-ink/35 backdrop-blur-[2px] md:items-center md:p-5"
+      onMouseDown={(event) => event.target === event.currentTarget && requestCloseRef.current()}
     >
       <section
         ref={panelRef}
@@ -310,21 +462,25 @@ export function AdminEventFormDialog({
         aria-modal="true"
         aria-labelledby="event-form-title"
         aria-busy={pending}
-        className="admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:h-auto md:max-h-[94dvh] md:max-w-3xl md:rounded-2xl md:pt-0 md:shadow-xl"
+        className="admin-theme flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:h-auto md:max-h-[92dvh] md:max-w-xl md:rounded-2xl md:border md:border-line md:pt-0 md:shadow-2xl"
       >
         <UnsavedChanges dirty={isDirty} />
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 md:px-6 md:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="min-w-0">
-              <h2 id="event-form-title" className="m-0 font-display text-2xl font-medium leading-tight tracking-tight">
-                {editor.kind === "edit"
-                  ? "Editar evento"
-                  : isDuplicate
-                    ? "Duplicar evento"
-                    : "Novo evento"}
-              </h2>
-              <p className="m-0 mt-1 text-sm text-muted">{formatDateLabel(values.date)}</p>
-            </div>
+
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-6 md:py-4">
+          <div className="min-w-0">
+            <h2 id="event-form-title" className="m-0 font-display text-2xl font-medium leading-tight tracking-tight text-ink">
+              {editor.kind === "edit"
+                ? "Editar evento"
+                : isDuplicate
+                  ? "Duplicar evento"
+                  : "Novo evento"}
+            </h2>
+            <p className="m-0 mt-0.5 text-sm text-muted tabular-nums">
+              {formatDateLabel(values.date)}
+              {values.startTime
+                ? ` · ${values.startTime}${values.endTime && values.endTime > values.startTime ? ` às ${values.endTime}` : ""}`
+                : ""}
+            </p>
           </div>
           <IconButton
             ref={closeButtonRef}
@@ -335,316 +491,408 @@ export function AdminEventFormDialog({
           />
         </header>
 
-        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div ref={contentRef} className="min-h-0 flex-1 scroll-pb-24 overflow-y-auto overscroll-contain pb-4">
-            <fieldset disabled={pending} className="m-0 grid min-w-0 content-start border-0 p-0">
-
-            <FormSection title="Informações principais" icon={<Info size={15} />}>
-              <label className={labelClass}>
-                <span id="event-title-label">Título</span>
-                <input
-                  {...register("title", {
-                    required: "Informe o título do evento.",
-                    validate: (value) =>
-                      value.trim().length >= 3 || "Use pelo menos 3 caracteres.",
-                  })}
-                  aria-labelledby="event-title-label"
-                  aria-invalid={Boolean(errors.title)}
-                  aria-describedby={errors.title ? "event-title-error" : undefined}
-                  className={`${fieldClass} text-base font-semibold`}
-                  placeholder="Ex.: Santa Missa"
-                  autoComplete="off"
-                />
-                {errors.title ? <FieldError id="event-title-error">{errors.title.message}</FieldError> : null}
-              </label>
-
-              <label className={labelClass}>
-                Tipo
-                <select {...register("type")} aria-label="Tipo" className={fieldClass}>
-                  {typeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-            </FormSection>
-
-            <FormSection title="Data e horário" icon={<Clock3 size={15} />}>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.25fr_1fr_1fr]">
-                <label className={`${labelClass} col-span-2 sm:col-span-1`}>
-                  <span id="event-date-label">Data</span>
-                  <input
-                    type="date"
-                    {...register("date", { required: "Informe a data." })}
-                    aria-labelledby="event-date-label"
-                    aria-invalid={Boolean(errors.date)}
-                    aria-describedby={errors.date ? "event-date-error" : undefined}
-                    className={fieldClass}
-                  />
-                  {errors.date ? <FieldError id="event-date-error">{errors.date.message}</FieldError> : null}
-                </label>
-                <label className={labelClass}>
-                  <span id="event-start-label">Início</span>
-                  <input
-                    type="time"
-                    {...startTimeField}
-                    aria-labelledby="event-start-label"
-                    aria-invalid={Boolean(errors.startTime)}
-                    aria-describedby={errors.startTime ? "event-start-error" : undefined}
-                    className={fieldClass}
-                  />
-                  {errors.startTime ? <FieldError id="event-start-error">{errors.startTime.message}</FieldError> : null}
-                </label>
-                <label className={labelClass}>
-                  <span id="event-end-label">Término <span className="font-medium text-muted">(opcional)</span></span>
-                  <input
-                    type="time"
-                    {...register("endTime", {
-                      validate: (value, formValues) =>
-                        !value ||
-                        !formValues.startTime ||
-                        value > formValues.startTime ||
-                        "Deve ser após o início.",
-                    })}
-                    aria-labelledby="event-end-label"
-                    aria-invalid={Boolean(errors.endTime)}
-                    aria-describedby={errors.endTime ? "event-end-error" : "event-duration"}
-                    className={fieldClass}
-                  />
-                  {errors.endTime ? (
-                    <FieldError id="event-end-error">{errors.endTime.message}</FieldError>
-                  ) : null}
-                </label>
-              </div>
-              <p id="event-duration" className="m-0 text-sm text-muted" aria-live="polite">
-                {durationLabel}
-              </p>
-            </FormSection>
-
-            <FormSection title="Local" icon={<MapPin size={15} />}>
-              <div>
-                <p className={`${labelClass} mb-1.5`}>Igreja ou espaço</p>
-                <Controller
-                  control={control}
-                  name="locationChoice"
-                  render={({ field }) => {
-                    const locationOptions: Array<{ value: string; label: string }> = [
-                      { value: "", label: "Local a definir" },
-                      ...churches.map((c) => ({ value: c.nome, label: c.nome })),
-                      { value: "__other", label: "Outro local..." },
-                    ];
-                    const selected = locationOptions.find((o) => o.value === field.value);
+        <form onSubmit={handleFormSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div ref={contentRef} className="min-h-0 flex-1 scroll-pb-24 overflow-y-auto overscroll-contain px-4 py-5 md:px-6 md:py-6">
+            <fieldset disabled={pending} className="m-0 grid min-w-0 content-start gap-5 border-0 p-0">
+              {isGuidedCreate ? (
+                <ol aria-label="Etapas do cadastro" className="m-0 flex list-none items-center gap-2 p-0 sm:gap-4">
+                  {[
+                    { id: "details", label: "Identificação e horário" },
+                    { id: "schedule", label: "Local e repetição" },
+                  ].map(({ id, label }, index) => {
+                    const complete = id === "details" && createStep === "schedule";
                     return (
-                      <SelectSheet
-                        label="Igreja ou espaço"
-                        eyebrow="Local do evento"
-                        options={locationOptions}
-                        value={field.value}
-                        onChange={(value) => {
-                          field.onChange(value);
-                          // Focus the custom location only when it was explicitly chosen,
-                          // never merely because an existing event already has one.
-                          if (value === "__other") window.setTimeout(() => setFocus("location"), 0);
-                        }}
-                        placeholder="Local a definir"
-                        displayValue={selected?.label}
-                        status={churchesStatus}
-                        disabled={pending}
-                      />
+                      <li
+                        key={id}
+                        aria-current={createStep === id ? "step" : undefined}
+                        className={`flex min-w-0 items-center gap-2 text-sm font-semibold sm:gap-2.5 ${complete || createStep === id ? "text-primary" : "text-muted"} ${index === 0 ? "flex-1 after:h-px after:flex-1 after:content-['']" : ""} ${complete ? "after:bg-primary/50" : "after:bg-line"}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`grid size-7 shrink-0 place-items-center rounded-full text-xs tabular-nums ${createStep === id ? "bg-primary text-white" : "bg-selection text-primary"}`}
+                        >
+                          {complete ? <Check size={15} /> : index + 1}
+                        </span>
+                        <span className="truncate">{label}</span>
+                        {complete ? <span className="sr-only">Concluída</span> : null}
+                      </li>
                     );
-                  }}
-                />
-                {churchesStatus === "error" ? (
-                  <p className="m-0 mt-1.5 text-sm text-muted">
-                    Não foi possível carregar as igrejas cadastradas. Use “Outro local...” para informar o nome.
-                  </p>
-                ) : null}
-              </div>
-              {locationChoice === "__other" ? (
-                <label className={labelClass}>
-                  <span id="event-location-label">Nome do local</span>
-                  <input
-                    {...register("location", {
-                      validate: (value, formValues) =>
-                        formValues.locationChoice !== "__other" || value.trim()
-                          ? true
-                          : "Informe o local.",
-                    })}
-                    aria-labelledby="event-location-label"
-                    aria-invalid={Boolean(errors.location)}
-                    aria-describedby={errors.location ? "event-location-error" : undefined}
-                    className={fieldClass}
-                    placeholder="Ex.: Salão paroquial"
-                  />
-                  {errors.location ? (
-                    <FieldError id="event-location-error">{errors.location.message}</FieldError>
-                  ) : null}
-                </label>
+                  })}
+                </ol>
               ) : null}
-            </FormSection>
 
-            <FormSection title="Repetição" icon={<Repeat2 size={15} />}>
-              <div
-                className="grid grid-cols-3 gap-2"
-                role="radiogroup"
-                aria-label="Repetição do evento"
-              >
-                {(
-                  [
-                    ["none", "Não repetir"],
-                    ["weekly", "Semanal"],
-                    ["monthly", "Mensal"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <label
-                    key={value}
-                    className={classNames(
-                      "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 py-2.5 text-center text-sm font-bold transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary",
-                      repeat === value
-                        ? "border-focus bg-canvas text-primary-hover"
-                        : "border-control-border bg-surface text-muted hover:border-muted",
-                    )}
-                  >
+              <div hidden={!showStepOne} className="church-registration-step grid gap-5">
+                <section className="grid gap-4">
+                  <h3 className="sr-only">Informações principais</h3>
+                  <label className={labelClass}>
+                    <span id="event-title-label">Título</span>
                     <input
-                      type="radio"
-                      value={value}
-                      {...register("repeat")}
-                      className="sr-only"
+                      value={values.title}
+                      onChange={(event) => {
+                        setValues((current) => ({ ...current, title: event.target.value }));
+                        clearError("title");
+                      }}
+                      aria-labelledby="event-title-label"
+                      aria-invalid={Boolean(errors.title)}
+                      aria-describedby={errors.title ? "event-title-error" : undefined}
+                      className={fieldClass}
+                      placeholder={currentTypeOption.placeholder}
+                      autoComplete="off"
                     />
-                    {label}
+                    {errors.title ? <FieldError id="event-title-error">{errors.title}</FieldError> : null}
                   </label>
-                ))}
+
+                  <fieldset className="m-0 min-w-0 border-0 p-0">
+                    <legend className="mb-2 p-0 text-sm font-semibold text-ink">Categoria</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {typeOptions.map(({ value, label, icon: Icon }) => {
+                        const selected = values.type === value;
+                        return (
+                          <label key={value} className="relative min-w-0 cursor-pointer">
+                            <input
+                              type="radio"
+                              name={typeGroupName}
+                              value={value}
+                              checked={selected}
+                              onChange={() => setValues((current) => ({ ...current, type: value }))}
+                              className="peer sr-only"
+                            />
+                            <span className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition-colors hover:bg-selection/45 peer-checked:border-primary peer-checked:bg-selection peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus motion-reduce:transition-none">
+                              <Icon size={16} aria-hidden="true" className="shrink-0 text-primary" />
+                              <span className="truncate">{label}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </section>
+
+                <section className="grid gap-3 border-t border-line/70 pt-5">
+                  <h3 className="m-0 text-sm font-semibold text-ink">Data e horário</h3>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.25fr_1fr_1fr]">
+                    <label className={`${labelClass} col-span-2 sm:col-span-1`}>
+                      <span id="event-date-label">Data</span>
+                      <input
+                        type="date"
+                        value={values.date}
+                        onChange={(event) => handleDateChange(event.target.value)}
+                        aria-labelledby="event-date-label"
+                        aria-invalid={Boolean(errors.date)}
+                        aria-describedby={errors.date ? "event-date-error" : undefined}
+                        className={`${fieldClass} tabular-nums`}
+                      />
+                      {errors.date ? <FieldError id="event-date-error">{errors.date}</FieldError> : null}
+                    </label>
+                    <label className={labelClass}>
+                      <span id="event-start-label">Início</span>
+                      <input
+                        type="time"
+                        value={values.startTime}
+                        onChange={(event) => handleStartChange(event.target.value)}
+                        aria-labelledby="event-start-label"
+                        aria-invalid={Boolean(errors.startTime)}
+                        aria-describedby={errors.startTime ? "event-start-error" : undefined}
+                        className={`${fieldClass} tabular-nums`}
+                      />
+                      {errors.startTime ? <FieldError id="event-start-error">{errors.startTime}</FieldError> : null}
+                    </label>
+                    <label className={labelClass}>
+                      <span id="event-end-label">
+                        Término <span className="font-normal text-muted">(opcional)</span>
+                      </span>
+                      <input
+                        type="time"
+                        value={values.endTime}
+                        onChange={(event) => {
+                          setValues((current) => ({ ...current, endTime: event.target.value }));
+                          clearError("endTime");
+                        }}
+                        aria-labelledby="event-end-label"
+                        aria-invalid={Boolean(errors.endTime)}
+                        aria-describedby={errors.endTime ? "event-end-error" : "event-duration"}
+                        className={`${fieldClass} tabular-nums`}
+                      />
+                      {errors.endTime ? <FieldError id="event-end-error">{errors.endTime}</FieldError> : null}
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <p id="event-duration" className="m-0 text-xs font-medium text-muted tabular-nums" aria-live="polite">
+                      {durationLabel}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Atalhos de duração">
+                      {durationPresets.map((preset) => {
+                        const active =
+                          preset.minutes === null
+                            ? !values.endTime
+                            : currentDurationMinutes === preset.minutes;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => applyDurationPreset(preset.minutes)}
+                            className={classNames(
+                              "min-h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none",
+                              active
+                                ? "border-primary bg-selection text-primary"
+                                : "border-line bg-surface text-muted hover:bg-selection/45 hover:text-ink",
+                            )}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
               </div>
 
-              {repeat === "weekly" ? (
-                <Controller
-                  control={control}
-                  name="repeatWeekdays"
-                  rules={{
-                    validate: (value) =>
-                      getValues("repeat") !== "weekly" || value.length > 0 || "Escolha pelo menos um dia.",
-                  }}
-                  render={({ field, fieldState }) => (
+              <div hidden={!showStepTwo} className={classNames("church-registration-step grid gap-5", !isGuidedCreate && "border-t border-line/70 pt-5")}>
+                {isGuidedCreate && createStep === "schedule" ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-selection text-primary">
+                        <CurrentTypeIcon size={17} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="m-0 truncate text-sm font-semibold text-ink">{values.title?.trim() || "Novo evento"}</p>
+                        <p className="m-0 mt-0.5 text-xs text-muted tabular-nums">
+                          {currentTypeOption.label} · {formatShortDate(values.date)} · {values.startTime}
+                          {values.endTime ? ` às ${values.endTime}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCreateStep("details")}
+                      className="min-h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
+                    >
+                      Alterar
+                    </button>
+                  </div>
+                ) : null}
+
+                <section className="grid gap-3">
+                  <div>
+                    <p className={`${labelClass} mb-1.5`}>Igreja ou espaço</p>
+                    <SelectSheet
+                      label="Igreja ou espaço"
+                      eyebrow="Escolha uma igreja cadastrada ou outro espaço"
+                      options={locationOptions}
+                      value={locationChoice}
+                      onChange={(value) => {
+                        setLocationTouched(true);
+                        setValues((current) => ({ ...current, locationChoice: value }));
+                        clearError("location");
+                        if (value === "__other") {
+                          window.setTimeout(() => customLocationRef.current?.focus(), 0);
+                        }
+                      }}
+                      placeholder="Local a definir"
+                      displayValue={selectedLocationOption?.label}
+                      status={churchesStatus}
+                      disabled={pending}
+                    />
+                    {churchesStatus === "error" ? (
+                      <p className="m-0 mt-1.5 text-sm text-muted">
+                        Não foi possível carregar as igrejas cadastradas. Use “Outro local...” para informar o nome.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {locationChoice === "__other" ? (
+                    <label className={labelClass}>
+                      <span id="event-location-label">Nome do local</span>
+                      <input
+                        ref={customLocationRef}
+                        value={values.location}
+                        onChange={(event) => {
+                          setValues((current) => ({ ...current, location: event.target.value }));
+                          clearError("location");
+                        }}
+                        aria-labelledby="event-location-label"
+                        aria-invalid={Boolean(errors.location)}
+                        aria-describedby={errors.location ? "event-location-error" : undefined}
+                        className={fieldClass}
+                        placeholder="Ex.: Salão paroquial, Praça da Matriz"
+                      />
+                      {errors.location ? (
+                        <FieldError id="event-location-error">{errors.location}</FieldError>
+                      ) : null}
+                    </label>
+                  ) : null}
+                </section>
+
+                <section className="grid gap-3 border-t border-line/70 pt-5">
+                  <p className="m-0 text-sm font-semibold text-ink">Frequência</p>
+                  <div
+                    className="grid grid-cols-3 gap-2"
+                    role="radiogroup"
+                    aria-label="Repetição do evento"
+                  >
+                    {(
+                      [
+                        ["none", "Não repetir"],
+                        ["weekly", "Semanal"],
+                        ["monthly", "Mensal"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label
+                        key={value}
+                        className={classNames(
+                          "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 py-2 text-center text-sm font-semibold transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus motion-reduce:transition-none",
+                          repeat === value
+                            ? "border-primary bg-selection text-primary"
+                            : "border-line bg-surface text-ink hover:bg-selection/45",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="event-repeat"
+                          value={value}
+                          checked={repeat === value}
+                          onChange={() => setValues((current) => ({ ...current, repeat: value }))}
+                          className="sr-only"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+
+                  {repeat === "weekly" ? (
                     <fieldset
                       className="m-0 min-w-0 border-0 p-0"
-                      aria-describedby={fieldState.error ? "event-weekdays-error" : undefined}
+                      aria-describedby={errors.repeatWeekdays ? "event-weekdays-error" : undefined}
                     >
                       <legend className={`${labelClass} mb-2`}>Dias da semana</legend>
                       <div className="grid grid-cols-7 gap-1.5">
-                        {weekdayOptions.map((day, index) => {
-                          const checked = field.value?.includes(day.value) ?? false;
+                        {weekdayOptions.map((day) => {
+                          const checked = values.repeatWeekdays.includes(day.value);
                           return (
                             <label
                               key={day.value}
                               className={classNames(
-                                "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-bold transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary",
+                                "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus motion-reduce:transition-none",
                                 checked
-                                  ? "border-focus bg-canvas text-primary-hover"
-                                  : "border-control-border bg-surface text-muted hover:border-muted",
+                                  ? "border-primary bg-selection text-primary"
+                                  : "border-line bg-surface text-ink hover:bg-selection/45",
                               )}
                             >
                               <input
                                 type="checkbox"
-                                ref={index === 0 ? field.ref : undefined}
                                 className="sr-only"
                                 checked={checked}
+                                aria-invalid={Boolean(errors.repeatWeekdays) || undefined}
                                 aria-label={day.long}
                                 onChange={(event) => {
-                                  const current = field.value ?? [];
-                                  field.onChange(
-                                    event.target.checked
-                                      ? [...current, day.value]
-                                      : current.filter((item) => item !== day.value),
-                                  );
+                                  setWeekdaysTouched(true);
+                                  setValues((current) => ({
+                                    ...current,
+                                    repeatWeekdays: event.target.checked
+                                      ? [...current.repeatWeekdays, day.value]
+                                      : current.repeatWeekdays.filter((item) => item !== day.value),
+                                  }));
+                                  clearError("repeatWeekdays");
                                 }}
-                                onBlur={field.onBlur}
                               />
                               <span aria-hidden="true">{day.short}</span>
                             </label>
                           );
                         })}
                       </div>
-                      {fieldState.error ? (
-                        <FieldError id="event-weekdays-error">{fieldState.error.message}</FieldError>
+                      {errors.repeatWeekdays ? (
+                        <FieldError id="event-weekdays-error">{errors.repeatWeekdays}</FieldError>
                       ) : null}
                     </fieldset>
-                  )}
-                />
-              ) : null}
-
-              {repeat !== "none" ? (
-                <label className={labelClass}>
-                  <span id="event-repeat-label">Repetir até</span>
-                  <input
-                    type="date"
-                    min={values.date}
-                    {...register("repeatUntil", {
-                      validate: (value, formValues) =>
-                        formValues.repeat === "none" ||
-                        (Boolean(value) && value >= formValues.date) ||
-                        "Escolha uma data igual ou posterior ao evento.",
-                    })}
-                    aria-labelledby="event-repeat-label"
-                    aria-invalid={Boolean(errors.repeatUntil)}
-                    aria-describedby={errors.repeatUntil ? "event-repeat-error" : undefined}
-                    className={fieldClass}
-                  />
-                  {errors.repeatUntil ? (
-                    <FieldError id="event-repeat-error">{errors.repeatUntil.message}</FieldError>
                   ) : null}
-                </label>
-              ) : null}
 
-              {recurrenceSummary ? (
-                <p
-                  className="m-0 border-l-2 border-line pl-3 text-sm leading-5 text-ink"
-                  aria-live="polite"
-                  data-testid="recurrence-summary"
-                >
-                  <span className="block font-semibold">Início da série: {formatShortDate(values.date)}</span>
-                  {recurrenceSummary}
-                </p>
-              ) : null}
-            </FormSection>
+                  {repeat !== "none" ? (
+                    <label className={labelClass}>
+                      <span id="event-repeat-label">Repetir até</span>
+                      <input
+                        type="date"
+                        min={values.date}
+                        value={values.repeatUntil}
+                        onChange={(event) => {
+                          setValues((current) => ({ ...current, repeatUntil: event.target.value }));
+                          clearError("repeatUntil");
+                        }}
+                        aria-labelledby="event-repeat-label"
+                        aria-invalid={Boolean(errors.repeatUntil)}
+                        aria-describedby={errors.repeatUntil ? "event-repeat-error" : undefined}
+                        className={`${fieldClass} tabular-nums`}
+                      />
+                      {errors.repeatUntil ? (
+                        <FieldError id="event-repeat-error">{errors.repeatUntil}</FieldError>
+                      ) : null}
+                    </label>
+                  ) : null}
 
-            <div className="border-b border-line px-4 py-2 sm:px-6">
-              <button
-                type="button"
-                onClick={() => setDetailsOpen((open) => !open)}
-                aria-expanded={detailsOpen}
-                aria-controls="event-description-panel"
-                className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-sm font-bold text-ink"
-              >
-                <span>{detailsOpen ? "Descrição" : "Adicionar descrição"}</span>
-                <ChevronDown
-                  size={16}
-                  className={`transition ${detailsOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              {detailsOpen ? (
-                <div id="event-description-panel" className="pb-3">
-                  <textarea
-                    {...register("description")}
-                    aria-label="Descrição do evento"
-                    aria-invalid={Boolean(errors.description)}
-                    aria-describedby={errors.description ? "event-description-error" : undefined}
-                    rows={4}
-                    className={`${fieldClass} mt-0 resize-y`}
-                    placeholder="Orientações e informações úteis"
-                  />
-                  {errors.description ? <FieldError id="event-description-error">{errors.description.message}</FieldError> : null}
+                  {recurrenceSummary ? (
+                    <p
+                      className="m-0 rounded-xl border border-primary/20 bg-selection/45 px-3.5 py-2.5 text-sm leading-5 text-ink"
+                      aria-live="polite"
+                      data-testid="recurrence-summary"
+                    >
+                      <span className="block font-semibold text-primary">
+                        Início da série: {formatShortDate(values.date)}
+                      </span>
+                      {recurrenceSummary}
+                    </p>
+                  ) : null}
+                </section>
+
+                <div className="border-t border-line/70 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailsOpen((open) => !open)}
+                    aria-expanded={detailsOpen}
+                    aria-controls="event-description-panel"
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm font-semibold text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <span>
+                      {detailsOpen ? "Observações e descrição" : "Adicionar observações"}{" "}
+                      <span className="font-normal text-muted">(opcional)</span>
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      aria-hidden="true"
+                      className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${detailsOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {detailsOpen ? (
+                    <div id="event-description-panel" className="pt-1">
+                      <textarea
+                        value={values.description}
+                        onChange={(event) => {
+                          setValues((current) => ({ ...current, description: event.target.value }));
+                          clearError("description");
+                        }}
+                        aria-label="Descrição do evento"
+                        aria-invalid={Boolean(errors.description)}
+                        aria-describedby={errors.description ? "event-description-error" : undefined}
+                        rows={3}
+                        className={`${fieldClass} mt-0 resize-y`}
+                        placeholder="Orientações, intenções ou informações úteis para a comunidade"
+                      />
+                      {errors.description ? <FieldError id="event-description-error">{errors.description}</FieldError> : null}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
+              </div>
             </fieldset>
           </div>
 
-          {generalError ? (
-            <AdminNotice className="mx-4 mt-3 md:mx-6">{generalError}</AdminNotice>
-          ) : null}
+          {generalError ? <AdminNotice className="mx-4 mb-3 md:mx-6">{generalError}</AdminNotice> : null}
 
           <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:pb-3">
             {isSeriesEdit ? (
               <p id="event-series-scope" className="m-0 flex basis-full gap-2 rounded-xl bg-accent px-3 py-2 text-sm text-accent-ink">
                 <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-                <span>Ao salvar, toda a série muda. Ocorrências anteriores a {formatShortDate(values.date)} deixam de aparecer na agenda.</span>
+                <span>
+                  Ao salvar, toda a série muda. Ocorrências anteriores a {formatShortDate(values.date)} deixam de aparecer na agenda.
+                </span>
               </p>
             ) : null}
             {editor.kind === "edit" ? (
@@ -653,48 +901,82 @@ export function AdminEventFormDialog({
                 onClick={onDelete}
                 disabled={pending}
                 aria-label={isSeriesEdit ? "Excluir série" : "Excluir evento"}
-                className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-danger transition hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60"
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60"
               >
                 <Trash2 size={16} aria-hidden="true" />
-                <span className="hidden md:inline">{isSeriesEdit ? "Excluir série" : "Excluir"}</span>
+                <span className="hidden sm:inline">{isSeriesEdit ? "Excluir série" : "Excluir"}</span>
               </button>
             ) : null}
             {unchangedEdit ? (
               <p className="m-0 hidden text-sm text-muted md:block">Nenhuma alteração para salvar</p>
             ) : null}
+            {isGuidedCreate && createStep === "schedule" ? (
+              <button
+                key="step-back"
+                type="button"
+                onClick={() => setCreateStep("details")}
+                disabled={pending}
+                className={buttonClasses.ghost.md}
+              >
+                Voltar
+              </button>
+            ) : null}
             <button
+              key="step-cancel"
               type="button"
               onClick={() => requestCloseRef.current()}
               disabled={pending}
-              className={`${buttonClasses.secondary.md} md:ml-auto`}
+              className={`${buttonClasses.secondary.md} ${isGuidedCreate && createStep === "schedule" ? "hidden sm:inline-flex" : ""} md:ml-auto`}
             >
               Cancelar
             </button>
-            <button
-              type="submit"
-              disabled={pending || unchangedEdit}
-              aria-describedby={isSeriesEdit ? "event-series-scope" : undefined}
-              className={`${buttonClasses.primary.md} flex-1 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted md:min-w-44 md:flex-none`}
-            >
-              {pending ? <LoaderCircle size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
-              {pending
-                ? "Salvando..."
-                : editor.kind === "edit"
-                  ? isSeriesEdit ? "Salvar série" : "Salvar alterações"
-                  : isDuplicate
-                    ? "Criar cópia"
-                    : "Criar evento"}
-            </button>
+            {isGuidedCreate && createStep === "details" ? (
+              <button
+                key="step-continue"
+                type="button"
+                onClick={handleContinueClick}
+                disabled={pending}
+                className={`${buttonClasses.primary.md} flex-1 md:min-w-40 md:flex-none`}
+              >
+                Continuar
+              </button>
+            ) : (
+              <button
+                key="step-submit"
+                type="submit"
+                disabled={pending || unchangedEdit}
+                aria-describedby={isSeriesEdit ? "event-series-scope" : undefined}
+                className={`${buttonClasses.primary.md} flex-1 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted md:min-w-40 md:flex-none`}
+              >
+                {pending ? <LoaderCircle size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
+                {pending
+                  ? "Salvando..."
+                  : editor.kind === "edit"
+                    ? isSeriesEdit ? "Salvar série" : "Salvar alterações"
+                    : isDuplicate
+                      ? "Criar cópia"
+                      : "Criar evento"}
+              </button>
+            )}
           </footer>
         </form>
       </section>
-      {discardOpen ? <DiscardChangesDialog onStay={() => setDiscardOpen(false)} onLeave={() => { setDiscardOpen(false); onClose(); }} /> : null}
+
+      {discardOpen ? (
+        <DiscardChangesDialog
+          onStay={() => setDiscardOpen(false)}
+          onLeave={() => {
+            setDiscardOpen(false);
+            onClose();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// SelectSheet — botão que abre bottom-sheet (mobile) ou diálogo (desktop) com opções
+// SelectSheet — seletor de igrejas e espaços em diálogo / bottom-sheet
 // ---------------------------------------------------------------------------
 
 type SelectOption = { value: string; label: string };
@@ -724,7 +1006,6 @@ function SelectSheet({
   const sheetRef = useRef<HTMLElement>(null);
   const closeSheetButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Fecha no Escape, contém o foco e trava o scroll enquanto aberto.
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -776,22 +1057,25 @@ function SelectSheet({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-label={`${label}: ${shown}`}
-        className={`${fieldClasses.lg} mt-1.5 flex items-center justify-between gap-3 text-left text-sm`}
+        className={`${fieldClassName} mt-0 flex items-center justify-between gap-3 text-left`}
       >
-        <span
-          className={classNames(
-            "truncate text-left",
-            isEmpty ? "text-muted" : isOther ? "font-medium text-ink" : "font-semibold text-ink",
-          )}
-        >
-          {shown}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <MapPin size={16} aria-hidden="true" className={isEmpty ? "shrink-0 text-muted" : "shrink-0 text-primary"} />
+          <span
+            className={classNames(
+              "truncate text-left text-sm",
+              isEmpty ? "text-muted" : isOther ? "font-medium text-ink" : "font-semibold text-ink",
+            )}
+          >
+            {shown}
+          </span>
         </span>
-        <ChevronRight size={15} className="flex-none text-muted" />
+        <ChevronDown size={16} aria-hidden="true" className="flex-none text-muted" />
       </button>
 
       {open ? (
         <div
-          className="fixed inset-0 z-[85] flex items-end justify-center bg-black/30 md:items-center md:p-5"
+          className="fixed inset-0 z-[85] flex items-end justify-center bg-ink/35 backdrop-blur-[2px] md:items-center md:p-5"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
         >
           <section
@@ -799,7 +1083,7 @@ function SelectSheet({
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            className="max-h-[70dvh] w-full overflow-y-auto rounded-t-2xl bg-surface pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-xl md:max-w-md md:rounded-2xl md:pb-3"
+            className="max-h-[72dvh] w-full overflow-y-auto rounded-t-2xl bg-surface pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl md:max-w-md md:rounded-2xl md:border md:border-line md:pb-3"
           >
             <div aria-hidden="true" className="mb-2 flex justify-center md:hidden">
               <span className="h-1 w-10 rounded-full bg-line" />
@@ -807,17 +1091,17 @@ function SelectSheet({
 
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 pb-3">
               <div>
-                <h2 className="m-0 text-base font-semibold text-ink">{label}</h2>
-                <p className="m-0 mt-1 text-sm text-muted">{eyebrow}</p>
+                <h2 className="m-0 font-display text-lg font-medium text-ink">{label}</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted">{eyebrow}</p>
               </div>
               <button
                 ref={closeSheetButtonRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Fechar"
-                className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-canvas text-muted"
+                className="grid size-11 flex-none place-items-center rounded-xl text-muted hover:bg-selection hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
               >
-                <X size={17} />
+                <X size={18} />
               </button>
             </div>
 
@@ -832,9 +1116,10 @@ function SelectSheet({
               </p>
             ) : null}
 
-            <ul role="listbox" aria-label={label} className="grid gap-0 px-2 py-2">
+            <ul role="listbox" aria-label={label} className="m-0 grid list-none gap-0.5 px-2 py-2">
               {options.map((opt) => {
                 const selected = opt.value === value;
+                const OptionIcon = opt.value && opt.value !== "__other" ? Church : MapPin;
                 return (
                   <li key={opt.value} role="option" aria-selected={selected}>
                     <button
@@ -844,18 +1129,23 @@ function SelectSheet({
                         setOpen(false);
                       }}
                       className={classNames(
-                        "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-sm transition hover:bg-selection/35 active:bg-canvas",
+                        "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-selection/55 focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none",
                         selected
-                          ? "bg-canvas font-bold text-primary-hover"
-                          : opt.value === "__other"
+                          ? "bg-selection font-bold text-primary"
+                          : opt.value === "__other" || !opt.value
                             ? "font-medium text-muted"
                             : "font-semibold text-ink",
                       )}
                     >
-                      <span className="truncate">{opt.label}</span>
-                      {selected ? (
-                        <Check size={16} className="flex-none text-primary" />
-                      ) : null}
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <OptionIcon
+                          size={16}
+                          aria-hidden="true"
+                          className={selected ? "shrink-0 text-primary" : "shrink-0 text-muted"}
+                        />
+                        <span className="truncate">{opt.label}</span>
+                      </span>
+                      {selected ? <Check size={16} aria-hidden="true" className="flex-none text-primary" /> : null}
                     </button>
                   </li>
                 );
@@ -868,34 +1158,8 @@ function SelectSheet({
   );
 }
 
-// ---------------------------------------------------------------------------
-
-function FormSection({
-  title,
-  icon,
-  children,
-}: {
-  title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="grid gap-2.5 border-b border-line px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
-      <h3 className="m-0 flex items-center gap-2 text-sm font-bold text-ink">
-        <span aria-hidden="true" className="grid size-5 place-items-center text-primary">
-          {icon}
-        </span>
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
 function FieldError({ children, id }: { children: React.ReactNode; id?: string }) {
-  return (
-    <span id={id} className={fieldErrorClassName}>{children}</span>
-  );
+  return <span id={id} className={fieldErrorClassName}>{children}</span>;
 }
 
 function hasMappedFieldErrors(error: EventFormError) {
@@ -931,7 +1195,6 @@ function formatDuration(start?: string, end?: string) {
   return `Duração: ${label}`;
 }
 
-/** Descreve a repetição em linguagem natural, com a quantidade estimada de ocorrências. */
 function describeRecurrence(values: Pick<Values, "repeat" | "date" | "startTime" | "repeatUntil" | "repeatWeekdays">) {
   if (values.repeat === "none" || !values.date) return "";
   const until = values.repeatUntil && values.repeatUntil >= values.date ? values.repeatUntil : "";
@@ -941,9 +1204,10 @@ function describeRecurrence(values: Pick<Values, "repeat" | "date" | "startTime"
   if (values.repeat === "weekly") {
     const selected = weekdayOptions.filter((option) => values.repeatWeekdays?.includes(option.value));
     if (!selected.length) return "";
-    rule = selected.length === 7
-      ? `Repete todos os dias${time}`
-      : `Repete às ${new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(selected.map((option) => option.plural))}${time}`;
+    rule =
+      selected.length === 7
+        ? `Repete todos os dias${time}`
+        : `Repete às ${new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(selected.map((option) => option.plural))}${time}`;
   } else {
     rule = `Repete todo dia ${day} de cada mês${time}`;
   }
@@ -959,7 +1223,6 @@ function countOccurrences(repeat: RepeatOption, start: string, until: string, we
   const last = new Date(`${until}T12:00:00`);
   const day = cursor.getDate();
   let count = 0;
-  // Limite de segurança: aproximadamente 10 anos.
   for (let guard = 0; cursor <= last && guard < 3700; guard += 1) {
     if (repeat === "weekly" ? weekdays.includes(cursor.getDay()) : cursor.getDate() === day) count += 1;
     cursor.setDate(cursor.getDate() + 1);
@@ -973,11 +1236,14 @@ function formatShortDate(value?: string) {
 }
 
 function formatDateLabel(value?: string) {
-  if (!value) return "Agenda administrativa";
+  if (!value) return "Agenda paroquial";
   const date = new Date(`${value}T12:00:00`);
-  return new Intl.DateTimeFormat("pt-BR", {
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
-    day: "2-digit",
+    day: "numeric",
     month: "long",
-  }).format(date);
+  })
+    .format(date)
+    .replace(".", "");
+  return formatted.charAt(0).toLocaleUpperCase("pt-BR") + formatted.slice(1);
 }

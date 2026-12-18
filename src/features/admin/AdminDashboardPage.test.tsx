@@ -46,7 +46,7 @@ describe('operational dashboard', () => {
       expect(screen.queryByRole('heading', { name: 'Próximos dias' })).not.toBeInTheDocument();
     } finally { finish(); }
 
-    expect(await screen.findByText(event.title)).toBeInTheDocument();
+    expect(await within(await screen.findByRole('list', { name: 'Programação de hoje' })).findByText(event.title)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Precisa de atenção' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Próximos dias' })).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Carregando início…' })).not.toBeInTheDocument();
@@ -57,13 +57,13 @@ describe('operational dashboard', () => {
       event, { ...event, occurrenceId: 'one-tomorrow', title: 'Encontro da PASCOM', start: '2026-11-20T18:00:00', end: '2026-11-20T19:00:00' },
     ])));
     renderPage();
-    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
-    expect(await screen.findByText('Missa da comunidade')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Boa tarde,/ })).toBeInTheDocument();
+    expect(await within(await screen.findByRole('list', { name: 'Programação de hoje' })).findByText('Missa da comunidade')).toBeInTheDocument();
     expect(await screen.findByText('Encontro da PASCOM')).toBeInTheDocument();
     const summary = within(screen.getByRole('list', { name: 'Resumo da paróquia' }));
     expect(summary.queryByRole('link', { name: /Atividades hoje|Próximos 7 dias/ })).not.toBeInTheDocument();
     expect(summary.getByRole('link', { name: /Igrejas e capelas/ })).toHaveAttribute('href', '/sao-jose/admin/paroquia/igrejas');
-    expect(screen.getByRole('link', { name: /Missa da comunidade/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
+    expect(within(screen.getByRole('list', { name: 'Programação de hoje' })).getByRole('link', { name: /Missa da comunidade/ })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&event=one-today');
     expect(screen.getByRole('link', { name: 'Novo evento' })).toHaveAttribute('href', '/sao-jose/admin/calendario?date=2026-11-19&action=new');
     expect(await screen.findByRole('heading', { name: 'Comunicação no site' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Novo destaque' })).toHaveAttribute('href', '/sao-jose/admin/site/destaques?action=new');

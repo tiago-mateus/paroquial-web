@@ -9,7 +9,7 @@ function renderTabs(path: string) {
 
 describe('AdminSectionTabs', () => {
   it.each([
-    ['calendario', 'Áreas da agenda', 'Eventos', 2],
+    ['calendario', 'Áreas da agenda', 'Agenda', 2],
     ['calendario/confissoes', 'Áreas da agenda', 'Horários de confissão', 2],
     ['site/canais', 'Áreas do site público', 'Canais oficiais', 4],
     ['site/comunidade', 'Áreas do site público', 'Comunidade', 4],

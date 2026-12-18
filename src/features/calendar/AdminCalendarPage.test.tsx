@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { handlers } from "../../mocks/handlers";
@@ -12,6 +12,7 @@ const server = setupServer(...handlers);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
+beforeEach(() => sessionStorage.removeItem("paroquial-admin-calendar-view"));
 afterEach(() => { server.resetHandlers(); vi.restoreAllMocks(); });
 
 describe("AdminCalendarPage", () => {
@@ -54,31 +55,25 @@ describe("AdminCalendarPage", () => {
     expect(await screen.findByText('Este compromisso não está mais disponível. Confira a programação abaixo.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Editar evento' })).not.toBeInTheDocument();
   });
-  it('leva ao dia escolhido sem repetir a rolagem ao buscar eventos', async () => {
+  it('seleciona o dia no calendário, exibe os eventos daquela data e pré-preenche Novo evento', async () => {
     server.use(http.get('*/api/v1/admin/tenants/:tenant/events', () => HttpResponse.json([
       { id: 'monday', sourceId: 'monday', occurrenceId: 'monday', tenantSlug: 'sao-jose', title: 'Evento de segunda', start: '2026-08-03T09:00:00', type: 'missa', repeat: 'none', repeatWeekdays: [] },
       { id: 'sunday', sourceId: 'sunday', occurrenceId: 'sunday', tenantSlug: 'sao-jose', title: 'Evento de domingo', start: '2026-08-09T09:00:00', type: 'missa', repeat: 'none', repeatWeekdays: [] },
     ])));
-    const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-    const targets: HTMLElement[] = [];
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: function(this: HTMLElement) { targets.push(this); } });
-    try {
-      renderPage('/sao-jose/admin/calendario?date=2026-08-03');
-      await screen.findByRole('button', { name: 'Editar Evento de domingo' });
-      expect(targets).toHaveLength(0);
-      const miniCalendar = screen.getByRole('complementary', { name: 'Consulta de datas' });
-      fireEvent.click(within(miniCalendar).getByRole('gridcell', { name: /domingo, 9 de agosto de 2026/i }));
-      await waitFor(() => expect(targets.at(-1)).toHaveAttribute('data-program-date', '2026-08-09'));
-      expect(targets).toHaveLength(1);
-      fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar eventos neste mês' }), { target: { value: 'segunda' } });
-      expect(screen.getByText('Nenhum evento nesta data com os filtros aplicados.')).toBeInTheDocument();
-      expect(targets).toHaveLength(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Novo evento' }));
-      expect(await screen.findByLabelText('Data')).toHaveValue('2026-08-09');
-    } finally {
-      if (previous) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
-      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
-    }
+    renderPage('/sao-jose/admin/calendario?date=2026-08-03');
+    expect(await screen.findByRole('button', { name: 'Editar Evento de segunda' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar Evento de domingo' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mês' }));
+    const monthGrid = screen.getByRole('grid', { name: 'Calendário mensal' });
+    fireEvent.click(within(monthGrid).getByRole('button', { name: /domingo, 9 de agosto de 2026/i }));
+
+    expect(await screen.findByRole('heading', { name: /Domingo, 9 de agosto/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Editar Evento de domingo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar Evento de segunda' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Novo evento' }));
+    expect(await screen.findByLabelText('Data')).toHaveValue('2026-08-09');
   });
 
   it('não foca automaticamente o local personalizado ao abrir uma edição mobile', async () => {
@@ -137,7 +132,10 @@ describe("AdminCalendarPage", () => {
     );
     expect(screen.getByRole("heading", { name: "Informações principais" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Data e horário" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Igreja ou espaço: Local a definir" }));
+    expect(within(formDialog).getByRole("radio", { name: "Missa" })).toBeChecked();
+    fireEvent.change(within(formDialog).getByLabelText("Título"), { target: { value: "Santa Missa" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Igreja ou espaço: Local a definir" }));
     const locationDialog = screen.getByRole("dialog", { name: "Igreja ou espaço" });
     expect(await within(locationDialog).findByRole("option", { name: "Igreja Matriz São José" })).toBeInTheDocument();
     const lastLocationOption = within(
@@ -147,7 +145,6 @@ describe("AdminCalendarPage", () => {
     lastLocationOption.focus();
     fireEvent.keyDown(lastLocationOption, { key: "Tab" });
     expect(closeLocation).toHaveFocus();
-    expect(within(formDialog).getByRole("combobox", { name: "Tipo" })).toHaveValue("missa");
     fireEvent.click(closeLocation);
 
     const submit = screen.getByRole("button", { name: "Criar evento" });
@@ -156,6 +153,7 @@ describe("AdminCalendarPage", () => {
     fireEvent.keyDown(submit, { key: "Tab" });
     expect(close).toHaveFocus();
     fireEvent.click(close);
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Descartar alterações?" })).getByRole("button", { name: "Descartar e sair" }));
     expect(await screen.findByRole("button", { name: "Novo evento" })).toHaveFocus();
   });
 
@@ -215,47 +213,57 @@ describe("AdminCalendarPage", () => {
     expect(closeDelete).toHaveFocus();
   });
 
-  it("abre o calendário mensal em bottom sheet e mantém a navegação acessível", async () => {
-    renderPage("/sao-jose/admin/calendario?date=2026-08-06");
+  it("alterna entre semana e mês no seletor da agenda e filtra eventos do dia como na agenda pública", async () => {
+    renderPage();
 
-    const miniCalendar = screen.getByRole("complementary", { name: "Consulta de datas" });
-    expect(within(miniCalendar).getByRole("gridcell", { selected: true })).toHaveAccessibleName(/quinta-feira, 6 de agosto de 2026/i);
-    fireEvent.click(within(miniCalendar).getByRole("gridcell", { name: /sexta-feira, 7 de agosto de 2026/i }));
-    expect(within(miniCalendar).getByRole("gridcell", { selected: true })).toHaveAccessibleName(/sexta-feira, 7 de agosto de 2026/i);
+    const weekGrid = screen.getByRole("grid", { name: "Calendário semanal" });
+    expect(weekGrid).toBeInTheDocument();
+    const monthToggle = screen.getByRole("button", { name: "Mês" });
+    expect(monthToggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(monthToggle);
+    expect(monthToggle).toHaveAttribute("aria-pressed", "true");
+    const monthGrid = screen.getByRole("grid", { name: "Calendário mensal" });
+    const selectedButton = within(monthGrid).getByRole("button", { name: /selecionado/i });
+    selectedButton.focus();
+    fireEvent.keyDown(selectedButton, { key: "ArrowRight" });
+    expect(monthGrid).toContainElement(document.activeElement as HTMLElement);
 
-    const monthButton = screen.getByRole("button", { name: "Abrir calendário mensal" });
-    monthButton.focus();
-    fireEvent.click(monthButton);
-    const monthDialog = screen.getByRole("dialog", { name: "Calendário mensal" });
-    expect(monthDialog).toBeInTheDocument();
-    expect(within(monthDialog).getByRole("button", { name: "Fechar calendário mensal" })).toHaveFocus();
-    const monthGrids = within(monthDialog).getAllByRole("grid", { name: "Calendário mensal" });
-    expect(monthGrids).toHaveLength(1);
-    monthGrids.forEach((grid) => expect(within(grid).getAllByRole("row")).toHaveLength(6));
+    const filterButton = await screen.findByRole("button", { name: "Filtrar" });
+    fireEvent.click(filterButton);
+    fireEvent.change(screen.getByRole("combobox", { name: "Tipo de evento" }), { target: { value: "encontro" } });
+    expect(screen.getByRole("button", { name: "Editar Terço dos Homens" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Local" }), { target: { value: "Capela N. Sra. de Fátima, Ponta da Serra" } });
+    expect(screen.getByText("Nenhum evento com estes filtros")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(screen.getByRole("button", { name: "Filtrar" })).toHaveFocus();
+  });
 
-    const selectedMonthDay = within(monthDialog).getByRole("gridcell", { selected: true });
-    selectedMonthDay.focus();
-    fireEvent.keyDown(selectedMonthDay, { key: "ArrowDown" });
-    expect(within(monthDialog).getByRole("gridcell", { selected: true })).toHaveFocus();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Calendário mensal" })).not.toBeInTheDocument();
-    expect(monthButton).toHaveFocus();
+  it("abre Novo evento instantaneamente e avança para escolher o local antes de salvar", async () => {
+    let postCount = 0;
+    server.use(http.post('*/api/v1/admin/tenants/:tenant/events', async ({ request }) => {
+      postCount += 1;
+      const body = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ ...body, id: 'created', sourceId: 'created', occurrenceId: 'created', tenantSlug: 'sao-jose', repeatWeekdays: [] }, { status: 201 });
+    }));
+    renderPage("/sao-jose/admin/calendario?date=2026-08-05");
 
-    fireEvent.click(monthButton);
-    const reopenedMonthDialog = screen.getByRole("dialog", { name: "Calendário mensal" });
-    fireEvent.click(within(reopenedMonthDialog).getByRole("gridcell", { selected: true }));
-    expect(screen.queryByRole("dialog", { name: "Calendário mensal" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo evento" }));
+    expect(screen.queryByText("Carregando formulário…")).not.toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Novo evento" });
+    fireEvent.change(within(dialog).getByLabelText("Título"), { target: { value: "Missa das famílias" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Buscar e filtrar eventos" }));
-    const filterDialog = screen.getByRole("dialog", { name: "Buscar e filtrar eventos" });
-    expect(filterDialog).toBeInTheDocument();
-    const filterInput = within(filterDialog).getByRole("searchbox", { name: "Buscar eventos neste mês" });
-    expect(filterInput).toHaveFocus();
-    const closeFilters = within(filterDialog).getByRole("button", { name: "Fechar filtros" });
-    const applyFilters = within(filterDialog).getByRole("button", { name: /^Ver resultados/ });
-    applyFilters.focus();
-    fireEvent.keyDown(applyFilters, { key: "Tab" });
-    expect(closeFilters).toHaveFocus();
+    // Nem clique em Continuar nem submit implícito (Enter) na etapa 1 devem salvar antes da etapa 2.
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(postCount).toBe(0);
+    expect(screen.getByRole("button", { name: "Igreja ou espaço: Local a definir" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(postCount).toBe(0);
+    expect(screen.getByRole("button", { name: "Igreja ou espaço: Local a definir" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
+    await waitFor(() => expect(postCount).toBe(1));
   });
 
   it("envia repetição semanal com os dias escolhidos e mostra o resumo", async () => {
@@ -266,7 +274,8 @@ describe("AdminCalendarPage", () => {
     }));
     renderPage("/sao-jose/admin/calendario?date=2026-08-05&action=new");
     fireEvent.change(await screen.findByLabelText("Título"), { target: { value: "Grupo de oração" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Semanal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Semanal" }));
     // 05/08/2026 é quarta-feira: já vem marcada.
     expect(screen.getByRole("checkbox", { name: "quarta-feira" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "sexta-feira" }));
@@ -281,7 +290,8 @@ describe("AdminCalendarPage", () => {
   it("exige ao menos um dia na repetição semanal", async () => {
     renderPage("/sao-jose/admin/calendario?date=2026-08-05&action=new");
     fireEvent.change(await screen.findByLabelText("Título"), { target: { value: "Grupo de oração" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Semanal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Semanal" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "quarta-feira" }));
     fireEvent.change(screen.getByLabelText("Repetir até"), { target: { value: "2026-08-31" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
@@ -303,7 +313,8 @@ describe("AdminCalendarPage", () => {
     renderPage("/sao-jose/admin/calendario?date=2026-08-05&action=new");
     const title = await screen.findByLabelText("Título", {}, { timeout: 5000 });
     fireEvent.change(title, { target: { value: "Missa repetida" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Criar evento" }));
     await waitFor(() => expect(screen.getByText("Título já usado nesta data.")).toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByRole("alert")).toHaveTextContent("Revise os campos indicados");
     expect(title).toHaveValue("Missa repetida");
@@ -323,7 +334,7 @@ describe("AdminCalendarPage", () => {
   });
 
   it("explicita o alcance de salvar ou excluir uma série recorrente", async () => {
-    renderPage();
+    renderPage("/sao-jose/admin/calendario?date=2026-08-09");
     const edits = await screen.findAllByRole("button", { name: "Editar Santa Missa" });
     const recurring = edits.find(button => button.closest("article")?.textContent?.includes("Semanal"));
     expect(recurring).toBeDefined();

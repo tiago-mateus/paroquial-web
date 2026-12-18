@@ -19,14 +19,22 @@ export function AdminDesktopNavigation() {
       <ul className="m-0 grid list-none gap-3 p-0">
         {adminNavigation.map(({ label, path, icon: Icon, items }) => {
           const href = path ? `${base}/${path}` : base;
+          const subItems = items.filter((item) => item.path !== path);
+          const hasDirectPage = items.some((item) => item.path === path);
           const sectionActive = Boolean(items.length && (
             pathname === href
             || pathname.startsWith(`${href}/`)
             || items.some((item) => pathname === `${base}/${item.path}` || pathname.startsWith(`${base}/${item.path}/`))
           ));
           return <li key={label}>
-          <NavLink to={href} end={!path} className={items.length ? ({ isActive }) => `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isActive || sectionActive ? 'text-primary' : 'text-ink hover:bg-selection/60'}` : linkStyle}><Icon size={20} className="shrink-0" aria-hidden="true" />{label}</NavLink>
-          {items.length ? <ul className="m-0 mt-0.5 ml-[1.375rem] grid list-none gap-0.5 border-l border-line p-0 pl-2">{items.map((item) => <li key={item.path}><NavLink to={`${base}/${item.path}`} end className={linkStyle}>{item.label}</NavLink></li>)}</ul> : null}
+          <NavLink
+            to={href}
+            end={!path || hasDirectPage}
+            className={items.length
+              ? ({ isActive }) => `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isActive && hasDirectPage ? 'bg-selection text-primary' : isActive || sectionActive ? 'text-primary' : 'text-ink hover:bg-selection/60'}`
+              : linkStyle}
+          ><Icon size={20} className="shrink-0" aria-hidden="true" />{label}</NavLink>
+          {subItems.length ? <ul className="m-0 mt-0.5 ml-[1.375rem] grid list-none gap-0.5 border-l border-line p-0 pl-2">{subItems.map((item) => <li key={item.path}><NavLink to={`${base}/${item.path}`} end className={linkStyle}>{item.label}</NavLink></li>)}</ul> : null}
         </li>;
         })}
       </ul>

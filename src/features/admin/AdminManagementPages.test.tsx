@@ -278,22 +278,23 @@ describe("áreas administrativas públicas", () => {
     server.use(http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug`, () =>
       HttpResponse.json({ message: "Erro temporário" }, { status: 500 }), { once: true }));
     renderPage(<AdminSchedulesPage />, "/sao-jose/admin/calendario/confissoes", "calendario/confissoes");
-    const period = await screen.findByDisplayValue("Quarta a Sexta");
-    expect(screen.getByText("Tudo salvo")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Quarta a Sexta" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Editar horário" }));
+    const period = dialog.getByDisplayValue("Quarta a Sexta");
     fireEvent.change(period, { target: { value: "Quarta a Quinta" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar horários" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Suas alterações foram mantidas. Tente novamente.");
+    fireEvent.click(dialog.getByRole("button", { name: "Salvar alterações" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Suas alterações foram mantidas. Tente novamente.");
     expect(period).toHaveValue("Quarta a Quinta");
     expect((await getTenant("sao-jose")).confessionSchedule).toEqual(original.confessionSchedule);
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar horários" }));
-    expect(await screen.findByText("Alterações publicadas")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByRole("button", { name: "Editar Quarta a Quinta" })).toBeInTheDocument();
     expect((await getTenant("sao-jose")).confessionSchedule).toEqual(
       original.confessionSchedule?.map(item => item.dayLabel === "Quarta a Sexta" ? { ...item, dayLabel: "Quarta a Quinta" } : item),
     );
     expect((await getTenant("sao-jose")).cidade).toBe("Itaitinga Centro");
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar horário" }));
-    expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Novo horário" }));
+    expect(within(screen.getByRole("dialog", { name: "Novo horário" })).getByLabelText("Dias ou período")).toHaveValue("");
   });
 
   it("valida telefone e horários nos respectivos editores", async () => {
@@ -303,9 +304,11 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByText("Informe um telefone com DDD válido.")).toBeInTheDocument();
     parish.unmount();
     renderPage(<AdminSchedulesPage />, "/nossa-senhora/admin/calendario/confissoes", "calendario/confissoes");
-    fireEvent.click(await screen.findByRole("button", { name: "Adicionar horário" }));
-    expect(screen.getByText("Informe os dias ou o período.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salvar horários" })).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo horário" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Novo horário" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Adicionar horário" }));
+    expect(dialog.getByText("Informe os dias ou o período.")).toBeInTheDocument();
+    expect(dialog.getByLabelText("Dias ou período")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("impede salvar um e-mail inválido na paróquia", async () => {
