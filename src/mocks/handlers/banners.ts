@@ -18,10 +18,18 @@ export const bannerHandlers = [
 
     return HttpResponse.json(
       banners
-        .filter((banner) => banner.tenantSlug === tenantSlug)
+        .filter((banner) => banner.tenantSlug === tenantSlug && banner.isActive !== false)
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
         .map(publicBanner),
     );
+  }),
+
+  http.get(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners`, async ({ params }) => {
+    if (import.meta.env.MODE !== "test") await delay(250);
+    const tenantSlug = String(params.tenantSlug);
+    if (!tenantExists(tenantSlug)) return HttpResponse.json(tenantNotFound(), { status: 404 });
+    return HttpResponse.json(banners.filter(banner => banner.tenantSlug === tenantSlug)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(publicBanner));
   }),
 
   http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/banners`, async ({ params, request }) => {

@@ -42,6 +42,7 @@ export function parishApiRoutes(slug: string, { churches = false, highlights = f
       { method: "delete", path: `${adminParish}/events/:eventId` } as const,
     ] : []),
     ...(highlights ? [
+      { method: "get", path: `${adminParish}/banners` } as const,
       { method: "put", path: `${adminParish}/banners/order` } as const,
       ...contentRoutes("banners", "bannerId"),
     ] : []),

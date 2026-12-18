@@ -57,7 +57,7 @@ describe("áreas administrativas públicas", () => {
   });
   it.each([
     { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando canais…", empty: "Adicione o primeiro canal da paróquia." },
-    { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "tenants/sao-jose/banners", loading: "Carregando destaques…", empty: "Nenhum destaque publicado" },
+    { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "admin/tenants/sao-jose/banners", loading: "Carregando destaques…", empty: "Nenhum destaque publicado" },
   ])("mantém o estado de carregamento de $route até a resposta", async ({ page, route, endpoint, loading, empty }) => {
     let release = () => {};
     const response = new Promise<void>(resolve => { release = resolve; });
@@ -428,6 +428,19 @@ describe("áreas administrativas públicas", () => {
     renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
     expect(await screen.findByRole("dialog", { name: "Novo destaque" })).toBeInTheDocument();
     expect(screen.getByLabelText("Título")).toHaveValue("");
+  });
+
+  it("salva rascunho no painel e só o disponibiliza no site ao publicar", async () => {
+    renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
+    const editor = within(await screen.findByRole("dialog", { name: "Novo destaque" }));
+    fireEvent.change(editor.getByLabelText("Título"), { target: { value: "Aviso em revisão" } });
+    fireEvent.click(editor.getByRole("button", { name: "Salvar rascunho" }));
+    const item = await screen.findByRole("article", { name: "Aviso em revisão" });
+    expect(within(item).getAllByText("Rascunho").length).toBeGreaterThan(0);
+    expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(false);
+    fireEvent.click(within(item).getByRole("button", { name: "Editar destaque Aviso em revisão" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Editar destaque" })).getByRole("button", { name: "Publicar" }));
+    await waitFor(async () => expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(true));
   });
 
   it("valida o destino do destaque antes de publicar e permite corrigir", async () => {

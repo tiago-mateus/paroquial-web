@@ -24,9 +24,10 @@ type AdminFormDialogProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDelete?: () => void;
   onBack?: () => void;
+  secondarySubmit?: { label: string; disabled?: boolean; onClick: () => void };
 };
 
-export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, side = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete, onBack }: AdminFormDialogProps) {
+export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = false, dirty = false, submitDisabled = false, submitHint, wide = false, side = false, contentKey, initialFocusRef, returnFocusRef, children, onClose, onSubmit, onDelete, onBack, secondarySubmit }: AdminFormDialogProps) {
   const titleId = useId();
   const [discardOpen, setDiscardOpen] = useState(false);
   const requestClose = () => {
@@ -55,7 +56,7 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
       }
       if (event.key !== "Tab") return;
       const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], summary') ?? []).filter(element =>
-        !element.closest('[hidden]') && (element.matches('summary') || !element.closest('details:not([open])')));
+        !element.closest('[hidden], [inert]') && (element.matches('summary') || !element.closest('details:not([open])')));
       if (!focusable?.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -86,9 +87,10 @@ export function AdminFormDialog({ open, eyebrow, title, submitLabel, pending = f
         <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-6 md:pb-3">
           {onDelete ? <button type="button" onClick={onDelete} disabled={pending} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger/10" aria-label="Excluir"><Trash2 size={17} />Excluir</button> : null}
           {submitHint && submitDisabled ? <p className="order-first m-0 w-full text-center text-sm font-semibold text-warning md:text-left">{submitHint}</p> : null}
-          <div className={onBack ? "ml-auto hidden md:block" : "ml-auto"}>
+          <div className={onBack ? "ml-auto hidden md:block" : secondarySubmit ? "ml-auto hidden sm:block" : "ml-auto"}>
             <button type="button" onClick={requestClose} disabled={pending} className={buttonClasses.secondary.md}>Cancelar</button>
           </div>
+          {secondarySubmit ? <button type="button" disabled={pending || secondarySubmit.disabled} onClick={secondarySubmit.onClick} className={`${buttonClasses.secondary.md} max-sm:flex-1`}>{secondarySubmit.label}</button> : null}
           <button type="submit" disabled={pending || submitDisabled} className={`${buttonClasses.primary.md} min-w-0 flex-1 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted md:min-w-28 md:flex-none`}>{pending ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : null}{pending ? "Salvando..." : submitLabel}</button>
         </footer>
       </form>

@@ -1,5 +1,5 @@
 import { apiFetch } from "./http";
-import { integratedParishContent, integratedTenant, launchMode } from "../launchMode";
+import { freemiumEnabled, integratedParishContent, integratedTenant, launchMode } from "../launchMode";
 
 export type BannerModel = "institutional" | "editorial" | "contemporary" | "minimal" | "cinematic" | "campaign";
 export type BannerPalette = "parish" | "green" | "purple" | "gold" | "marian" | "red" | "terracotta" | "neutral" | "petrol" | "white-gold" | "rose" | "mono" | "custom";
@@ -36,10 +36,15 @@ export type PublicHomeBanner = {
   bgColor?: string | null;
   visual?: BannerVisual | null;
   order?: number | null;
+  isActive?: boolean;
 };
 
 export function getTenantBanners(tenantSlug: string) {
   return apiFetch<PublicHomeBanner[]>(`/api/v1/tenants/${tenantSlug}/banners`);
+}
+
+export function getAdminTenantBanners(tenantSlug: string) {
+  return apiFetch<PublicHomeBanner[]>(`/api/v1/admin/tenants/${tenantSlug}/banners`);
 }
 
 export type UpsertBannerRequest = Omit<PublicHomeBanner, "id">;
@@ -48,7 +53,7 @@ export function createTenantBanner(tenantSlug: string, input: UpsertBannerReques
   return apiFetch<PublicHomeBanner>(`/api/v1/admin/tenants/${tenantSlug}/banners`, { method: "POST", body: JSON.stringify(input) });
 }
 
-export function updateTenantBanner(tenantSlug: string, bannerId: string, input: UpsertBannerRequest) {
+export function updateTenantBanner(tenantSlug: string, bannerId: string, input: Partial<UpsertBannerRequest>) {
   return apiFetch<PublicHomeBanner>(`/api/v1/admin/tenants/${tenantSlug}/banners/${bannerId}`, { method: "PUT", body: JSON.stringify(input) });
 }
 
@@ -57,7 +62,7 @@ export function deleteTenantBanner(tenantSlug: string, bannerId: string) {
 }
 
 export async function reorderTenantBanners(tenantSlug: string, reordered: PublicHomeBanner[]) {
-  if (launchMode && integratedParishContent.highlights && integratedTenant === tenantSlug) {
+  if (freemiumEnabled || (launchMode && integratedParishContent.highlights && integratedTenant === tenantSlug)) {
     await apiFetch<PublicHomeBanner[]>(`/api/v1/admin/tenants/${tenantSlug}/banners/order`, {
       method: "PUT",
       body: JSON.stringify({ ids: reordered.map(banner => banner.id) }),

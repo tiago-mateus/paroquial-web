@@ -15,13 +15,14 @@ export type AdminCreateActionProps = {
   /** Keep the desktop action available while a mobile map task is active. */
   mobileHidden?: boolean;
   showMobileLabel?: boolean;
+  inline?: boolean;
 };
 
 /** One control and one handler: inline on desktop, floating below lg. */
-export function AdminCreateAction({ label, accessibleLabel = label, onClick, href, buttonRef, disabled = false, loading = false, visible = true, mobileHidden = false, showMobileLabel = false }: AdminCreateActionProps) {
+export function AdminCreateAction({ label, accessibleLabel = label, onClick, href, buttonRef, disabled = false, loading = false, visible = true, mobileHidden = false, showMobileLabel = false, inline = false }: AdminCreateActionProps) {
   if (!visible) return null;
   const unavailable = disabled || loading;
-  const className = `admin-create-action ${buttonClasses.primary.md} shrink-0 focus-visible:outline-2 focus-visible:outline-focus active:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60`;
+  const className = `${inline ? "" : "admin-create-action"} ${buttonClasses.primary.md} shrink-0 focus-visible:outline-2 focus-visible:outline-focus active:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60`;
   const content = <>
     {loading ? <LoaderCircle size={20} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Plus size={20} aria-hidden="true" />}
     <span className="admin-create-label">{label}</span>

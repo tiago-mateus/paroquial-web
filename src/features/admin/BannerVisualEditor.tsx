@@ -60,7 +60,7 @@ export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
   return <>
     <fieldset className="m-0 min-w-0 border-0 p-0">
       <legend className="mb-2 p-0 text-sm font-semibold">Modelo visual</legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
         {models.map(([model, preset]) => {
           const selected = visual?.model === model;
           return <div key={model}
@@ -134,7 +134,7 @@ export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
   </>;
 }
 
-function BannerCanvas({ width, banner }: { width: number; banner: PublicHomeBanner }) {
+export function BannerCanvas({ width, banner }: { width: number; banner: PublicHomeBanner }) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ available: width, height: 208 });
@@ -176,14 +176,14 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
     if (expanded) dialog.current?.showModal();
   }, [expanded]);
   const preview = withoutPhoto ? { ...banner, bgImg: undefined } : banner;
-  return <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start lg:sticky lg:top-0">
-    <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-4 text-base font-semibold">Prévia do destaque</h3>
+  return <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start rounded-2xl border border-line bg-canvas p-3 md:sticky md:top-0 md:col-start-2 md:row-start-1 md:row-span-2 md:p-4">
+    <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-4 font-display text-xl font-medium">Prévia do destaque</h3>
     <div className="mb-3 mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Dispositivo da prévia">
       {([{ id: "mobile", label: "Celular", Icon: Smartphone }, { id: "desktop", label: "Desktop", Icon: Monitor }] as const).map(({ id, label, Icon }) =>
         <button key={id} type="button" aria-pressed={device === id} onClick={() => setDevice(id)}
           className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${device === id ? "border-primary bg-selection/40 text-primary" : "border-line text-ink hover:bg-selection/30"}`}><Icon size={16} aria-hidden="true" />{label}</button>)}
     </div>
-    <div className="overflow-hidden rounded-xl border border-line" inert aria-hidden="true">
+    <div className="overflow-hidden rounded-2xl bg-surface" inert aria-hidden="true">
       <BannerCanvas width={width} banner={preview} />
     </div>
     <button type="button" onClick={() => setExpanded(true)}
@@ -197,7 +197,7 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
         <h4 id="banner-full-preview-title" className="m-0 font-display text-xl font-semibold">Prévia {device === "mobile" ? "no celular" : "no desktop"}</h4>
         <IconButton type="button" label="Fechar prévia" icon={X} onClick={() => dialog.current?.close()} />
       </div>
-      <div inert aria-hidden="true" className="overflow-hidden rounded-xl border border-line">
+      <div inert aria-hidden="true" className="overflow-hidden rounded-2xl bg-surface">
         <BannerCanvas width={width} banner={preview} />
       </div>
     </dialog> : null}

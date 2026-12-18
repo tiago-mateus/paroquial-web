@@ -4,13 +4,13 @@ import { useAdminDraft } from "./useAdminDraft";
 import { updateTenantFields } from "./updateTenantFields";
 import { DiscardChangesDialog, UnsavedChanges } from "./UnsavedChanges";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, Image, LoaderCircle, Pencil, Plus, Search, Sparkles, Trash2, Type } from "lucide-react";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import { useDragReorder } from "./useDragReorder";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { bannerArtworkTypes, isBannerArtwork, uploadBannerArtwork } from "../../shared/api/bannerArtwork";
-import { createTenantBanner, deleteTenantBanner, getTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
+import { createTenantBanner, deleteTenantBanner, getAdminTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
 import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
@@ -19,9 +19,11 @@ import { LinksViewTabs } from "./LinksViewTabs";
 import { linkRequest } from "./linkRequest";
 import { imageUrlError } from "../../shared/api/linksPage";
 import { HomeCoverEditor } from "./HomeCoverEditor";
-import { BannerPreview, BannerVisualEditor } from './BannerVisualEditor';
-import { supportedHighlightVisual } from '../home/highlightDesign';
-import { HighlightContent } from "../home/HighlightContent";
+import { BannerCanvas, BannerPreview, BannerVisualEditor } from './BannerVisualEditor';
+import { highlightModels, supportedHighlightVisual } from '../home/highlightDesign';
+import { AdminActionMenu } from './AdminActionMenu';
+import { AdminChoiceGroup } from './AdminChoiceGroup';
+import { buttonClasses, fieldClasses } from '../../shared/styles/controls';
 import { DEFAULT_HIGHLIGHT_BACKGROUND, resolveHighlightBackground } from "../home/highlightBackground";
 import { getLinkDestination, normalizeLinkUrl, resolveLinkColor, resolveLinkIcon } from "../links/linkPresentation";
 import { PublicLinkPreview } from "../links/PublicLinkCard";
@@ -56,6 +58,11 @@ const BANNER_TYPE_OPTIONS = [
 
 const BANNER_TITLE_MAX = 60;
 const BANNER_MESSAGE_MAX = 140;
+
+const BANNER_FORMATS = [
+  { value: "composition", label: "Montar destaque", description: "Texto, cores e foto", icon: Type },
+  { value: "artwork", label: "Usar arte pronta", description: "Imagem criada por você", icon: Image },
+] as const;
 
 const BANNER_COLOR_OPTIONS = [
   { value: "", label: "Padrão (âmbar)", gradient: DEFAULT_HIGHLIGHT_BACKGROUND },
@@ -164,13 +171,25 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
 
 export function AdminHighlightsPage() {
   const { tenantSlug = "" } = useParams();
+  return <HighlightsManager key={tenantSlug} tenantSlug={tenantSlug} />;
+}
+
+function HighlightsManager({ tenantSlug }: { tenantSlug: string }) {
   const commercial = useCommercialStatus(tenantSlug);
-  const blocked = commercial.data?.limits.highlights === 0;
-  const canCreate = (!freemiumEnabled || commercial.isSuccess) && !blocked;
+  const limit = commercial.data?.limits.highlights;
+  const blocked = limit === 0;
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["banners", tenantSlug], queryFn: () => getTenantBanners(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
+  const query = useQuery({ queryKey: ["admin", "banners", tenantSlug], queryFn: () => getAdminTenantBanners(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
   const banners = useMemo(() => [...(query.data ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [query.data]);
+  const publishedCount = banners.filter(banner => banner.isActive !== false).length;
+  const atLimit = limit != null && banners.length >= limit;
+  const canCreate = (!freemiumEnabled || commercial.isSuccess) && !atLimit;
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+  const filtered = banners.filter(banner => (filter === "all" || (filter === "published") === (banner.isActive !== false)) && normalize(`${banner.titulo} ${banner.mensagem ?? ""}`).includes(normalize(search.trim())));
+  const titleRef = useRef<HTMLInputElement>(null);
   const [editor, setEditor] = useState<PublicHomeBanner | "new" | null>(null);
   const [form, setForm] = useState<UpsertBannerRequest>(emptyBanner);
   const [initialForm, setInitialForm] = useState<UpsertBannerRequest>(emptyBanner);
@@ -178,23 +197,24 @@ export function AdminHighlightsPage() {
   const organizing = orderDraft !== null;
   const orderChanged = Boolean(orderDraft?.some((banner, index) => banner.id !== banners[index]?.id));
   const [deleteItem, setDeleteItem] = useState<PublicHomeBanner | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["banners", tenantSlug] });
+  const adminKey = ["admin", "banners", tenantSlug];
+  const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey: adminKey }), queryClient.invalidateQueries({ queryKey: ["banners", tenantSlug] }), queryClient.invalidateQueries({ queryKey: ["commercial", tenantSlug] })]);
   const artworkUpload = useMutation({
     mutationFn: (file: File) => uploadBannerArtwork(tenantSlug, file),
     onSuccess: (url) => setForm(current => ({ ...current, bgImg: url })),
   });
   const createMutation = useMutation({ mutationFn: (input: UpsertBannerRequest) => createTenantBanner(tenantSlug, input), onSuccess: refresh });
-  const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertBannerRequest }) => updateTenantBanner(tenantSlug, id, input), onSuccess: refresh });
+  const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: Partial<UpsertBannerRequest> }) => updateTenantBanner(tenantSlug, id, input), onSuccess: refresh });
   const deleteMutation = useMutation({ mutationFn: (id: string) => deleteTenantBanner(tenantSlug, id), onSuccess: refresh });
   const reorderMutation = useMutation({
     mutationFn: (reordered: PublicHomeBanner[]) => reorderTenantBanners(tenantSlug, reordered),
     onMutate: async (reordered) => {
-      await queryClient.cancelQueries({ queryKey: ["banners", tenantSlug] });
-      const previous = queryClient.getQueryData<PublicHomeBanner[]>(["banners", tenantSlug]);
-      queryClient.setQueryData<PublicHomeBanner[]>(["banners", tenantSlug], reordered.map((banner, position) => ({ ...banner, order: position })));
+      await queryClient.cancelQueries({ queryKey: adminKey });
+      const previous = queryClient.getQueryData<PublicHomeBanner[]>(adminKey);
+      queryClient.setQueryData<PublicHomeBanner[]>(adminKey, reordered.map((banner, position) => ({ ...banner, order: position })));
       return { previous };
     },
-    onError: (_error, _variables, context) => { if (context?.previous) queryClient.setQueryData(["banners", tenantSlug], context.previous); },
+    onError: (_error, _variables, context) => { if (context?.previous) queryClient.setQueryData(adminKey, context.previous); },
     onSettled: refresh,
   });
   const pending = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
@@ -209,14 +229,34 @@ export function AdminHighlightsPage() {
       const next = new URLSearchParams(params); next.delete("highlight"); setParams(next, { replace: true });
       return;
     }
-    if (!canCreate && !blocked) return;
+    if (!canCreate && !atLimit) return;
     if (canCreate) {
       const nextForm = { ...emptyBanner, order: Math.max(-1, ...banners.map(item => item.order ?? 0)) + 1 };
       setForm(nextForm); setInitialForm(nextForm); setEditor("new");
     }
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
-  }, [params, setParams, query.isSuccess, banners, blocked, canCreate]);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (editor === null || artworkUpload.isPending || getBannerUrlError(form.link) || getBannerUrlError(form.bgImg)) return; if (editor === "new") await createMutation.mutateAsync(form); else await updateMutation.mutateAsync({ id: editor.id, input: form }); setEditor(null); toast.success(editor === "new" ? "Destaque publicado" : "Destaque atualizado"); }
+  }, [params, setParams, query.isSuccess, banners, atLimit, canCreate]);
+  const existingPublished = editor !== null && editor !== "new" && editor.isActive !== false;
+  const dirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+  async function save(active: boolean) {
+    if (editor === null || pending || artworkUpload.isPending || !form.titulo.trim() || getBannerUrlError(form.link) || getBannerUrlError(form.bgImg)) return;
+    if (editor === "new" && !canCreate || active && !existingPublished && blocked) return;
+    const input = { ...form, titulo: form.titulo.trim(), isActive: existingPublished && active ? undefined : active };
+    if (editor === "new") await createMutation.mutateAsync(input);
+    else await updateMutation.mutateAsync({ id: editor.id, input });
+    setEditor(null);
+    setSearch("");
+    setFilter("all");
+    toast.success(active ? existingPublished ? "Destaque atualizado" : "Destaque publicado" : "Rascunho salvo");
+  }
+  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); void save(true).catch(() => undefined); }
+  function saveDraft() {
+    if (titleRef.current?.form?.reportValidity()) void save(false).catch(() => undefined);
+  }
+  function requestDelete(item: PublicHomeBanner) { deleteMutation.reset(); setDeleteItem(item); }
+  function unpublish(item: PublicHomeBanner) {
+    updateMutation.mutate({ id: item.id, input: { isActive: false } }, { onSuccess: () => toast.success("Destaque retirado do site"), onError: () => toast.error("Não foi possível retirar o destaque do site. Tente novamente.") });
+  }
   async function confirmDelete() { if (!deleteItem) return; await deleteMutation.mutateAsync(deleteItem.id); setDeleteItem(null); setEditor(null); toast.success("Destaque excluído"); }
   const busy = pending || reorderMutation.isPending;
   function reorder(from: number, to: number) {
@@ -248,7 +288,7 @@ export function AdminHighlightsPage() {
     primaryAction={canCreate && !organizing ? {
       kind: "create",
       label: "Novo destaque",
-      showMobileLabel: true,
+      inline: true,
       icon: Plus,
       visible: query.isSuccess,
       disabled: busy,
@@ -257,32 +297,41 @@ export function AdminHighlightsPage() {
     } : undefined}
   />}>
     <AdminPageContent width="wide">
-      <section aria-label="Lista de destaques">
+      <section aria-label="Lista de destaques" className="w-full min-w-0">
+        {query.isSuccess && limit != null && !blocked && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+          <span><strong className="text-ink">{banners.length} de {limit}</strong> destaques utilizados <span className="text-muted">· Rascunhos também ocupam vagas.</span></span>
+          {atLimit && <Link to="/#planos" className="font-semibold text-primary underline underline-offset-4">Ver planos</Link>}
+          {atLimit && <p className="m-0 w-full text-sm text-muted">Você atingiu o limite do plano. Exclua um destaque ou altere seu plano para criar outro.</p>}
+        </div>}
         <SiteCollectionToolbar
-          status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando destaques…" : query.isError ? "Destaques" : `${banners.length} ${banners.length === 1 ? "destaque" : "destaques"}`}
+          status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando destaques…" : query.isError ? "Destaques" : `${publishedCount} ${publishedCount === 1 ? "publicado" : "publicados"} · ${banners.length - publishedCount} ${banners.length - publishedCount === 1 ? "rascunho" : "rascunhos"}`}
           createLabel="Novo destaque" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={query.isSuccess && banners.length > 1} reordering={organizing} orderChanged={orderChanged}
           onReorder={() => setOrderDraft(banners)}
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
-        {blocked && <p className="mb-4 text-sm text-muted">Seu plano permite consultar destaques existentes. A publicação exige outro plano. <Link to="/#planos" className="font-semibold text-primary underline">Ver planos</Link></p>}
+        {blocked && banners.length > 0 && <p className="mb-4 text-sm text-muted">Seu plano permite consultar destaques existentes. A publicação exige outro plano. <Link to="/#planos" className="font-semibold text-primary underline underline-offset-4">Ver planos</Link></p>}
         {commercial.isError && <AdminNotice className="mb-3">Não foi possível consultar o plano. <button type="button" className="min-h-11 font-semibold underline" onClick={() => void commercial.refetch()}>Tentar novamente</button></AdminNotice>}
         {organizing && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar a ordem dos destaques. Confira a lista e tente novamente.</AdminNotice> : null}
-        {query.isLoading ? <AdminLoadingState label="Carregando destaques…" variant="cards" /> : query.isError ? (
+        {query.isSuccess && banners.length > 1 && !organizing ? <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <label className="relative block"><span className="sr-only">Buscar destaque</span><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-muted" /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por título ou mensagem" className={`${fieldClasses.md} pl-10`} /></label>
+          <label><span className="sr-only">Filtrar por publicação</span><select className={fieldClasses.md} value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Todos os estados</option><option value="published">Publicados</option><option value="draft">Rascunhos</option></select></label>
+        </div> : null}
+        {query.isLoading ? <AdminLoadingState label="Carregando destaques…" variant="list" /> : query.isError ? (
           <AdminErrorState title="Não foi possível carregar os destaques" onRetry={() => query.refetch()} />
         ) : banners.length ? (
-          <BannerList banners={orderDraft ?? banners} organizing={organizing} disabled={pending} reordering={reorderMutation.isPending} onEdit={openEditor} onReorder={reorder} />
-        ) : blocked ? null : (
-          <AdminEmptyState icon={<Sparkles size={21} />} title="Nenhum destaque publicado" description="Publique o primeiro comunicado para exibi-lo no carrossel da página inicial." />
+          (orderDraft ?? filtered).length ? <BannerList banners={orderDraft ?? filtered} organizing={organizing} disabled={pending} reordering={reorderMutation.isPending} onEdit={openEditor} onDelete={requestDelete} onUnpublish={unpublish} onReorder={reorder} /> : <AdminEmptyState icon={<Search size={21} />} title="Nenhum destaque encontrado" description="Tente outro termo ou estado de publicação." action={<button type="button" className={`${buttonClasses.ghost.md} mt-3`} onClick={() => { setSearch(""); setFilter("all"); }}>Limpar filtros</button>} />
+        ) : (
+          <AdminEmptyState icon={<Sparkles size={21} />} title={blocked ? "Destaques disponíveis nos planos pagos" : "Nenhum destaque publicado"} description={blocked ? "Conheça os planos para publicar os comunicados da paróquia." : "Crie o primeiro comunicado para exibi-lo no carrossel da página inicial."} action={blocked ? <Link to="/#planos" className={`${buttonClasses.primary.md} mt-4`}>Ver planos</Link> : undefined} />
         )}
-        {organizing ? <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p> : null}
+        {organizing ? <p className="m-0 mt-4 text-sm text-muted">Arraste ou use as setas para definir a ordem. Apenas os destaques publicados aparecem no carrossel.</p> : null}
       </section>
     </AdminPageContent>
-    <AdminFormDialog wide open={editor !== null} eyebrow="Página inicial" title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={editor === "new" ? "Publicar" : "Salvar alterações"} pending={pending || artworkUpload.isPending} dirty={JSON.stringify(form) !== JSON.stringify(initialForm)} submitDisabled={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm)} submitHint={editor !== "new" && JSON.stringify(form) === JSON.stringify(initialForm) ? "Faça uma alteração para habilitar o salvamento." : undefined} onClose={() => setEditor(null)} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor && editor !== "new" ? () => setDeleteItem(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields form={form} onChange={setForm}
+    <AdminFormDialog wide open={editor !== null} eyebrow={existingPublished ? "Publicado no site" : "Página inicial · Rascunho"} title={editor === "new" ? "Novo destaque" : "Editar destaque"} submitLabel={existingPublished ? "Salvar alterações" : "Publicar"} pending={pending || artworkUpload.isPending} dirty={dirty} initialFocusRef={titleRef} submitDisabled={existingPublished && !dirty || !existingPublished && blocked} submitHint={existingPublished && !dirty ? "Faça uma alteração para habilitar o salvamento." : blocked ? "A publicação exige outro plano." : undefined} secondarySubmit={!existingPublished ? { label: "Salvar rascunho", disabled: editor !== "new" && !dirty, onClick: saveDraft } : undefined} onClose={() => setEditor(null)} onSubmit={submit} onDelete={editor && editor !== "new" ? () => requestDelete(editor) : undefined}><SaveNotice resource="destaque" error={createMutation.error || updateMutation.error} /><BannerFields titleRef={titleRef} form={form} onChange={setForm}
       artworkPending={artworkUpload.isPending} artworkError={artworkUpload.error?.message}
       onUploadArtwork={artworkUpload.mutate} onResetArtwork={artworkUpload.reset} /></AdminFormDialog>
-    <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir destaque?" description={deleteItem ? `“${deleteItem.titulo}” deixará de aparecer na página inicial.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
+    <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir destaque?" description={deleteItem ? deleteItem.isActive === false ? `O rascunho “${deleteItem.titulo}” será excluído.` : `“${deleteItem.titulo}” deixará de aparecer na página inicial.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
   </AdminPage>;
 }
 
@@ -450,35 +499,49 @@ function DragHandle({ label, handleProps, onKeyDown, disabled = false }: { label
   return <button type="button" disabled={disabled} aria-label={`Arrastar ${label} para reordenar${onKeyDown ? ". Use as setas para cima ou para baixo." : ""}`} className={`${dragHandleClass} w-11`} onPointerDown={handleProps.onPointerDown} onKeyDown={onKeyDown} style={handleProps.style}><GripVertical size={18} aria-hidden="true" /></button>;
 }
 
-function BannerList({ banners, organizing, disabled, reordering, onEdit, onReorder }: { banners: PublicHomeBanner[]; organizing: boolean; disabled: boolean; reordering: boolean; onEdit: (item: PublicHomeBanner) => void; onReorder: (from: number, to: number) => void }) {
-  const { handleProps, draggingIndex, overIndex } = useDragReorder(banners.length, (from, to) => { if (organizing && !disabled && !reordering) onReorder(from, to); }, "grid");
-  return <>
-    <div id="highlight-gallery" className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-label="Destaques publicados" aria-busy={reordering}>
-      {banners.map((banner, index) => (
-        <article key={banner.id} data-drag-item aria-label={banner.titulo} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface transition-colors motion-reduce:transition-none ${draggingIndex === index ? "border-primary bg-selection/40" : overIndex === index && draggingIndex !== null ? "border-primary ring-2 ring-focus/20" : "border-line"}`}>
-          {organizing ? <header className="flex min-h-14 items-center gap-2 border-b border-line/60 bg-selection/30 px-2 py-1">
-            <DragHandle disabled={disabled || reordering} label={`destaque ${banner.titulo}`} handleProps={handleProps(index)} onKeyDown={(event) => { if (event.key === "ArrowUp" && index > 0) { event.preventDefault(); onReorder(index, index - 1); } else if (event.key === "ArrowDown" && index < banners.length - 1) { event.preventDefault(); onReorder(index, index + 1); } }} />
-            <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-ink">{index + 1}º destaque</span>
-            <div className="flex items-center gap-0.5">
-              <button type="button" aria-label={`Mover ${banner.titulo} para cima`} disabled={disabled || reordering || index === 0}
-                onClick={() => onReorder(index, index - 1)} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
-                <ArrowUp size={17} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={`Mover ${banner.titulo} para baixo`} disabled={disabled || reordering || index === banners.length - 1}
-                onClick={() => onReorder(index, index + 1)} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
-                <ArrowDown size={17} aria-hidden="true" />
-              </button>
-            </div>
-          </header> : null}
-          <div className="flex min-w-0 flex-1 flex-col"><HighlightContent banner={banner} variant="gallery" /></div>
-          {!organizing ? <footer className="px-4 pb-3 pt-1">
-            <button type="button" onClick={() => onEdit(banner)} disabled={disabled || reordering} aria-label={`Editar destaque ${banner.titulo}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-selection motion-reduce:transition-none"><Pencil size={16} aria-hidden="true" />Editar</button>
-          </footer> : null}
-        </article>
-      ))}
+function BannerList({ banners, organizing, disabled, reordering, onEdit, onDelete, onUnpublish, onReorder }: {
+  banners: PublicHomeBanner[]; organizing: boolean; disabled: boolean; reordering: boolean;
+  onEdit: (item: PublicHomeBanner) => void; onDelete: (item: PublicHomeBanner) => void;
+  onUnpublish: (item: PublicHomeBanner) => void; onReorder: (from: number, to: number) => void;
+}) {
+  const { handleProps, draggingIndex, overIndex } = useDragReorder(banners.length, (from, to) => { if (organizing && !disabled && !reordering) onReorder(from, to); });
+  return <div className="overflow-hidden rounded-2xl border border-line bg-surface" aria-label="Destaques cadastrados" aria-busy={reordering}>
+    <div className="hidden items-center gap-4 border-b border-line bg-canvas/50 px-4 py-2.5 text-xs font-semibold text-muted sm:flex">
+      <span className="w-[9.5rem] shrink-0">Prévia</span><span className="flex-1">Destaque</span><span className="w-28">Estado</span><span className="w-11" />
     </div>
-    {reordering ? <p role="status" className="m-0 mt-3 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Salvando ordem dos destaques…</p> : null}
-  </>;
+    <div id="highlight-gallery" className="divide-y divide-line">
+      {banners.map((banner, index) => {
+        const published = banner.isActive !== false;
+        const visual = supportedHighlightVisual(banner.visual);
+        const model = isBannerArtwork(banner.bgImg) ? "Arte pronta" : visual ? highlightModels[visual.model].label : "Clássico";
+        const status = <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${published ? "bg-selection text-success" : "bg-canvas text-muted border border-line"}`}>
+          {published ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{published ? "Publicado" : "Rascunho"}
+        </span>;
+        return <article key={banner.id} data-drag-item aria-label={banner.titulo} className={`relative flex min-w-0 items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4 ${draggingIndex === index ? "bg-selection/50" : overIndex === index && draggingIndex !== null ? "bg-selection/30 ring-2 ring-inset ring-focus/50" : ""}`}>
+          {organizing ? <DragHandle disabled={disabled || reordering} label={`destaque ${banner.titulo}`} handleProps={handleProps(index)} onKeyDown={event => {
+            if (["ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); onReorder(index, index + (event.key === "ArrowUp" ? -1 : 1)); }
+          }} /> : null}
+          <div inert aria-hidden="true" className={`shrink-0 overflow-hidden rounded-lg bg-canvas ${organizing ? "hidden sm:block sm:w-20" : "w-24 sm:w-[9.5rem]"}`}><BannerCanvas width={350} banner={banner} /></div>
+          <div className="min-w-0 flex-1">
+            {organizing ? <p className="m-0 text-xs font-semibold text-muted">{index + 1}ª posição</p> : <p className="m-0 text-xs text-muted">{model}</p>}
+            {organizing ? <h3 className="m-0 mt-0.5 break-words text-[15px] font-semibold leading-snug">{banner.titulo}</h3> : <button type="button" disabled={disabled || reordering} aria-label={`Editar destaque ${banner.titulo}`} onClick={() => onEdit(banner)} className="block w-full rounded text-left text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-focus">{banner.titulo}</button>}
+            {banner.mensagem ? <p className="mb-0 mt-1 line-clamp-2 break-words text-sm leading-5 text-muted">{banner.mensagem}</p> : null}
+            <div className="mt-2 sm:hidden">{status}</div>
+          </div>
+          <div className="hidden w-28 shrink-0 sm:block">{status}</div>
+          {organizing ? <div className="flex shrink-0 flex-col">
+            <button type="button" aria-label={`Mover ${banner.titulo} para cima`} disabled={disabled || reordering || index === 0} onClick={() => onReorder(index, index - 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40"><ArrowUp size={17} aria-hidden="true" /></button>
+            <button type="button" aria-label={`Mover ${banner.titulo} para baixo`} disabled={disabled || reordering || index === banners.length - 1} onClick={() => onReorder(index, index + 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40"><ArrowDown size={17} aria-hidden="true" /></button>
+          </div> : <AdminActionMenu label={banner.titulo} disabled={disabled} quiet mobileSheet actions={[
+            { label: "Editar", icon: Pencil, onClick: () => onEdit(banner) },
+            ...(published ? [{ label: "Retirar do site", icon: EyeOff, onClick: () => onUnpublish(banner) }] : [{ label: "Revisar e publicar", icon: Eye, onClick: () => onEdit(banner) }]),
+            { label: "Excluir", icon: Trash2, danger: true, onClick: () => onDelete(banner) },
+          ]} />}
+        </article>;
+      })}
+    </div>
+    {reordering ? <p role="status" className="m-0 flex items-center gap-2 px-4 py-3 text-sm text-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Salvando ordem dos destaques…</p> : null}
+  </div>;
 }
 
 function ChannelList({ links, disabled, onEdit, onReorder }: {
@@ -554,7 +617,8 @@ function CharCounter({ value, max }: { value: number; max: number }) {
   return <span className={`text-sm font-semibold tabular-nums ${over ? "text-danger" : value > max * 0.85 ? "text-warning" : "text-muted"}`}>{value}/{max}</span>;
 }
 
-function BannerFields({ form, onChange, artworkPending, artworkError, onUploadArtwork, onResetArtwork }: {
+function BannerFields({ titleRef, form, onChange, artworkPending, artworkError, onUploadArtwork, onResetArtwork }: {
+  titleRef: React.RefObject<HTMLInputElement | null>;
   form: UpsertBannerRequest;
   onChange: (form: UpsertBannerRequest) => void;
   artworkPending: boolean;
@@ -563,6 +627,7 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
   onResetArtwork: () => void;
 }) {
   const artwork = isBannerArtwork(form.bgImg);
+  const [format, setFormat] = useState<"composition" | "artwork">(artwork ? "artwork" : "composition");
   const visual = supportedHighlightVisual(form.visual);
   const linkError = getBannerUrlError(form.link);
   const imageError = getBannerUrlError(form.bgImg);
@@ -572,40 +637,38 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
   const titleLength = form.titulo.length;
   const messageLength = (form.mensagem ?? "").length;
   const preview: PublicHomeBanner = { ...form, id: "preview", titulo: form.titulo.trim() || "Título do destaque", bgImg: imageError ? "" : form.bgImg, link: linkError ? "" : form.link };
-  return <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
-    <div className="min-w-0 space-y-6">
-      <section aria-labelledby="banner-content-title" className="grid gap-4">
+  return <div className="grid min-w-0 gap-7 md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.73fr)] lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+      <section aria-labelledby="banner-content-title" className="grid min-w-0 gap-4 md:col-start-1">
         <div className="flex items-center justify-between gap-3">
-          <h3 id="banner-content-title" className="m-0 text-base font-semibold">Conteúdo</h3>
-          <button type="button" onClick={() => previewRef.current?.scrollIntoView({ block: "start" })} className="inline-flex min-h-11 flex-none items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden"><Eye size={17} aria-hidden="true" />Ver prévia</button>
+          <h3 id="banner-content-title" className="m-0 font-display text-xl font-medium">Conteúdo</h3>
+          <button type="button" onClick={() => previewRef.current?.scrollIntoView({ block: "start" })} className="inline-flex min-h-11 flex-none items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"><Eye size={17} aria-hidden="true" />Ver prévia</button>
         </div>
       <label className={labelClassName}>
         <span className="flex items-center justify-between">Título<CharCounter value={titleLength} max={BANNER_TITLE_MAX} /></span>
-        <input required aria-label="Título" maxLength={BANNER_TITLE_MAX} value={form.titulo} onChange={(event) => onChange({ ...form, titulo: event.target.value })} className={fieldClassName} placeholder="O que deseja anunciar?" />
+        <input ref={titleRef} required aria-label="Título" maxLength={BANNER_TITLE_MAX} value={form.titulo} onChange={(event) => onChange({ ...form, titulo: event.target.value })} className={fieldClassName} placeholder="O que deseja anunciar?" />
       </label>
       <label className={labelClassName}>
         <span className="flex items-center justify-between"><span>Mensagem <span className="font-normal text-muted">(opcional)</span></span><CharCounter value={messageLength} max={BANNER_MESSAGE_MAX} /></span>
-        <textarea aria-label="Mensagem" maxLength={BANNER_MESSAGE_MAX} value={form.mensagem ?? ""} onChange={(event) => onChange({ ...form, mensagem: event.target.value })} className={`${fieldClassName} min-h-24 resize-y`} placeholder="Conte o essencial para quem verá o destaque" />
+        <textarea aria-label="Mensagem" maxLength={BANNER_MESSAGE_MAX} value={form.mensagem ?? ""} onChange={(event) => onChange({ ...form, mensagem: event.target.value })} className={`${fieldClassName} min-h-28 resize-y`} placeholder="Conte o essencial para quem verá o destaque" />
       </label>
 
         <label className={labelClassName}>Para onde o destaque leva <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.link ?? ""} onChange={(event) => onChange({ ...form, link: event.target.value })} aria-invalid={Boolean(linkError)} aria-describedby={linkError ? "banner-link-error" : undefined} className={fieldClassName} placeholder="https://site.com/pagina" />{linkError ? <span id="banner-link-error" className="mt-1.5 block text-sm font-semibold text-danger">{linkError}</span> : null}</label>
-        <details className="border-b border-line pb-3"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Opções da publicação</summary><div className="pt-2">      <fieldset className="m-0 border-0 p-0">
-        <legend className={`${labelClassName} mb-1.5 p-0`}>Tipo</legend>
-        <div className="flex flex-wrap gap-2">{BANNER_TYPE_OPTIONS.map((option) => {
-          const active = (form.tipo ?? "aviso") === option.value;
-          return <button key={option.value} type="button" aria-pressed={active} onClick={() => onChange({ ...form, tipo: option.value })} className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${active ? "border-line bg-primary text-white" : "border-line bg-surface text-ink hover:bg-selection/35"}`}>{option.label}</button>;
-        })}</div>
-      </fieldset>
-</div></details>
+        <div className="border-b border-line pb-5"><AdminChoiceGroup legend="Tipo" value={form.tipo ?? "aviso"} options={BANNER_TYPE_OPTIONS} onChange={tipo => onChange({ ...form, tipo })} />
+</div>
       </section>
-      <section aria-labelledby="banner-appearance-title" className="grid gap-4">
-        <h3 id="banner-appearance-title" className="m-0 text-base font-semibold">Aparência</h3>
-        <div className="grid gap-2 rounded-xl border border-line p-3">
+      <BannerPreview banner={preview} titleRef={previewRef} />
+      <section aria-labelledby="banner-appearance-title" className="grid min-w-0 gap-4 md:col-start-1">
+        <h3 id="banner-appearance-title" className="m-0 font-display text-xl font-medium">Aparência</h3>
+        <AdminChoiceGroup legend="Formato" variant="cards" columns={2} value={artwork ? "artwork" : format} options={BANNER_FORMATS} onChange={value => {
+          setFormat(value);
+          if (value === "composition" && artwork) { onResetArtwork(); onChange({ ...form, bgImg: "" }); }
+        }} />
+        {artwork || format === "artwork" ? <div className="grid gap-2">
           <label className={labelClassName}>
             {artwork ? "Substituir arte pronta" : "Enviar arte pronta"}
-            <input type="file" accept={bannerArtworkTypes.join(",")} disabled={artworkPending}
+            <input type="file" accept={bannerArtworkTypes.join(",")} disabled={artworkPending} required={!artwork}
               aria-describedby="banner-artwork-help"
-              className={`${fieldClassName} file:mr-3 file:rounded-lg file:border-0 file:bg-selection file:px-3 file:py-1.5 file:font-semibold file:text-primary`}
+              className={`${fieldClassName} text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-selection file:px-3 file:py-1.5 file:font-semibold file:text-primary`}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
@@ -613,11 +676,11 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
               }} />
           </label>
           <p id="banner-artwork-help" className="m-0 text-sm text-muted">
-            Recomendamos <strong className="font-semibold text-ink">1200 × 675 px (16:9)</strong>. Outras proporções são aceitas e a arte aparece inteira.
-            Arquivos JPG, PNG ou WebP de até 4 MB. Inclua na mensagem as informações essenciais da imagem.
+            <strong className="font-semibold text-ink">JPG, PNG ou WebP · até 4 MB.</strong> Recomendamos 1200 × 675 px. A arte aparece inteira. Inclua as informações essenciais na mensagem.
           </p>
           {artworkPending ? <p role="status" className="m-0 text-sm text-muted">Enviando arte…</p> : null}
           {artworkError ? <p role="alert" className="m-0 text-sm font-semibold text-danger">{artworkError}</p> : null}
+          {artwork ? <div className="flex items-center gap-3 rounded-xl border border-line p-2"><img src={form.bgImg ?? undefined} alt="" className="h-16 w-24 rounded-lg bg-canvas object-contain" /><span className="text-sm font-semibold text-primary"><Check size={16} className="mr-1 inline" aria-hidden="true" />Arte selecionada</span></div> : null}
           {artwork ? <fieldset className="m-0 border-0 p-0">
             <legend className={labelClassName}>Texto abaixo da arte</legend>
             {([
@@ -636,9 +699,8 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
             ))}
           </fieldset> : null}
           {artwork ? <button type="button" disabled={artworkPending} className="min-h-11 w-fit rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
-            onClick={() => { onResetArtwork(); onChange({ ...form, bgImg: "" }); }}>Remover arte pronta</button> : null}
-        </div>
-        {!artwork ? <>
+            onClick={() => { onResetArtwork(); onChange({ ...form, bgImg: "" }); setFormat("composition"); }}>Remover arte pronta</button> : null}
+        </div> : <>
         <label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" value={form.bgImg ?? ""} onChange={(event) => onChange({ ...form, bgImg: event.target.value })} aria-invalid={Boolean(imageError)} aria-describedby={imageError ? "banner-image-error" : "banner-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />{imageError ? <span id="banner-image-error" className="mt-1.5 block text-sm font-semibold text-danger">{imageError}</span> : <span id="banner-image-help" className="mt-1.5 block text-sm leading-5 text-muted">Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.</span>}</label>
         <BannerVisualEditor visual={visual} image={preview.bgImg}
           onChange={(visual) => onChange({ ...form, visual })} legacyColors={<>
@@ -663,10 +725,9 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
         </div>
       </details>
         </>} />
-        </> : null}
+        </>}
+        <button type="button" onClick={() => { previewRef.current?.scrollIntoView({ block: "start" }); previewRef.current?.focus({ preventScroll: true }); }} className={`${buttonClasses.ghost.md} w-fit md:hidden`}><Eye size={17} aria-hidden="true" />Revisar prévia</button>
       </section>
-    </div>
-    <BannerPreview banner={preview} titleRef={previewRef} />
   </div>;
 }
 
@@ -678,7 +739,7 @@ function SaveNotice({ error, resource }: { error: Error | null; resource: "canal
   }
   return <AdminNotice className="mb-4">Não foi possível salvar o {resource}. Seus dados foram mantidos. Tente novamente.</AdminNotice>;
 }
-function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, visual: supportedHighlightVisual(item.visual), order }; }
+function bannerRequest(item: PublicHomeBanner, order: number): UpsertBannerRequest { return { tipo: item.tipo, titulo: item.titulo, mensagem: item.mensagem, link: item.link, bgImg: item.bgImg, bgColor: item.bgColor, visual: supportedHighlightVisual(item.visual), isActive: item.isActive !== false, order }; }
 function getBannerUrlError(value?: string | null) { if (!value?.trim()) return undefined; try { return ["http:", "https:"].includes(new URL(value.trim()).protocol) ? undefined : "Use um endereço que comece com https:// ou http://."; } catch { return "Use um endereço completo, começando com https:// ou http://."; } }
 function isValidDestination(value: string) {
   const normalized = normalizeLinkUrl(value);
