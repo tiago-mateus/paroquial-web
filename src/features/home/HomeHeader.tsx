@@ -56,7 +56,7 @@ type HomeAction = {
 };
 
 const actionCardBaseClass = (preview: boolean) =>
-  `flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 ${preview ? "min-h-12" : "min-h-11 sm:min-h-[54px] sm:justify-start sm:px-4"}`;
+  `flex min-w-0 touch-manipulation items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 ${preview ? "min-h-12" : "min-h-11 sm:min-h-[54px] sm:justify-start sm:px-4"}`;
 
 export function HomeHeader({
   tenantName,

@@ -3,61 +3,86 @@
   --liturgy-text: #fffdf7;
   --liturgy-detail: #e1eee4;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  padding: 10px 14px 10px 12px;
+  gap: 10px;
+  min-height: 56px;
+  padding: 9px 12px 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--liturgy-bg) 22%, var(--color-line));
+  border-inline-start: 3.5px solid var(--liturgy-bg);
   border-radius: 12px;
-  background-color: var(--liturgy-bg);
-  color: var(--liturgy-text);
+  background-color: color-mix(in srgb, var(--liturgy-bg) 7%, var(--color-surface));
+  color: var(--color-ink);
   text-decoration: none;
-  transition: background-color 160ms ease;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-[data-liturgy-color="roxo"] .daily-liturgy { --liturgy-bg: #59416e; --liturgy-detail: #f0e5f7; }
-[data-liturgy-color="vermelho"] .daily-liturgy { --liturgy-bg: #952d38; --liturgy-detail: #f8e4e6; }
-[data-liturgy-color="rosa"] .daily-liturgy { --liturgy-bg: #963f62; --liturgy-detail: #fae6ef; }
-[data-liturgy-color="preto"] .daily-liturgy { --liturgy-bg: #303534; --liturgy-detail: #e1e7e4; }
-[data-liturgy-color="branco"] .daily-liturgy { --liturgy-bg: #ecdfbf; --liturgy-text: #362b1c; --liturgy-detail: #55452d; }
+[data-liturgy-color="roxo"] .daily-liturgy { --liturgy-bg: #61437a; }
+[data-liturgy-color="vermelho"] .daily-liturgy { --liturgy-bg: #9b2c38; }
+[data-liturgy-color="rosa"] .daily-liturgy { --liturgy-bg: #9c4066; }
+[data-liturgy-color="preto"] .daily-liturgy { --liturgy-bg: #2f3534; }
+[data-liturgy-color="branco"] .daily-liturgy { --liturgy-bg: #8a6414; --liturgy-text: #fffdf7; }
 [data-liturgy-color="neutro"] .daily-liturgy,
 .daily-liturgy--placeholder {
-  --liturgy-bg: var(--color-selection);
-  --liturgy-text: var(--color-ink);
-  --liturgy-detail: var(--color-muted);
+  --liturgy-bg: var(--color-primary);
+  --liturgy-text: #fffdf7;
+  border-color: var(--color-line);
+  border-inline-start-color: var(--color-line);
+  background-color: var(--color-surface);
 }
 
 @media (hover: hover) {
-  a.daily-liturgy:hover { background-color: color-mix(in srgb, var(--liturgy-bg) 91%, black); }
+  a.daily-liturgy:hover {
+    background-color: color-mix(in srgb, var(--liturgy-bg) 12%, var(--color-surface));
+    border-color: color-mix(in srgb, var(--liturgy-bg) 35%, var(--color-line));
+  }
 }
-a.daily-liturgy:active { background-color: color-mix(in srgb, var(--liturgy-bg) 86%, black); }
+a.daily-liturgy:active {
+  background-color: color-mix(in srgb, var(--liturgy-bg) 16%, var(--color-surface));
+}
 a.daily-liturgy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 
 .daily-liturgy__icon {
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--liturgy-text) 15%, transparent);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--liturgy-bg);
+  color: var(--liturgy-text);
 }
 
 .daily-liturgy__copy { min-width: 0; overflow-wrap: anywhere; }
 .daily-liturgy__title {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 8px;
+  align-items: baseline;
+  column-gap: 6px;
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.3;
+  color: var(--color-ink);
 }
-.daily-liturgy__reference { flex: none; max-width: 100%; font-weight: 600; }
-.daily-liturgy__detail {
-  margin: 3px 0 0;
-  color: var(--liturgy-detail);
+.daily-liturgy__reference {
+  flex: none;
+  max-width: 100%;
   font-size: 13px;
-  line-height: 1.4;
-  text-wrap: balance;
+  font-weight: 600;
+  color: var(--liturgy-bg);
+}
+.daily-liturgy__detail {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.daily-liturgy > svg {
+  color: var(--liturgy-bg);
 }
 
 @media (prefers-reduced-motion: reduce) { .daily-liturgy { transition: none; } }
