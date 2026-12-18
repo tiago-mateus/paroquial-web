@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { apiFetch } from "../../shared/api/http";
+import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
+import { SelectField } from "../../shared/components/SelectField";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import type { LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
-import { ufOptions, suggestSlug } from "./subscription.api";
+import { suggestSlug } from "./subscription.api";
 import { bigButtonClass, fieldClass, FormField, outlineClass, SubscriptionShell } from "./SubscriptionShell";
 
 type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean };
@@ -17,7 +19,25 @@ type SlugStatus =
   | { state: "taken"; slug: string };
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_COOLDOWN_SECONDS = 30;
+
+function getPasswordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string; colorClass: string } {
+  if (!value) return { level: 0, label: "", colorClass: "" };
+  const hasMinLength = value.length >= 10;
+  const hasLongLength = value.length >= 14;
+  const hasVariety = /[0-9]/.test(value) || /[^a-zA-Z0-9\s]/.test(value);
+  const hasUpperAndLower = /[a-z]/.test(value) && /[A-Z]/.test(value);
+
+  if (!hasMinLength) return { level: 1, label: "Curta demais", colorClass: "bg-danger" };
+  if (hasLongLength || (hasVariety && hasUpperAndLower)) {
+    return { level: 3, label: "Forte", colorClass: "bg-success" };
+  }
+  if (hasVariety || value.length >= 12) {
+    return { level: 2, label: "Boa", colorClass: "bg-accent" };
+  }
+  return { level: 1, label: "Aceitável", colorClass: "bg-accent" };
+}
 
 const post = <T,>(path: string, data?: unknown) =>
   apiFetch<T>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data) });
@@ -64,12 +84,37 @@ export function FreeSignupPage() {
   const [errorCode, setErrorCode] = useState<unknown>();
   const [status, setStatus] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [accountName, setAccountName] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [accountTouched, setAccountTouched] = useState<Record<string, boolean>>({});
+  const [accountSubmitted, setAccountSubmitted] = useState(false);
   const [verificationCode, setVerificationCode] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [name, setName] = useState("");
+  const [parishState, setParishState] = useState("");
+  const [city, setCity] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: "idle" });
+
+  const citiesQuery = useBrazilCities(parishState);
+  const stateOptions = useMemo(
+    () =>
+      BRAZIL_STATES.map((state) => ({
+        value: state.uf,
+        label: `${state.uf} — ${state.name}`,
+        keywords: `${state.uf} ${state.name}`,
+      })),
+    [],
+  );
+  const cityOptions = useMemo(
+    () => (citiesQuery.data ?? []).map((cityName) => ({ value: cityName, label: cityName })),
+    [citiesQuery.data],
+  );
 
   const account = session.data;
   const codeSent = account?.emailCodeSent !== false;
@@ -164,6 +209,46 @@ export function FreeSignupPage() {
   const slugUnavailable =
     (slugStatus.state === "taken" && slugStatus.slug === trimmedSlug) || errorCode === "SLUG_TAKEN";
 
+  const trimmedAccountName = accountName.trim();
+  const trimmedAccountEmail = accountEmail.trim();
+  const hasMinPassword = password.length >= 10;
+  const hasPasswordMax = password.length <= 128;
+  const hasPasswordVariety = /[0-9]/.test(password) || /[^a-zA-Z0-9\s]/.test(password);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordStrength = getPasswordStrength(password);
+
+  const accountErrors = {
+    name:
+      trimmedAccountName.length < 2
+        ? "Informe seu nome (mínimo de 2 caracteres)."
+        : "",
+    email:
+      !EMAIL_PATTERN.test(trimmedAccountEmail)
+        ? "Informe um e-mail válido (ex.: nome@paroquia.org.br)."
+        : "",
+    password: !hasMinPassword
+      ? "A senha precisa ter pelo menos 10 caracteres."
+      : !hasPasswordMax
+        ? "A senha deve ter no máximo 128 caracteres."
+        : "",
+    confirmPassword: !confirmPassword
+      ? "Repita a senha para confirmar."
+      : confirmPassword !== password
+        ? "As senhas não coincidem."
+        : "",
+    terms: !acceptedTerms
+      ? "Aceite os Termos de uso e a Política de privacidade para continuar."
+      : "",
+  };
+
+  function showAccountError(fieldName: keyof typeof accountErrors) {
+    return (accountSubmitted || accountTouched[fieldName]) ? accountErrors[fieldName] : "";
+  }
+
+  function touchAccountField(fieldName: keyof typeof accountErrors) {
+    setAccountTouched((previous) => (previous[fieldName] ? previous : { ...previous, [fieldName]: true }));
+  }
+
   return (
     <SubscriptionShell compact signedIn={Boolean(account)}>
       <ol aria-label="Etapas do cadastro" className="mb-6 mt-0 flex items-center gap-2 p-0 text-sm">
@@ -226,11 +311,25 @@ export function FreeSignupPage() {
           </p>
           <form
             key="account"
-            onSubmit={(event) =>
-              submit(event, async (data) => {
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              setAccountSubmitted(true);
+              if (
+                accountErrors.name ||
+                accountErrors.email ||
+                accountErrors.password ||
+                accountErrors.confirmPassword ||
+                accountErrors.terms
+              ) {
+                return;
+              }
+              void action(async () => {
                 saveAccount(
                   await post<Account>("auth/register", {
-                    ...data,
+                    name: trimmedAccountName,
+                    email: trimmedAccountEmail,
+                    password,
                     termsVersion: terms.version,
                     privacyVersion: terms.privacyVersion,
                     acceptedTerms: true,
@@ -241,14 +340,60 @@ export function FreeSignupPage() {
                 } catch {
                   setStatus("Conta criada! Clique em Enviar código para confirmar seu e-mail.");
                 }
-              })
-            }
+              });
+            }}
           >
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-              {field("name", "Nome do responsável", "text", "name", 120, 2, "Ex.: Maria ou Pe. Carlos…")}
-              {field("email", "E-mail", "email", "email", 254, undefined, "secretaria@suaparoquia.org.br…")}
+              <FormField
+                id="free-name"
+                label="Nome do responsável"
+                error={showAccountError("name") || undefined}
+              >
+                <input
+                  id="free-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Ex.: Maria ou Pe. Carlos…"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={accountName}
+                  aria-invalid={Boolean(showAccountError("name")) || undefined}
+                  aria-describedby={showAccountError("name") ? "free-name-error" : undefined}
+                  onChange={(event) => setAccountName(event.target.value)}
+                  onBlur={() => touchAccountField("name")}
+                  className={fieldClass}
+                />
+              </FormField>
 
-              <FormField id="free-password" label="Senha" hint="Use pelo menos 10 caracteres.">
+              <FormField
+                id="free-email"
+                label="E-mail"
+                error={showAccountError("email") || undefined}
+              >
+                <input
+                  id="free-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="secretaria@suaparoquia.org.br…"
+                  required
+                  maxLength={254}
+                  value={accountEmail}
+                  aria-invalid={Boolean(showAccountError("email")) || undefined}
+                  aria-describedby={showAccountError("email") ? "free-email-error" : undefined}
+                  onChange={(event) => setAccountEmail(event.target.value)}
+                  onBlur={() => touchAccountField("email")}
+                  className={fieldClass}
+                />
+              </FormField>
+
+              <FormField
+                id="free-password"
+                label="Senha"
+                error={showAccountError("password") || undefined}
+              >
                 <div className="relative">
                   <input
                     id="free-password"
@@ -258,7 +403,13 @@ export function FreeSignupPage() {
                     required
                     minLength={10}
                     maxLength={128}
-                    aria-describedby="free-password-hint"
+                    value={password}
+                    aria-invalid={Boolean(showAccountError("password")) || undefined}
+                    aria-describedby={
+                      showAccountError("password") ? "free-password-rules free-password-error" : "free-password-rules"
+                    }
+                    onChange={(event) => setPassword(event.target.value)}
+                    onBlur={() => touchAccountField("password")}
                     className={fieldClass + " pr-12"}
                   />
                   <button
@@ -271,27 +422,157 @@ export function FreeSignupPage() {
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
+
+                <div id="free-password-rules" className="mt-2.5 space-y-2">
+                  {password.length > 0 ? (
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-1 gap-1" aria-hidden="true">
+                        {[1, 2, 3].map((step) => (
+                          <span
+                            key={step}
+                            className={
+                              "h-1.5 flex-1 rounded-full transition-colors " +
+                              (step <= passwordStrength.level ? passwordStrength.colorClass : "bg-line")
+                            }
+                          />
+                        ))}
+                      </div>
+                      <span
+                        className={
+                          "text-xs font-semibold " +
+                          (passwordStrength.level === 3
+                            ? "text-success"
+                            : !hasMinPassword
+                              ? "text-danger"
+                              : "text-muted")
+                        }
+                      >
+                        {passwordStrength.label}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <ul className="m-0 grid list-none gap-1 p-0 text-xs">
+                    <li
+                      className={
+                        "flex items-center gap-1.5 " +
+                        (hasMinPassword ? "font-semibold text-success" : "text-muted")
+                      }
+                    >
+                      {hasMinPassword ? (
+                        <Check size={13} aria-hidden="true" className="shrink-0" />
+                      ) : (
+                        <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full border border-control-border" />
+                      )}
+                      <span>Pelo menos 10 caracteres</span>
+                    </li>
+                    <li
+                      className={
+                        "flex items-center gap-1.5 " +
+                        (hasPasswordVariety ? "font-semibold text-success" : "text-muted")
+                      }
+                    >
+                      {hasPasswordVariety ? (
+                        <Check size={13} aria-hidden="true" className="shrink-0" />
+                      ) : (
+                        <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full border border-control-border" />
+                      )}
+                      <span>Números ou símbolos (recomendado)</span>
+                    </li>
+                  </ul>
+                </div>
               </FormField>
 
-              <label className="mb-5 flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-5 text-ink">
-                <input type="checkbox" required className="mt-1 size-4 shrink-0 accent-primary" />
-                <span>
-                  Aceito os{" "}
-                  <a href={terms.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
-                    Termos de uso
-                  </a>{" "}
-                  e a{" "}
-                  <a
-                    href={terms.privacyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-primary underline"
+              <FormField
+                id="free-confirm-password"
+                label="Confirmar senha"
+                error={
+                  (accountSubmitted || accountTouched.confirmPassword || confirmPassword.length > 0)
+                    ? accountErrors.confirmPassword || undefined
+                    : undefined
+                }
+              >
+                <div className="relative">
+                  <input
+                    id="free-confirm-password"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    aria-invalid={
+                      Boolean(
+                        (accountSubmitted || accountTouched.confirmPassword || confirmPassword.length > 0) &&
+                          accountErrors.confirmPassword,
+                      ) || undefined
+                    }
+                    aria-describedby={
+                      (accountSubmitted || accountTouched.confirmPassword || confirmPassword.length > 0) &&
+                      accountErrors.confirmPassword
+                        ? "free-confirm-password-error"
+                        : passwordsMatch
+                          ? "free-confirm-password-ok"
+                          : undefined
+                    }
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onBlur={() => touchAccountField("confirmPassword")}
+                    className={fieldClass + " pr-12"}
+                  />
+                  <button
+                    type="button"
+                    aria-controls="free-confirm-password"
+                    aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
+                    onClick={() => setShowConfirmPassword((value) => !value)}
+                    className="absolute right-1.5 top-1/2 inline-flex size-10 -translate-y-1/2 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
                   >
-                    Política de privacidade
-                  </a>
-                  .
-                </span>
-              </label>
+                    {showConfirmPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
+                {passwordsMatch && hasMinPassword ? (
+                  <p id="free-confirm-password-ok" className="mb-0 mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-success">
+                    <Check size={13} aria-hidden="true" />
+                    <span>As senhas coincidem.</span>
+                  </p>
+                ) : null}
+              </FormField>
+
+              <div className="mb-5">
+                <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-5 text-ink">
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    aria-invalid={Boolean(showAccountError("terms")) || undefined}
+                    aria-describedby={showAccountError("terms") ? "free-terms-error" : undefined}
+                    onChange={(event) => {
+                      setAcceptedTerms(event.target.checked);
+                      touchAccountField("terms");
+                    }}
+                    className="mt-1 size-4 shrink-0 accent-primary"
+                  />
+                  <span>
+                    Aceito os{" "}
+                    <a href={terms.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
+                      Termos de uso
+                    </a>{" "}
+                    e a{" "}
+                    <a
+                      href={terms.privacyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-primary underline"
+                    >
+                      Política de privacidade
+                    </a>
+                    .
+                  </span>
+                </label>
+                {showAccountError("terms") ? (
+                  <p id="free-terms-error" className="mb-0 mt-1.5 flex items-start gap-1.5 text-sm font-medium leading-5 text-danger">
+                    <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    <span>{showAccountError("terms")}</span>
+                  </p>
+                ) : null}
+              </div>
 
               <button className={bigButtonClass} type="submit">
                 {busy ? "Criando conta…" : "Criar conta e continuar"}
@@ -392,17 +673,28 @@ export function FreeSignupPage() {
           </p>
           <form
             key="parish"
-            onSubmit={(event) =>
-              submit(event, async (data) => {
-                const normalizedSlug = trimmedSlug;
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!parishState) {
+                setError("Selecione o estado (UF) da paróquia.");
+                return;
+              }
+              if (city.trim().length < 2) {
+                setError("Informe ou selecione a cidade da paróquia.");
+                return;
+              }
+              const normalizedSlug = trimmedSlug;
+              void action(async () => {
                 saveAccount(
                   await post<Account>("freemium/parish", {
-                    ...data,
+                    name: name.trim(),
+                    city: city.trim(),
+                    state: parishState,
                     slug: normalizedSlug,
                   }),
                 );
-              })
-            }
+              });
+            }}
           >
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
               <FormField id="free-parish" label="Nome da paróquia">
@@ -423,26 +715,71 @@ export function FreeSignupPage() {
                 />
               </FormField>
 
-              <div className="grid grid-cols-[minmax(0,1fr)_6.25rem] gap-3">
-                {field("city", "Cidade", "text", "address-level2", 100, 2, "Ex.: Itaitinga…")}
-                <FormField id="free-state" label="UF">
-                  <select
+              <div className="grid gap-x-3 sm:grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)]">
+                <FormField id="free-state" label="Estado (UF)">
+                  <SelectField
                     id="free-state"
                     name="state"
-                    autoComplete="address-level1"
-                    className={fieldClass + " bg-surface"}
+                    value={parishState}
+                    onChange={(nextUf) => {
+                      setParishState(nextUf);
+                      setCity("");
+                      if (error) setError("");
+                    }}
+                    options={stateOptions}
+                    placeholder="Selecione…"
+                    searchPlaceholder="Buscar estado…"
+                    searchable
                     required
-                    defaultValue=""
-                  >
-                    <option value="" disabled>
-                      UF
-                    </option>
-                    {ufOptions.map((uf) => (
-                      <option key={uf} value={uf}>
-                        {uf}
-                      </option>
-                    ))}
-                  </select>
+                    disabled={busy}
+                  />
+                </FormField>
+
+                <FormField
+                  id="free-city"
+                  label="Cidade"
+                  hint={
+                    citiesQuery.isError
+                      ? "Não foi possível carregar a lista do IBGE. Digite o nome da cidade."
+                      : undefined
+                  }
+                >
+                  {citiesQuery.isError ? (
+                    <input
+                      id="free-city"
+                      name="city"
+                      type="text"
+                      autoComplete="address-level2"
+                      placeholder="Ex.: Itaitinga…"
+                      className={fieldClass}
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      value={city}
+                      onChange={(event) => {
+                        setCity(event.target.value);
+                        if (error) setError("");
+                      }}
+                    />
+                  ) : (
+                    <SelectField
+                      id="free-city"
+                      name="city"
+                      value={city}
+                      onChange={(nextCity) => {
+                        setCity(nextCity);
+                        if (error) setError("");
+                      }}
+                      options={cityOptions}
+                      placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
+                      searchPlaceholder="Buscar cidade…"
+                      emptyMessage="Nenhuma cidade encontrada."
+                      searchable
+                      loading={citiesQuery.isLoading}
+                      disabled={busy || !parishState || citiesQuery.isLoading}
+                      required
+                    />
+                  )}
                 </FormField>
               </div>
 
@@ -519,32 +856,5 @@ export function FreeSignupPage() {
         </p>
       ) : null}
     </SubscriptionShell>
-  );
-}
-
-function field(
-  name: string,
-  label: string,
-  type: string,
-  autoComplete: string,
-  maxLength: number,
-  minLength?: number,
-  placeholder?: string,
-) {
-  const id = "free-" + name;
-  return (
-    <FormField id={id} label={label}>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        className={fieldClass}
-        required
-        maxLength={maxLength}
-        minLength={minLength}
-      />
-    </FormField>
   );
 }
