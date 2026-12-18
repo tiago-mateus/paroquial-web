@@ -11,7 +11,6 @@ import {
 } from '../../shared/api/events';
 import { getTenantChurches } from '../../shared/api/churches';
 import { AdminPageHeader } from '../admin/AdminPageHeader';
-import { buttonClasses } from '../../shared/styles/controls';
 import { AdminCalendarNavigator } from './admin/components/AdminCalendarNavigator';
 import { AdminEventFilters } from './admin/components/AdminEventFilters';
 import { eventTypeOptions, parseCalendarView, type CalendarViewMode } from './admin/calendarAdmin.constants';
@@ -24,6 +23,7 @@ import { Agenda } from './components/Agenda';
 import type { EventEditor, EventFormError } from './admin/components/AdminEventFormDialog';
 import { DeleteEventDialog } from './admin/components/DeleteEventDialog';
 import { AdminPage, AdminPageContent } from '../admin/AdminPage';
+import { publicParishPath } from '../../shared/lib/publicParishRoutes';
 import { Plus, X } from 'lucide-react';
 import {
   addDays,
@@ -294,24 +294,39 @@ export function AdminCalendarPage() {
   }
 
   return (
-    <AdminPage className="agenda-page bg-canvas max-w-full overflow-x-clip" header={<AdminPageHeader title="Agenda" />}>
+    <AdminPage
+      className="agenda-page bg-canvas max-w-full overflow-x-clip"
+      header={
+        <AdminPageHeader
+          title="Agenda"
+          description="Gerencie missas, encontros e celebrações publicadas no site."
+          publicHref={publicParishPath('calendar', tenantSlug)}
+          publicLabel="Ver agenda pública"
+          publicShortLabel="Ver no site"
+          primaryAction={{
+            kind: 'create',
+            label: 'Novo evento',
+            showMobileLabel: true,
+            icon: Plus,
+            onClick: openCreateFromToolbar,
+            buttonRef: createButtonRef,
+            mobileHidden: Boolean(editor || deleteCandidate || monthSheetOpen || filtersOpen),
+          }}
+        />
+      }
+    >
       <AdminPageContent width="wide" className="agenda-page-content max-w-none gap-0 px-4 pb-8 pt-3 md:px-6 md:pt-4 xl:px-8">
         <section aria-labelledby="admin-agenda-period" className="agenda-work-area mx-auto w-full max-w-300 min-w-0">
           {requestedEventMissing ? <p role="status" className="my-3 text-sm text-warning">Este compromisso não está mais disponível. Confira a programação abaixo.</p> : null}
           {offline ? <p role="status" className="agenda-offline-notice mb-6 border-b border-line py-3 text-base leading-6 text-accent-ink">Você está sem conexão. A programação já carregada continua disponível. Reconecte-se para salvar alterações.</p> : null}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <AdminCalendarNavigator
-                view={view}
-                onViewChange={setView}
-                selectedDate={selectedDate}
-                onToday={() => selectDate(today)}
-                onChangePeriod={changePeriod}
-                onOpenMonth={() => setMonthSheetOpen(true)}
-              />
-            </div>
-            <button type="button" ref={createButtonRef} onClick={openCreateFromToolbar} className={`${buttonClasses.primary.md} shrink-0`}><Plus size={18} aria-hidden="true" />Novo evento</button>
-          </div>
+          <AdminCalendarNavigator
+            view={view}
+            onViewChange={setView}
+            selectedDate={selectedDate}
+            onToday={() => selectDate(today)}
+            onChangePeriod={changePeriod}
+            onOpenMonth={() => setMonthSheetOpen(true)}
+          />
           {/* Só a lista tem o minicalendário ao lado; mês e semana usam a largura toda. */}
           <div className={`agenda-content-columns mt-4 min-w-0 @4xl/admin:grid @4xl/admin:items-start @4xl/admin:gap-6 ${view === 'list' ? '@4xl/admin:grid-cols-[minmax(0,1fr)_18.5rem]' : 'is-wide-view @4xl/admin:grid-cols-1'}`}>
           <div className="agenda-program-column min-w-0">

@@ -25,6 +25,6 @@ export function SiteStatusCard({ status, loading, errors, onRetry, base, priorit
     {errors.length ? <div role="alert" className="mt-3 text-sm leading-5 text-muted">Não foi possível atualizar: {errors.join(', ')}.<button type="button" onClick={onRetry} className={`${buttonClasses.ghost.md} -ml-3 mt-1`}>Tentar novamente</button></div> : null}
     {items.length ? <ul aria-label="Itens para revisar" className="mb-0 mt-3 list-none divide-y divide-line border-t border-line p-0">{items.map(item => <li key={item.id}><AttentionItem item={item} /></li>)}</ul> : !loading && !errors.length ? <p className="mb-0 mt-4 flex items-start gap-2 text-sm leading-6 text-muted"><CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />Os dados de contato, locais e capa verificados estão preenchidos.</p> : null}
     {status.items.length > 3 ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={`${buttonClasses.ghost.md} -ml-3 mt-1`}>{expanded ? 'Mostrar menos' : `Ver todos os ${status.items.length} pontos`}</button> : null}
-    <div className="mt-4 border-t border-line pt-2"><Link to={`${base}/site/status`} className={`${buttonClasses.ghost.md} -ml-3`}>Conferir informações do site<ChevronRight size={16} aria-hidden="true" /></Link></div>
+    <div className="mt-4 border-t border-line pt-2"><Link to={`${base}/paroquia/publicacao`} className={`${buttonClasses.ghost.md} -ml-3`}>Conferir publicação do site<ChevronRight size={16} aria-hidden="true" /></Link></div>
   </AdminSurface>;
 }

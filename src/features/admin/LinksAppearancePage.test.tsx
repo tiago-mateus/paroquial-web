@@ -132,7 +132,7 @@ describe("Aparência da página de links", () => {
     await choose(/Clássico/);
     expect(screen.getByLabelText("Foto de perfil")).toBeInTheDocument();
     expect(screen.queryByLabelText("Imagem de capa")).not.toBeInTheDocument();
-    expect(screen.getByText(/não destaca links/)).toBeInTheDocument();
+    expect(screen.getByText(/não destaca canais/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Foto de perfil"), { target: { value: "https://site.com/perfil.jpg" } });
     await choose(/Institucional/);

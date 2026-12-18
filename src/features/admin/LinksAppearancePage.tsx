@@ -3,6 +3,7 @@ import { Eye } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { getAdminTenantLinks, updateTenantLink, type PublicLink } from "../../shared/api/links";
 import {
   imageUrlError, safeImageUrl, LEGACY_LINKS_TEMPLATE, LINK_RADII, LINKS_PAGE_LIMITS,
@@ -20,9 +21,12 @@ import { linksTemplates } from "../links/templates/registry";
 import type { ResolvedLinkStyle } from "../links/templates/types";
 import { resolveLinksPage } from "../links/templates/resolve";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
+import { AdminChoiceGroup } from "./AdminChoiceGroup";
 import { AdminFormSection, AdminPage, AdminPageContent } from "./AdminPage";
+import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminSaveBar } from "./AdminSaveBar";
-import { AdminSectionTabs } from "./AdminSectionTabs";
+import { AdminErrorState, AdminLoadingState } from "./AdminStates";
+import { AdminSwitch } from "./AdminSwitch";
 import { linkRequest } from "./linkRequest";
 import { LinksPreview } from "./LinksPreview";
 import { LinksViewTabs } from "./LinksViewTabs";
@@ -51,13 +55,9 @@ function Loader({ tenantSlug }: { tenantSlug: string }) {
   const linksQuery = useQuery({ queryKey: ["admin", "links", tenantSlug], queryFn: () => getAdminTenantLinks(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
   const churchesQuery = usePublicChurches(tenantSlug, { retry: false });
 
-  if (tenantQuery.isLoading || linksQuery.isLoading) return <Shell><div role="status" aria-label="Carregando aparência" className="h-[38rem] animate-pulse rounded-2xl border border-line bg-surface" /></Shell>;
+  if (tenantQuery.isLoading || linksQuery.isLoading) return <Shell tenantSlug={tenantSlug}><AdminLoadingState label="Carregando aparência…" variant="form" /></Shell>;
   if (tenantQuery.isError || linksQuery.isError || !tenantQuery.data || !linksQuery.data) {
-    return <Shell><div role="alert" className="rounded-2xl border border-line bg-surface px-4 py-10 text-center">
-      <p className="m-0 text-sm font-bold">Não foi possível carregar a aparência</p>
-      <p className="m-0 mt-1 text-sm text-muted">Tente novamente em instantes.</p>
-      <button type="button" onClick={() => { void tenantQuery.refetch(); void linksQuery.refetch(); }} className={`${buttonClasses.secondary.md} mt-4`}>Tentar novamente</button>
-    </div></Shell>;
+    return <Shell tenantSlug={tenantSlug}><AdminErrorState title="Não foi possível carregar a aparência" description="Tente novamente em instantes." onRetry={() => { void tenantQuery.refetch(); void linksQuery.refetch(); }} /></Shell>;
   }
   return <Editor tenantSlug={tenantSlug} tenant={tenantQuery.data} serverLinks={linksQuery.data} churches={churchesQuery.isError ? null : churchesQuery.data} />;
 }
@@ -141,7 +141,7 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
     style.icon && background && contrastRatio(style.icon, background) < 3 ? `Ícone: contraste ${contrastRatio(style.icon, background).toFixed(1).replace(".", ",")}:1, abaixo de 3:1.` : null,
   ].filter((issue): issue is string => Boolean(issue));
 
-  return <Shell dirty={dirty}>
+  return <Shell tenantSlug={tenantSlug} dirty={dirty}>
     <form noValidate className="grid w-full min-w-0 gap-5" onSubmit={(event) => { event.preventDefault(); if (dirty && !invalid && !mutation.isPending) mutation.mutate(); }}>
       <AdminSaveBar placement="inline" dirty={dirty} pending={mutation.isPending} invalid={invalid} saved={saved} error={mutation.error} label="Publicar alterações" onDiscard={() => setConfirmDiscard(true)} />
       <button type="button" onClick={() => document.getElementById("links-preview-heading")?.scrollIntoView({ block: "start" })} className={`${buttonClasses.secondary.md} justify-self-start @3xl/admin:hidden`}><Eye size={17} aria-hidden="true" />Ver prévia</button>
@@ -163,15 +163,15 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
               </label> : null}
               {can.avatar ? <UrlField label="Foto de perfil" value={header.avatarUrl ?? ""} error={errors.avatar} help="Link direto de uma imagem quadrada. Sem foto, mostramos o ícone da igreja." onChange={(value) => setHeader({ avatarUrl: value })} /> : null}
               {can.cover ? <UrlField label="Imagem de capa" value={header.coverUrl ?? ""} error={errors.cover} help="Em branco, usa a capa da página inicial ou a foto da matriz." onChange={(value) => setHeader({ coverUrl: value })} /> : null}
-              {can.location ? <Switch label="Mostrar cidade e estado" checked={page.header.showLocation} onChange={(value) => setHeader({ showLocation: value })} /> : null}
+              {can.location ? <AdminSwitch label="Mostrar cidade e estado" checked={page.header.showLocation} onChange={(value) => setHeader({ showLocation: value })} /> : null}
             </div>
           </AdminFormSection>
 
-          <AdminFormSection title="Aparência dos links" description="Valem para os links sem modelo de botão próprio.">
+          <AdminFormSection title="Aparência dos canais" description="Valem para os canais sem modelo de botão próprio.">
             <div className="grid gap-5">
-              {can.appearance ? <ChoiceGroup legend="Estilo" value={page.style.appearance} options={appearanceOptions} onChange={(value) => setStyle({ appearance: value })} /> : null}
-              {can.radius ? <ChoiceGroup legend="Arredondamento" value={page.style.radius} options={radiusOptions} onChange={(value) => setStyle({ radius: value })} /> : null}
-              {can.align ? <ChoiceGroup legend="Alinhamento do texto" value={page.style.align} options={[{ value: "start", label: "À esquerda" }, { value: "center", label: "Centralizado" }]} onChange={(value) => setStyle({ align: value })} /> : null}
+              {can.appearance ? <AdminChoiceGroup legend="Estilo" value={page.style.appearance} options={appearanceOptions} onChange={(value) => setStyle({ appearance: value })} /> : null}
+              {can.radius ? <AdminChoiceGroup legend="Arredondamento" value={page.style.radius} options={radiusOptions} onChange={(value) => setStyle({ radius: value })} /> : null}
+              {can.align ? <AdminChoiceGroup legend="Alinhamento do texto" value={page.style.align} options={[{ value: "start", label: "À esquerda" }, { value: "center", label: "Centralizado" }]} onChange={(value) => setStyle({ align: value })} /> : null}
               {can.colors ? <div className="grid gap-1">
                 <ColorField label="Cor de fundo" value={style.background ?? null} onChange={(value) => setStyle({ background: value })} />
                 <ColorField label="Cor do texto" value={style.text ?? null} onChange={(value) => setStyle({ text: value })} />
@@ -180,22 +180,22 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
                 {contrastIssues.map((issue) => <p key={issue} role="status" className="m-0 text-sm font-semibold text-warning">{issue}</p>)}
               </div> : null}
               <div className="grid">
-                {can.icons ? <Switch label="Mostrar ícones" checked={page.style.showIcons} onChange={(value) => setStyle({ showIcons: value })} /> : null}
-                {can.descriptions ? <Switch label="Mostrar descrições" hint="Aparecem nos canais que têm descrição." checked={page.style.showDescriptions} onChange={(value) => setStyle({ showDescriptions: value })} /> : null}
-                {can.domains ? <Switch label="Mostrar domínios" hint="Exibe o site de destino, como instagram.com." checked={page.style.showDomains} onChange={(value) => setStyle({ showDomains: value })} /> : null}
-                {customLinks ? <Switch label="Aplicar também aos links com modelo próprio" hint={`${customLinks} ${customLinks === 1 ? "canal tem" : "canais têm"} um modelo de botão escolhido individualmente e ${customLinks === 1 ? "o mantém" : "o mantêm"} por padrão.`} checked={page.style.overrideLinks} onChange={(value) => setStyle({ overrideLinks: value })} /> : null}
+                {can.icons ? <AdminSwitch label="Mostrar ícones" checked={page.style.showIcons} onChange={(value) => setStyle({ showIcons: value })} /> : null}
+                {can.descriptions ? <AdminSwitch label="Mostrar descrições" hint="Aparecem nos canais que têm descrição." checked={page.style.showDescriptions} onChange={(value) => setStyle({ showDescriptions: value })} /> : null}
+                {can.domains ? <AdminSwitch label="Mostrar domínios" hint="Exibe o site de destino, como instagram.com." checked={page.style.showDomains} onChange={(value) => setStyle({ showDomains: value })} /> : null}
+                {customLinks ? <AdminSwitch label="Aplicar também aos canais com modelo próprio" hint={`${customLinks} ${customLinks === 1 ? "canal tem" : "canais têm"} um modelo de botão escolhido individualmente e ${customLinks === 1 ? "o mantém" : "o mantêm"} por padrão.`} checked={page.style.overrideLinks} onChange={(value) => setStyle({ overrideLinks: value })} /> : null}
               </div>
             </div>
           </AdminFormSection>
 
-          <AdminFormSection title="Destaques" description="Dê mais espaço a inscrições, avisos ou outros canais importantes.">
+          <AdminFormSection title="Canais em destaque" description="Dê mais espaço a inscrições, avisos ou outros canais importantes.">
             {errors.linkImages && !can.featuredImage ? <p role="status" className="m-0 mb-3 text-sm text-danger">Selecione o modelo Destaque para corrigir o endereço da imagem antes de publicar.</p> : null}
             {can.featured ? <>
               <ul aria-label="Canais para destacar" className="m-0 list-none divide-y divide-line p-0">
                 {visibleLinks.map((link) => {
                   const edit = effective(link);
                   return <li key={link.id} className="py-1">
-                    <Switch label={<><span className="sr-only">Destacar</span>{" "}{link.title}</>} checked={edit.featured}
+                    <AdminSwitch label={<><span className="sr-only">Destacar</span>{" "}{link.title}</>} checked={edit.featured}
                       onChange={(featured) => setEdit(link, !featured && imageUrlError(edit.imageUrl) ? { featured, imageUrl: originalOf(link).imageUrl } : { featured })} />
                     {edit.featured ? <HighlightPreview link={link} tenantSlug={tenantSlug} style={page.style}
                       withImage={can.featuredImage} imageInput={edit.imageUrl} onImageChange={(value) => setEdit(link, { imageUrl: value })} /> : null}
@@ -204,17 +204,17 @@ function Editor({ tenantSlug, tenant, serverLinks, churches }: { tenantSlug: str
               </ul>
               {!visibleLinks.length ? <p className="m-0 text-sm text-muted">Adicione canais para poder destacá-los.</p> : null}
               <p className="m-0 mt-3 text-sm text-muted">A ordem segue a lista de canais. <Link to={{ search: "" }} className="font-semibold text-primary underline underline-offset-2">Reordenar canais</Link></p>
-            </> : <p className="m-0 text-sm text-muted">O modelo {template.name} não destaca links. Escolha Destaque ou Mosaico para usar este recurso.</p>}
+            </> : <p className="m-0 text-sm text-muted">O modelo {template.name} não destaca canais. Escolha Destaque ou Mosaico para usar este recurso.</p>}
           </AdminFormSection>
 
           <AdminFormSection title="Navegação interna" description="Atalhos para as áreas do Paroquial, apresentados conforme o modelo.">
             <div className="grid">
-              <Switch label="Mostrar atalhos" checked={page.shortcuts.enabled} onChange={(value) => setShortcuts({ enabled: value })} />
+              <AdminSwitch label="Mostrar atalhos" checked={page.shortcuts.enabled} onChange={(value) => setShortcuts({ enabled: value })} />
               {page.shortcuts.enabled ? <div className="grid pl-8">
-                <Switch label="Agenda" hint="Horários de missas e eventos." checked={page.shortcuts.agenda} onChange={(value) => setShortcuts({ agenda: value })} />
-                <Switch label="Igrejas" hint={churches === null || (churches && !churches.length) ? "Oculto no site enquanto o mapa estiver indisponível ou sem igrejas." : "Comunidades, localização e mapa."} checked={page.shortcuts.churches} onChange={(value) => setShortcuts({ churches: value })} />
-                <Switch label="Comunidade" hint="Visível apenas com o mural de intenções ativo." checked={!!page.shortcuts.community} onChange={(community) => setShortcuts({ community })} />
-                <Switch label="Início" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
+                <AdminSwitch label="Agenda" hint="Horários de missas e eventos." checked={page.shortcuts.agenda} onChange={(value) => setShortcuts({ agenda: value })} />
+                <AdminSwitch label="Igrejas" hint={churches === null || (churches && !churches.length) ? "Oculto no site enquanto o mapa estiver indisponível ou sem igrejas." : "Comunidades, localização e mapa."} checked={page.shortcuts.churches} onChange={(value) => setShortcuts({ churches: value })} />
+                <AdminSwitch label="Comunidade" hint="Visível apenas com o mural de intenções ativo." checked={!!page.shortcuts.community} onChange={(community) => setShortcuts({ community })} />
+                <AdminSwitch label="Início" hint="Avisos, informações e liturgia do dia." checked={page.shortcuts.portal} onChange={(value) => setShortcuts({ portal: value })} />
               </div> : null}
             </div>
           </AdminFormSection>
@@ -282,39 +282,16 @@ function HighlightCard({ link, tenantSlug, style, withImage, invalidImage }: {
 }
 
 
-function Shell({ children, dirty = false }: { children: ReactNode; dirty?: boolean }) {
-  return <AdminPage header={<AdminSectionTabs compact />}>
+function Shell({ tenantSlug, children, dirty = false }: { tenantSlug: string; children: ReactNode; dirty?: boolean }) {
+  return <AdminPage header={<AdminPageHeader title="Canais oficiais" description="Organize os links oficiais e personalize a página pública de canais." publicHref={publicParishPath("links", tenantSlug)} publicLabel="Ver página de canais" publicShortLabel="Ver no site" />}>
     <AdminPageContent width="wide" className="admin-save-content">
       <UnsavedChanges dirty={dirty} />
       <div className="w-full min-w-0">
         <LinksViewTabs active="appearance" />
-        <h1 className="sr-only">Aparência dos links</h1>
         {children}
       </div>
     </AdminPageContent>
   </AdminPage>;
-}
-
-function Switch({ label, hint, checked, onChange }: { label: ReactNode; hint?: string; checked: boolean; onChange: (value: boolean) => void }) {
-  const id = useId();
-  // O nome do controle é só o rótulo; a dica entra como descrição.
-  return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm">
-    <input role="switch" type="checkbox" checked={checked} aria-labelledby={`${id}-label`} aria-describedby={hint ? `${id}-hint` : undefined} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
-    <span className="min-w-0 flex-1"><span id={`${id}-label`} className="block font-semibold [overflow-wrap:anywhere]">{label}</span>{hint ? <span id={`${id}-hint`} className="mt-0.5 block text-muted">{hint}</span> : null}</span>
-  </label>;
-}
-
-function ChoiceGroup<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
-  const name = useId();
-  return <fieldset className="m-0 min-w-0 border-0 p-0">
-    <legend className="mb-2 p-0 text-sm font-semibold">{legend}</legend>
-    <div className="flex flex-wrap gap-2">
-      {options.map((option) => <label key={option.value} className="cursor-pointer">
-        <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="peer sr-only" />
-        <span className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-selection/40 peer-checked:border-primary peer-checked:bg-selection peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">{option.label}</span>
-      </label>)}
-    </div>
-  </fieldset>;
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string | null; onChange: (value: string | null) => void }) {

@@ -1,5 +1,6 @@
 import { ChevronRight, Palette } from "lucide-react";
 import { useId } from "react";
+import { AdminSwitch } from "./AdminSwitch";
 import type { PublicLink, UpsertLinkRequest } from "../../shared/api/links";
 import { imageUrlError, LINKS_PAGE_LIMITS } from "../../shared/api/linksPage";
 import { PublicLinkPreview } from "../links/PublicLinkCard";
@@ -100,13 +101,17 @@ export function AdminChannelFields({ form, type, appearance, setAppearance, onCh
         <input maxLength={LINKS_PAGE_LIMITS.linkDescription} value={form.description ?? ""} onChange={event => change("description", event.target.value)} aria-describedby={id + "-description-help"} className={fieldClassName} />
         <span id={id + "-description-help"} className="mt-1.5 block text-sm font-normal text-muted">Texto curto exibido nos modelos que mostram descrições.</span>
       </label>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
-        <input role="switch" type="checkbox" checked={visible} onChange={event => change("isActive", event.target.checked)} className="size-5 accent-primary" />Mostrar no site
-      </label>
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-semibold">
-        <input role="switch" type="checkbox" checked={Boolean(form.featured)} onChange={event => change("featured", event.target.checked)} className="mt-0.5 size-5 accent-primary" />
-        <span>Destacar na página<span className="block font-normal text-muted">Ganha cartão maior nos modelos Destaque e Mosaico.</span></span>
-      </label>
+      <AdminSwitch
+        label="Mostrar no site"
+        checked={visible}
+        onChange={value => change("isActive", value)}
+      />
+      <AdminSwitch
+        label="Destacar na página"
+        hint="Ganha cartão maior nos modelos Destaque e Mosaico."
+        checked={Boolean(form.featured)}
+        onChange={value => change("featured", value)}
+      />
       {form.featured ? <label className={labelClassName}>Imagem do destaque <span className="font-normal text-muted">(opcional)</span>
         <input type="url" inputMode="url" autoCapitalize="off" spellCheck={false} value={form.imageUrl ?? ""} onChange={event => change("imageUrl", event.target.value)} aria-invalid={Boolean(imageUrlError(form.imageUrl))} aria-describedby={id + "-image-help"} className={fieldClassName} placeholder="https://site.com/imagem.jpg" />
         <span id={id + "-image-help"} role={imageUrlError(form.imageUrl) ? "alert" : undefined} className={`mt-1.5 block text-sm ${imageUrlError(form.imageUrl) ? "font-semibold text-danger" : "font-normal text-muted"}`}>{imageUrlError(form.imageUrl) ?? "Link direto de uma imagem horizontal, exibida no modelo Destaque."}</span>

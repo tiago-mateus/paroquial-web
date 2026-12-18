@@ -12,9 +12,10 @@ function statusCopy(data: Subscription) {
   if (data.cancelAtPeriodEnd) return { urgent: false, badge: "Cancelamento agendado", badgeClass: "bg-warning/10 text-warning", dateLabel: "Acesso até", action: "Manter assinatura", message: "O acesso continua até o fim do período pago. Se mudar de ideia, mantenha a assinatura no portal de pagamento." };
   return { urgent: false, badge: "Ativa", badgeClass: "bg-success/10 text-success", dateLabel: "Próxima cobrança", action: "Gerenciar assinatura", message: "" };
 }
-import { Failure, primaryClass } from "./SubscriptionShell";
+import { AdminPage, AdminPageContent, AdminSurface } from "../admin/AdminPage";
 import { AdminPageHeader } from "../admin/AdminPageHeader";
-import { AdminPageContent } from "../admin/AdminPage";
+import { AdminErrorState, AdminLoadingState } from "../admin/AdminStates";
+import { buttonClasses } from "../../shared/styles/controls";
 
 export function SubscriptionPage() {
   const { tenantSlug = "" } = useParams();
@@ -32,10 +33,10 @@ export function SubscriptionPage() {
   const data = query.data;
   const plan = plans.find((item) => item.id === data?.planId);
   const status = data ? statusCopy(data) : undefined;
-  return <><AdminPageHeader title="Minha assinatura" description="Consulte seu plano e gerencie os pagamentos." /><AdminPageContent width="narrow">
-    {query.isPending ? <p role="status">Carregando assinatura…</p> : query.isError ? <><Failure message="Não foi possível consultar a assinatura desta paróquia." /><button className={primaryClass} onClick={() => void query.refetch()}>Tentar novamente</button></> : data && plan && status ? <>
+  return <AdminPage header={<AdminPageHeader title="Minha assinatura" description="Consulte seu plano e gerencie os pagamentos." />}><AdminPageContent width="narrow">
+    {query.isPending ? <AdminLoadingState label="Carregando assinatura…" variant="form" /> : query.isError ? <AdminErrorState title="Não foi possível consultar a assinatura desta paróquia." onRetry={() => void query.refetch()} /> : data && plan && status ? <>
       {data.demo ? <p className="mt-0 text-sm leading-6 text-muted">Assinatura de demonstração. Nenhuma cobrança real.</p> : null}
-      <div className="rounded-2xl border border-line bg-surface">
+      <AdminSurface className="!p-0">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0"><h2 className="m-0 font-display text-3xl font-medium">Plano {plan.name}</h2><p className="mb-0 mt-2 text-base leading-6 text-muted">{plan.description}</p></div>
@@ -51,16 +52,16 @@ export function SubscriptionPage() {
         </div>
         <div className="border-t border-line p-5 sm:p-6">
           {data.canManage ? <>
-            <button className={`${primaryClass} w-full sm:w-auto`} type="button" disabled={pending} onClick={() => void openPortal()}>{pending ? "Abrindo…" : status.action}<ExternalLink size={16} aria-hidden="true" /></button>
+            <button className={`${buttonClasses.primary.md} w-full sm:w-auto`} type="button" disabled={pending} onClick={() => void openPortal()}>{pending ? "Abrindo…" : status.action}<ExternalLink size={16} aria-hidden="true" /></button>
             <p className="mb-0 mt-3 text-sm leading-6 text-muted">No portal de pagamento você troca de plano ou forma de pagamento, baixa as faturas e cancela quando quiser.</p>
           </> : <p className="m-0 text-sm leading-6 text-muted">Somente quem contratou a assinatura pode alterá-la. Peça a essa pessoa para entrar no Paroquial com o próprio e-mail e acessar esta página.</p>}
-          <Failure message={error} />
+          {error ? <p role="alert" className="mb-0 mt-3 text-sm font-semibold text-danger">{error}</p> : null}
         </div>
-      </div>
+      </AdminSurface>
     </> : null}
     <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <Link to={`/${tenantSlug}/admin`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Voltar ao início</Link>
       {data && plan && status ? <Link to="/#planos" target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary">Comparar os planos<ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (abre em nova aba)</span></Link> : null}
     </div>
-  </AdminPageContent></>;
+  </AdminPageContent></AdminPage>;
 }

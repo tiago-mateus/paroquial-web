@@ -30,7 +30,7 @@ export function AdminTenantAddress({ tenantSlug, disabled = false }: { tenantSlu
       void client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
       client.removeQueries({ predicate: query => query.queryKey.includes(tenantSlug) });
       toast.success("Endereço da paróquia atualizado");
-      navigate(`/${tenant.slug}/admin/paroquia/dados`, { replace: true });
+      navigate(`/${tenant.slug}/admin/paroquia/publicacao`, { replace: true });
     },
   });
   function submit(event: FormEvent) {

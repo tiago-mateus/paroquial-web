@@ -41,8 +41,14 @@ export function AdminLayout() {
 
   return <>
     <div className="admin-workspace min-h-dvh min-w-0 bg-canvas text-ink lg:pl-[var(--admin-sidebar-width)]">
-      <AdminHeader parishName={parish.data?.name} publicHref={publicParishRootPath(tenantSlug)}
-        onSignOut={localAdminAccess ? undefined : () => void signOut()} signingOut={status === "pending"} />
+      <AdminHeader
+        parishName={parish.data?.name}
+        publicHref={publicParishRootPath(tenantSlug)}
+        onboardingHref={launchMode ? undefined : `${base}/boas-vindas`}
+        subscriptionHref={launchMode ? undefined : `${base}/assinatura`}
+        onSignOut={localAdminAccess ? undefined : () => void signOut()}
+        signingOut={status === "pending"}
+      />
       <AdminDesktopNavigation />
       {status === "error" && <p role="alert" className="m-0 border-b border-line px-4 py-2 text-sm text-danger">Não foi possível sair. Tente novamente.</p>}
       {parish.isError && !parish.data && <div className="flex flex-wrap items-center gap-x-3 border-b border-line px-5 py-1 text-sm">

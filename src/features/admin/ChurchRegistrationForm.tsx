@@ -2,6 +2,7 @@ import { AlertCircle, Check, Church, HousePlus, UsersRound, ChevronDown, MapPin 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { PublicChurch, UpsertChurchRequest } from "../../shared/api/churches";
 import { normalizeChurchSearch } from "../churches/churches.utils";
+import { AdminChoiceGroup } from "./AdminChoiceGroup";
 import { ChurchLocationPicker, type ChurchLocation } from "./ChurchLocationPicker";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { churchTypeLabel } from "./churchRegistration.utils";
@@ -58,15 +59,13 @@ export function ChurchRegistrationForm({ step, form, setForm, center, centerZoom
           </li>)}
         </ul>
       </div> : null}
-      <fieldset className="m-0 min-w-0 border-0 p-0"><legend className="mb-2 text-sm font-semibold">Tipo de local</legend><div className="grid grid-cols-3 gap-2">
-        {types.map(({ value, label, icon: Icon }) => <label key={value} className="relative min-w-0 cursor-pointer">
-          <input type="radio" name="church-type" value={value} checked={form.tipo === value} onChange={() => setForm(current => ({ ...current, tipo: value }))} className="peer sr-only" />
-          <span className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-line px-1 py-3 text-center text-xs font-semibold text-ink transition-colors hover:bg-selection/50 peer-checked:border-primary peer-checked:bg-selection peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus sm:text-sm motion-reduce:transition-none">
-            <Icon size={23} className="text-primary" aria-hidden="true" />{label}
-          </span>
-          <span className="pointer-events-none absolute right-1.5 top-1.5 hidden size-4 place-items-center rounded-full bg-primary text-white peer-checked:grid sm:right-2 sm:top-2" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>
-        </label>)}
-      </div></fieldset>
+      <AdminChoiceGroup
+        legend="Tipo de local"
+        variant="cards"
+        value={form.tipo as "matriz" | "capela" | "comunidade"}
+        options={types}
+        onChange={(tipo) => setForm(current => ({ ...current, tipo }))}
+      />
       <p className="m-0 text-sm text-muted">Foto e telefone são opcionais e podem ser adicionados depois.</p>
     </div> : null}
     <div ref={locationRef} hidden={step !== "location"} className="church-registration-step">

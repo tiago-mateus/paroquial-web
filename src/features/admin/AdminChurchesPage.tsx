@@ -2,13 +2,15 @@ import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Building2, MapPin, Pencil, Plus, Scan, Search, X } from "lucide-react";
+import { AlertCircle, Building2, Church, HousePlus, MapPin, Pencil, Plus, Scan, Search, UsersRound, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { createChurch, deleteChurch, getTenantChurches, hasValidChurchCoordinates, updateChurch, type PublicChurch, type UpsertChurchRequest } from "../../shared/api/churches";
 import { ErrorState } from "../../shared/components/PageState";
+import { AdminChoiceGroup } from "./AdminChoiceGroup";
 import { AdminFormDialog } from "./AdminFormDialog";
-import { fieldClassName, labelClassName } from "./AdminFormStyles";
+import { fieldClassName, fieldErrorClassName, labelClassName } from "./AdminFormStyles";
+import { formatBrazilianPhone, isValidBrazilianPhone } from "../../shared/lib/phone";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminPage } from "./AdminPage";
 import { ChurchLocationPicker } from "./ChurchLocationPicker";
@@ -25,6 +27,11 @@ import { churchViewport } from "./churchMapViewport";
 type ChurchEditor = { kind: "create" } | { kind: "edit"; church: PublicChurch };
 
 const emptyChurch: UpsertChurchRequest = { nome: "", endereco: "", latitude: 0, longitude: 0, urlImg: "", telefone: null, tipo: "capela" };
+const churchTypeOptions = [
+  { value: "matriz", label: "Matriz", icon: Church },
+  { value: "capela", label: "Capela", icon: HousePlus },
+  { value: "comunidade", label: "Comunidade", icon: UsersRound },
+] as const;
 
 export function AdminChurchesPage() {
   const { tenantSlug = "" } = useParams();
@@ -69,6 +76,9 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const formDirty = Boolean(editor) && JSON.stringify(form) !== JSON.stringify(initialForm);
   const registrationError = editor?.kind === "create" && registrationStep === "location" ? churchRegistrationError(form) : undefined;
   const locationMissing = !hasValidChurchCoordinates(form);
+  const phoneError = editor?.kind === "edit" && form.telefone && !isValidBrazilianPhone(form.telefone)
+    ? "Informe um telefone com DDD válido."
+    : undefined;
 
   useEffect(() => {
     const frame = mapFrameRef.current;
@@ -115,7 +125,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
       if (!form.nome.trim()) { nameRef.current?.focus(); return; }
       setRegistrationStep("location"); return;
     }
-    if (locationMissing) return;
+    if (locationMissing || phoneError) return;
     if (!form.nome.trim() || registrationError) return;
     const input = { ...form, nome: form.nome.trim(), endereco: form.endereco.trim(), urlImg: form.urlImg.trim(), telefone: form.telefone?.trim() || null };
     const saved = editor?.kind === "edit" ? await updateMutation.mutateAsync({ id: editor.church.id, input }) : await createMutation.mutateAsync(input);
@@ -151,15 +161,22 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
           <button type="button" aria-label="Ver todas as igrejas no mapa" onClick={() => { setSearch(""); setSelectedId(null); setOverviewKey((key) => key + 1); setListOpen(false); }} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><Scan size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <AdminFormDialog open={Boolean(editor)} eyebrow="" title={editor?.kind === "edit" ? "Editar igreja" : `Nova ${placeLabel}`} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "details" ? "Continuar" : `Cadastrar ${placeLabel}`} initialFocusRef={openedFromCreate ? nameRef : undefined} returnFocusRef={openedFromCreate ? createRef : undefined} pending={pending} dirty={formDirty} onBack={editor?.kind === "create" && registrationStep === "location" ? () => setRegistrationStep("details") : undefined} submitDisabled={editor?.kind === "create" ? registrationStep === "details" ? !form.nome.trim() : locationMissing || Boolean(registrationError) : locationMissing || !formDirty} submitHint={registrationError ?? (editor?.kind === "create" && registrationStep === "location" && locationMissing ? "Escolha o local para cadastrar." : undefined)} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
+      <AdminFormDialog open={Boolean(editor)} eyebrow="" title={editor?.kind === "edit" ? "Editar igreja" : `Nova ${placeLabel}`} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "details" ? "Continuar" : `Cadastrar ${placeLabel}`} initialFocusRef={openedFromCreate ? nameRef : undefined} returnFocusRef={openedFromCreate ? createRef : undefined} pending={pending} dirty={formDirty} onBack={editor?.kind === "create" && registrationStep === "location" ? () => setRegistrationStep("details") : undefined} submitDisabled={editor?.kind === "create" ? registrationStep === "details" ? !form.nome.trim() : locationMissing || Boolean(registrationError) : locationMissing || Boolean(phoneError) || !formDirty} submitHint={registrationError ?? phoneError ?? (editor?.kind === "create" && registrationStep === "location" && locationMissing ? "Escolha o local para cadastrar." : undefined)} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
         {saveError && <AdminNotice className="mb-4">{planError ? saveError.message : "Não foi possível salvar. Seus dados foram mantidos. Tente novamente."}</AdminNotice>}
         {editor?.kind === "create" ? <ChurchRegistrationForm step={registrationStep} form={form} setForm={setForm} center={viewport.center} centerZoom={viewport.zoom} searchNear={knownChurch} churches={query.data ?? []} nameRef={nameRef} onOpenExisting={setDuplicateToOpen} onLocationChange={(location) => setForm((current) => ({ ...current, ...location }))} /> : <div className="grid gap-4 sm:grid-cols-2">
           <h3 className="m-0 text-lg font-semibold sm:col-span-2">Identificação</h3>
           <label className={`${labelClassName} sm:col-span-2`}>Nome<input ref={nameRef} required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} className={fieldClassName} /></label>
-          <label className={labelClassName}>Tipo<select value={form.tipo} onChange={(event) => setForm({ ...form, tipo: event.target.value })} className={fieldClassName}><option value="matriz">Matriz</option><option value="capela">Capela</option><option value="comunidade">Comunidade</option></select></label>
+          <AdminChoiceGroup
+            className="sm:col-span-2"
+            legend="Tipo de local"
+            variant="cards"
+            value={form.tipo as "matriz" | "capela" | "comunidade"}
+            options={churchTypeOptions}
+            onChange={(tipo) => setForm({ ...form, tipo })}
+          />
           <div className="sm:col-span-2 border-t border-line pt-5"><ChurchLocationPicker location={{ latitude: form.latitude, longitude: form.longitude }} center={viewport.center} centerZoom={viewport.zoom} searchNear={knownChurch} address={form.endereco} onLocationChange={(location) => setForm((current) => ({ ...current, ...location }))} onAddressChange={(endereco) => setForm((current) => ({ ...current, endereco }))} /></div>
           <details className="sm:col-span-2 text-sm text-muted"><summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink">Informar coordenadas manualmente</summary><div className="grid gap-3 pb-2 sm:grid-cols-2"><label className={labelClassName}>Latitude<input type="number" min="-90" max="90" step="any" value={form.latitude || ""} onChange={(event) => setForm({ ...form, latitude: Number(event.target.value) })} className={fieldClassName} /></label><label className={labelClassName}>Longitude<input type="number" min="-180" max="180" step="any" value={form.longitude || ""} onChange={(event) => setForm({ ...form, longitude: Number(event.target.value) })} className={fieldClassName} /></label></div></details>
-          <details open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)} className="sm:col-span-2 border-t border-line pt-2 text-sm text-muted"><summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink">Apresentação e contato <span className="font-normal text-muted">(opcional)</span></summary><div className="grid gap-4 pb-2 sm:grid-cols-2"><label className={labelClassName}>Telefone<input type="tel" inputMode="tel" autoComplete="tel" value={form.telefone ?? ""} onChange={(event) => setForm({ ...form, telefone: event.target.value || null })} className={fieldClassName} /></label><label className={labelClassName}>URL da imagem<input type="url" value={form.urlImg} onChange={(event) => setForm({ ...form, urlImg: event.target.value })} placeholder="https://..." className={fieldClassName} /></label></div></details>
+          <details open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)} className="sm:col-span-2 border-t border-line pt-2 text-sm text-muted"><summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink">Apresentação e contato <span className="font-normal text-muted">(opcional)</span></summary><div className="grid gap-4 pb-2 sm:grid-cols-2"><label className={labelClassName}>Telefone <span className="font-normal text-muted">(opcional)</span><input type="tel" inputMode="tel" autoComplete="tel" value={form.telefone ?? ""} onChange={(event) => setForm({ ...form, telefone: formatBrazilianPhone(event.target.value) || null })} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "church-phone-error" : undefined} className={fieldClassName} />{phoneError ? <span id="church-phone-error" className={fieldErrorClassName}>{phoneError}</span> : null}</label><label className={labelClassName}>URL da imagem <span className="font-normal text-muted">(opcional)</span><input type="url" value={form.urlImg} onChange={(event) => setForm({ ...form, urlImg: event.target.value })} placeholder="https://..." className={fieldClassName} /></label></div></details>
         </div>}
       </AdminFormDialog>
       {duplicateToOpen ? <DiscardChangesDialog

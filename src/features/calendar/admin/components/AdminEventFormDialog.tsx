@@ -299,7 +299,7 @@ export function AdminEventFormDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/30 md:items-center md:p-5"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/30 md:items-center md:p-5"
       onMouseDown={(event) =>
         event.target === event.currentTarget && requestCloseRef.current()
       }
@@ -791,7 +791,7 @@ function SelectSheet({
 
       {open ? (
         <div
-          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/30 md:items-center md:p-5"
+          className="fixed inset-0 z-[85] flex items-end justify-center bg-black/30 md:items-center md:p-5"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
         >
           <section

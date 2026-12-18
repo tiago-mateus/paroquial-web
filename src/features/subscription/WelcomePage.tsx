@@ -7,6 +7,7 @@ import { getTenantChurches } from "../../shared/api/churches";
 import { getAdminTenantEvents } from "../../shared/api/events";
 import { getTenant } from "../../shared/api/tenants";
 import { classNames } from "../../shared/lib/classNames";
+import { AdminPage, AdminPageContent } from "../admin/AdminPage";
 import { AdminPageHeader } from "../admin/AdminPageHeader";
 import { toDateKey } from "../calendar/calendar.utils";
 
@@ -115,11 +116,9 @@ export function WelcomePage() {
   };
 
   return (
-    <>
-      <AdminPageHeader title="Bem-vindo ao Paroquial" description={tenant?.name ?? "Seu espaço está pronto para começar."} />
-      {/* Mesmo container do AdminPageHeader, para alinhar título e conteúdo no desktop. */}
-      <div className="mx-auto w-full max-w-316 px-4 pb-10 pt-5 md:px-6 xl:px-8">
-      <div className="max-w-3xl">
+    <AdminPage header={<AdminPageHeader title="Primeiros passos" description={tenant?.name ?? "Seu espaço está pronto para começar."} />}>
+      <AdminPageContent width="narrow">
+      <div className="w-full">
         <section aria-labelledby="welcome-progress-title" className="rounded-2xl bg-selection/60 p-5 sm:p-6">
           {allDone ? (
             <div className="flex items-start gap-4">
@@ -197,11 +196,11 @@ export function WelcomePage() {
           </Link>
         </div>
         <p className="m-0 mt-3 text-sm leading-6 text-muted">
-          Este guia continua disponível em <strong className="font-semibold text-ink">Início › Primeiros passos</strong>.
+          Este guia continua disponível no <strong className="font-semibold text-ink">Menu da conta › Primeiros passos</strong>.
         </p>
       </div>
-      </div>
-    </>
+      </AdminPageContent>
+    </AdminPage>
   );
 }
 

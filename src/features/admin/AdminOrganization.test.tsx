@@ -64,10 +64,10 @@ describe("admin organization", () => {
     fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
     fireEvent.click(screen.getByRole("button", { name: "Publicar alterações" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("As cores foram aplicadas. Não foi possível atualizar os dados da página inicial.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("As cores foram aplicadas. Não foi possível atualizar a aparência da página inicial.");
     expect(colorWrites).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    expect(await screen.findByText("Página inicial publicada")).toBeInTheDocument();
+    expect(await screen.findByText("Aparência do portal publicada")).toBeInTheDocument();
     expect(colorWrites).toBe(1);
     expect(client.getQueryData(["tenant", "sao-jose"])).toMatchObject({ homeHeader: { imageUrl: "https://example.com/nova-capa.jpg" } });
   });
@@ -79,18 +79,13 @@ describe("admin organization", () => {
     expect(screen.getAllByRole("link", { name: /Paróquia/ }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
   });
 
-  it("edits contact and schedules inline without hiding the preview", async () => {
+  it("shows contact and schedules summaries with direct links without hiding the preview", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
     await screen.findByRole("button", { name: /Imagem de capa/ });
-    expect(screen.queryByLabelText("Telefone ou WhatsApp")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Botões de ação/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Secretaria.*Editar/ }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Telefone ou WhatsApp")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Confissões.*Editar/ }));
-    expect(screen.queryByLabelText("Telefone ou WhatsApp")).not.toBeInTheDocument();
-    expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Editar em Dados e contato" })).toHaveAttribute("href", "/sao-jose/admin/paroquia/dados?field=telefone");
+    expect(screen.getByRole("link", { name: "Editar em Confissões" })).toHaveAttribute("href", "/sao-jose/admin/calendario/confissoes");
     expect(screen.getByRole("region", { name: "Sua capa" })).toBeInTheDocument();
   });
   it("allows staying with unsaved cover changes or explicitly discarding", async () => {

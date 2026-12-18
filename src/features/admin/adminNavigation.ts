@@ -10,11 +10,11 @@ export const adminNavigation = [
     { label: 'Destaques', path: 'site/destaques' },
     { label: 'Canais oficiais', path: 'site/canais' },
     { label: 'Aparência do portal', path: 'site/pagina-inicial' },
-    { label: 'Comunidade', path: 'comunidade' },
-    { label: 'Situação do site', path: 'site/status' },
+    { label: 'Comunidade', path: 'site/comunidade' },
   ] },
   { label: 'Paróquia', path: 'paroquia', icon: Church, navigationLabel: 'Áreas da paróquia', items: [
     { label: 'Dados e contato', path: 'paroquia/dados' },
     { label: 'Igrejas e capelas', path: 'paroquia/igrejas' },
+    { label: 'Publicação', path: 'paroquia/publicacao' },
   ] },
 ];

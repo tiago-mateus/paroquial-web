@@ -8,9 +8,9 @@ afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 function setup(disabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(["session"], { adminTenants: [{ id: "stable-id", slug: "sao-jose" }] });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/paroquia/dados"]}><Routes>
-    <Route path="/sao-jose/admin/paroquia/dados" element={<AdminTenantAddress tenantSlug="sao-jose" disabled={disabled} />} />
-    <Route path="/novo-endereco/admin/paroquia/dados" element={<p>Novo painel</p>} />
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/paroquia/publicacao"]}><Routes>
+    <Route path="/sao-jose/admin/paroquia/publicacao" element={<AdminTenantAddress tenantSlug="sao-jose" disabled={disabled} />} />
+    <Route path="/novo-endereco/admin/paroquia/publicacao" element={<p>Novo painel</p>} />
   </Routes></MemoryRouter></QueryClientProvider>);
   return client;
 }

@@ -4,18 +4,16 @@ import { useAdminDraft } from "./useAdminDraft";
 import { updateTenantFields } from "./updateTenantFields";
 import { DiscardChangesDialog, UnsavedChanges } from "./UnsavedChanges";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, Eye, EyeOff, GripVertical, LoaderCircle, Pencil, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles } from "lucide-react";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
-import { AdminActionMenu } from "./AdminActionMenu";
-import { ArrowUp, ArrowDown } from "lucide-react";
 import { useDragReorder } from "./useDragReorder";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { bannerArtworkTypes, isBannerArtwork, uploadBannerArtwork } from "../../shared/api/bannerArtwork";
 import { createTenantBanner, deleteTenantBanner, getTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
 import { getTenant, type HomeHeaderConfig } from "../../shared/api/tenants";
-import { AdminSectionTabs } from "./AdminSectionTabs";
+import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { LinksAppearancePage } from "./LinksAppearancePage";
 import { LinksViewTabs } from "./LinksViewTabs";
 import { linkRequest } from "./linkRequest";
@@ -26,7 +24,7 @@ import { supportedHighlightVisual } from '../home/highlightDesign';
 import { HighlightContent } from "../home/HighlightContent";
 import { DEFAULT_HIGHLIGHT_BACKGROUND, resolveHighlightBackground } from "../home/highlightBackground";
 import { getLinkDestination, normalizeLinkUrl, resolveLinkColor, resolveLinkIcon } from "../links/linkPresentation";
-import { PublicLinkPreview, PublicLinkCardSkeleton } from "../links/PublicLinkCard";
+import { PublicLinkPreview } from "../links/PublicLinkCard";
 import { channelTypes, channelDestination, type ChannelType } from "./channelTypes";
 import { ChannelTypeSelector } from "./ChannelTypeSelector";
 import { SiteCollectionToolbar } from "./SiteCollectionToolbar";
@@ -38,9 +36,8 @@ import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { AdminPage, AdminPageContent } from "./AdminPage";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminSaveBar } from "./AdminSaveBar";
-import { isValidBrazilianPhone } from "../../shared/lib/phone";
-import { validateConfessionSchedule } from "./confessionSchedule";
-import type { Tenant } from "../../shared/api/tenants";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "./AdminStates";
+import { AdminSwitch } from "./AdminSwitch";
 import { saveParishTheme, themeQueryKey, useParishTheme } from "../../shared/theme/parishTheme";
 
 import { defaultTheme, normalizeThemeColors, themeErrors, themeTokens, type ParishTheme } from "../../shared/theme/palette";
@@ -70,9 +67,6 @@ const BANNER_COLOR_OPTIONS = [
 ] as const;
 
 
-type CoverDraft = { homeHeader: HomeHeaderConfig; telefone: Tenant['telefone']; confessionSchedule: NonNullable<Tenant['confessionSchedule']> };
-const coverDraft = (tenant: Tenant): CoverDraft => ({ homeHeader: tenant.homeHeader ?? {}, telefone: tenant.telefone ?? '', confessionSchedule: tenant.confessionSchedule ?? [] });
-
 export function AdminHomePage() {
   const { tenantSlug = "" } = useParams();
   return <AppearancePage key={tenantSlug} tenantSlug={tenantSlug} />;
@@ -82,20 +76,16 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
   const theme = useParishTheme(tenantSlug);
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["tenant", tenantSlug], queryFn: () => getTenant(tenantSlug), enabled: Boolean(tenantSlug), retry: false, refetchOnWindowFocus: false });
-  const serverDraft = useMemo(() => query.data ? coverDraft(query.data) : undefined, [query.data]);
-  const { value: draft, baseline, setValue: setDraft, dirty, commit } = useAdminDraft<CoverDraft>({ homeHeader: {}, telefone: '', confessionSchedule: [] }, serverDraft);
+  const serverHeader = useMemo<HomeHeaderConfig | undefined>(() => query.data ? (query.data.homeHeader ?? {}) : undefined, [query.data]);
+  const { value: header, baseline, setValue: setHeader, dirty, commit } = useAdminDraft<HomeHeaderConfig>({}, serverHeader);
   const { value: themeDraft, setValue: setThemeDraft, dirty: themeDirty, commit: commitTheme } = useAdminDraft<ParishTheme>(defaultTheme, theme.data?.theme);
   const parsedTheme = normalizeThemeColors(themeDraft);
   const themeInvalid = !parsedTheme || Object.values(themeErrors(parsedTheme)).some(Boolean);
-  const header = draft.homeHeader;
   const [saved, setSaved] = useState(false);
   const [appliedColors, setAppliedColors] = useState<"browser" | "shared" | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const imageUrlError = getBannerUrlError(header.imageUrl);
-  const invalid = (themeDirty && themeInvalid) || (dirty && (Boolean(imageUrlError) || !isValidBrazilianPhone(draft.telefone) || Boolean(Object.keys(validateConfessionSchedule(draft.confessionSchedule)).length)));
-  const phoneChanged = draft.telefone !== baseline.telefone;
-  const scheduleChanged = JSON.stringify(draft.confessionSchedule) !== JSON.stringify(baseline.confessionSchedule);
-  const pendingFields = [phoneChanged ? "telefone da Secretaria" : "", scheduleChanged ? "horários de confissão" : ""].filter(Boolean);
+  const invalid = (themeDirty && themeInvalid) || (dirty && Boolean(imageUrlError));
   const mutation = useMutation({
     mutationFn: async () => {
       let colors = appliedColors;
@@ -113,29 +103,28 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
         return { tenant: query.data, message };
       }
       const tenant = await updateTenantFields(tenantSlug, {
-        ...(JSON.stringify(header) !== JSON.stringify(baseline.homeHeader) ? { homeHeader: { ...header, imageUrl: header.imageUrl?.trim() } } : {}),
-        ...(phoneChanged ? { telefone: draft.telefone } : {}),
-        ...(scheduleChanged ? { confessionSchedule: draft.confessionSchedule } : {}),
+        ...(JSON.stringify(header) !== JSON.stringify(baseline) ? { homeHeader: { ...header, imageUrl: header.imageUrl?.trim() } } : {}),
       }).catch((cause: unknown) => {
-        throw new Error("Não foi possível atualizar os dados da página inicial. As alterações pendentes foram mantidas.", { cause });
+        throw new Error("Não foi possível atualizar a aparência da página inicial. As alterações pendentes foram mantidas.", { cause });
       });
-      const message = colors === "browser" ? "Página inicial publicada. Cores salvas neste navegador." : "Página inicial publicada";
+      const message = colors === "browser" ? "Aparência publicada. Cores salvas neste navegador." : "Aparência do portal publicada";
       return { tenant, message };
     },
-    onSuccess: ({ tenant }) => {
-      commit(coverDraft(tenant));
+    onSuccess: ({ tenant, message }) => {
+      commit(tenant.homeHeader ?? {});
       queryClient.setQueryData(["tenant", tenantSlug], tenant);
       setAppliedColors(null);
       setSaved(true);
+      toast.success(message);
       void queryClient.invalidateQueries({ queryKey: ["tenant", tenantSlug] });
     },
   });
   const appliedColorsMessage = appliedColors === "browser" ? "As cores foram salvas neste navegador." : "As cores foram aplicadas.";
-  const updateHeader = (value: HomeHeaderConfig) => { setDraft({ ...draft, homeHeader: value }); setSaved(false); mutation.reset(); };
-  return <AdminPage header={<AdminPageHeader title="Aparência do portal" description="Personalize a página inicial e as cores da paróquia." />}>
+  const updateHeader = (value: HomeHeaderConfig) => { setHeader(value); setSaved(false); mutation.reset(); };
+  return <AdminPage header={<AdminPageHeader title="Aparência do portal" description="Personalize a foto de capa e as cores da página inicial." publicHref={publicParishPath("home", tenantSlug)} publicLabel="Ver página inicial" publicShortLabel="Ver no site" />}>
     <AdminPageContent width="wide" className="admin-save-content">
       <UnsavedChanges dirty={dirty || themeDirty} />
-      {query.isLoading || theme.isPending ? <HomeSkeleton /> : theme.isError ? <QueryError title="Não foi possível carregar o tema" onRetry={() => theme.refetch()} /> : query.isError || !query.data ? <QueryError title="Não foi possível carregar a página inicial" onRetry={() => query.refetch()} /> :
+      {query.isLoading || theme.isPending ? <AdminLoadingState label="Carregando aparência do portal…" variant="form" /> : theme.isError ? <AdminErrorState title="Não foi possível carregar o tema" onRetry={() => theme.refetch()} /> : query.isError || !query.data ? <AdminErrorState title="Não foi possível carregar a página inicial" onRetry={() => query.refetch()} /> :
         <form noValidate className="grid w-full min-w-0 gap-5" onSubmit={event => {
           event.preventDefault();
           if ((dirty || themeDirty) && !invalid && !mutation.isPending) mutation.mutate();
@@ -144,18 +133,12 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
             error={mutation.error}
             successMessage={mutation.data?.message}
             errorMessage={mutation.error && appliedColors ? `${appliedColorsMessage} ${mutation.error.message}` : mutation.error?.message}
-            pendingDetails={pendingFields.length ? `Inclui ${pendingFields.join(" e ")}.` : undefined}
             label={mutation.isError ? "Tentar novamente" : "Publicar alterações"} onDiscard={() => setConfirmDiscard(true)} />
           <HomeCoverEditor
             tenantSlug={tenantSlug}
-            tenant={{ ...query.data, telefone: draft.telefone, confessionSchedule: draft.confessionSchedule }}
+            tenant={query.data}
             header={header}
             onChange={updateHeader}
-            onTenantChange={changes => {
-              setDraft({ ...draft, ...changes, confessionSchedule: changes.confessionSchedule ?? draft.confessionSchedule });
-              setSaved(false);
-              mutation.reset();
-            }}
             pending={mutation.isPending}
             urlError={imageUrlError}
             colorsInvalid={themeInvalid}
@@ -167,7 +150,7 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
             }} pending={mutation.isPending} shared={theme.data.storage !== "browser"} />}
           />
           {confirmDiscard ? <DiscardChangesDialog confirmLabel="Descartar alterações" description="Seu rascunho será substituído pelas configurações salvas." onStay={() => setConfirmDiscard(false)} onLeave={() => {
-            if (serverDraft) commit(serverDraft);
+            if (serverHeader) commit(serverHeader);
             if (theme.data) commitTheme(theme.data.theme);
             setAppliedColors(null);
             setSaved(false);
@@ -256,27 +239,42 @@ export function AdminHighlightsPage() {
       },
     });
   }
-  return <AdminPage header={<AdminSectionTabs compact />}>
+  return <AdminPage header={<AdminPageHeader
+    title="Destaques"
+    description="Comunicados exibidos no carrossel da página inicial."
+    publicHref={publicParishPath("home", tenantSlug)}
+    publicLabel="Ver página inicial"
+    publicShortLabel="Ver no site"
+    primaryAction={canCreate && !organizing ? {
+      kind: "create",
+      label: "Novo destaque",
+      showMobileLabel: true,
+      icon: Plus,
+      visible: query.isSuccess,
+      disabled: busy,
+      mobileHidden: editor !== null || deleteItem !== null,
+      onClick: () => openEditor(),
+    } : undefined}
+  />}>
     <AdminPageContent width="wide">
-      <section aria-labelledby="highlights-title">
-        <h1 id="highlights-title" className="sr-only">Destaques</h1>
+      <section aria-label="Lista de destaques">
         <SiteCollectionToolbar
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando destaques…" : query.isError ? "Destaques" : `${banners.length} ${banners.length === 1 ? "destaque" : "destaques"}`}
           createLabel="Novo destaque" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={query.isSuccess && banners.length > 1} reordering={organizing} orderChanged={orderChanged}
-          onCreate={canCreate ? () => openEditor() : undefined} onReorder={() => setOrderDraft(banners)}
+          onReorder={() => setOrderDraft(banners)}
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
         {blocked && <p className="mb-4 text-sm text-muted">Seu plano permite consultar destaques existentes. A publicação exige outro plano. <Link to="/#planos" className="font-semibold text-primary underline">Ver planos</Link></p>}
         {commercial.isError && <AdminNotice className="mb-3">Não foi possível consultar o plano. <button type="button" className="min-h-11 font-semibold underline" onClick={() => void commercial.refetch()}>Tentar novamente</button></AdminNotice>}
         {organizing && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar a ordem dos destaques. Confira a lista e tente novamente.</AdminNotice> : null}
-        {query.isLoading ? <HighlightCardsSkeleton /> : query.isError ? (
-          <QueryError title="Não foi possível carregar os destaques" onRetry={() => query.refetch()} compact />
+        {query.isLoading ? <AdminLoadingState label="Carregando destaques…" variant="cards" /> : query.isError ? (
+          <AdminErrorState title="Não foi possível carregar os destaques" onRetry={() => query.refetch()} />
         ) : banners.length ? (
           <BannerList banners={orderDraft ?? banners} organizing={organizing} disabled={pending} reordering={reorderMutation.isPending} onEdit={openEditor} onReorder={reorder} />
         ) : blocked ? null : (
-          <EmptyResource icon={<Sparkles size={21} />} title="Nenhum destaque publicado" description="Publique o primeiro comunicado para exibi-lo no carrossel da página inicial." />
+          <AdminEmptyState icon={<Sparkles size={21} />} title="Nenhum destaque publicado" description="Publique o primeiro comunicado para exibi-lo no carrossel da página inicial." />
         )}
         {organizing ? <p className="m-0 mt-4 text-sm text-muted">No site, o Evangelho do dia aparece antes dos destaques e é atualizado automaticamente.</p> : null}
       </section>
@@ -367,22 +365,37 @@ function ChannelsManager() {
   const savedLink = editor && editor !== "new" ? editor : null;
   const destinationHref = savedLink && isValidDestination(savedLink.url) ? normalizeLinkUrl(savedLink.url) : null;
   const webDestination = Boolean(destinationHref && /^https?:/i.test(destinationHref));
-  return <AdminPage header={<AdminSectionTabs compact />}>
+  return <AdminPage header={<AdminPageHeader
+    title="Canais oficiais"
+    description="Organize os links oficiais e personalize a página pública de canais."
+    publicHref={publicParishPath("links", tenantSlug)}
+    publicLabel="Ver página de canais"
+    publicShortLabel="Ver no site"
+    primaryAction={!orderDraft ? {
+      kind: "create",
+      label: "Novo canal",
+      showMobileLabel: true,
+      icon: Plus,
+      visible: query.isSuccess,
+      disabled: busy,
+      mobileHidden: editor !== null || deleteItem !== null,
+      onClick: () => openEditor(),
+    } : undefined}
+  />}>
     <AdminPageContent width="wide">
-      <section className="w-full min-w-0 max-w-2xl lg:max-w-5xl" aria-labelledby="channels-title">
+      <section className="w-full min-w-0 max-w-2xl lg:max-w-5xl" aria-label="Gerenciamento de canais oficiais">
         <LinksViewTabs active="channels" />
         <SiteCollectionToolbar
-          heading={<h1 id="channels-title" className="sr-only lg:not-sr-only lg:m-0 lg:mb-1 lg:font-display lg:text-3xl lg:font-medium">Canais oficiais</h1>}
           status={reorderMutation.isPending ? "Salvando ordem…" : query.isLoading ? "Carregando canais…" : query.isError ? "Canais" : visibleCount + (visibleCount === 1 ? " canal visível" : " canais visíveis")}
-          createLabel="Novo link" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
+          createLabel="Novo canal" ready={query.isSuccess} busy={busy} modalOpen={editor !== null || deleteItem !== null}
           canReorder={visibleCount > 1} reordering={orderDraft !== null} orderChanged={orderChanged}
-          onCreate={() => openEditor()} onReorder={() => setOrderDraft(visibleLinks)}
+          onReorder={() => setOrderDraft(visibleLinks)}
           onCancel={() => { setOrderDraft(null); reorderMutation.reset(); }} onConfirm={saveOrder}
         />
         {orderDraft && editor === null ? <UnsavedChanges dirty={orderChanged} /> : null}
         {reorderMutation.isError ? <AdminNotice className="mb-3">Não foi possível salvar toda a ordem. Confira a lista e tente novamente.</AdminNotice> : null}
-        {query.isLoading ? <div role="status" aria-label="Carregando canais" className="grid gap-3">{[0, 1, 2].map(index => <PublicLinkCardSkeleton key={index} />)}</div> : query.isError ? (
-          <QueryError title="Não foi possível carregar os canais" onRetry={() => query.refetch()} />
+        {query.isLoading ? <AdminLoadingState label="Carregando canais…" variant="list" /> : query.isError ? (
+          <AdminErrorState title="Não foi possível carregar os canais" onRetry={() => query.refetch()} />
         ) : <div className="min-w-0 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(17rem,23rem)] xl:items-start xl:gap-8">
           <div className="min-w-0">
             {!visibleCount ? <p className="my-4 text-sm text-muted">{links.length ? "Nenhum canal visível no site." : "Adicione o primeiro canal da paróquia."}</p> : null}
@@ -391,11 +404,11 @@ function ChannelsManager() {
           </div>
           <button type="button" aria-expanded={showPreview} aria-controls="channels-public-preview"
             onClick={() => setShowPreview(open => !open)}
-            className="mt-3 hidden min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus lg:inline-flex xl:hidden">
+            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus xl:hidden">
             <Eye size={17} aria-hidden="true" />{showPreview ? "Ocultar prévia" : "Ver prévia"}
           </button>
           <aside id="channels-public-preview" aria-labelledby="channels-preview-title"
-            className={`hidden min-w-0 border-line pt-4 xl:block xl:border-l xl:pl-6 xl:pt-0 ${showPreview ? "lg:block" : ""}`}>
+            className={`min-w-0 border-line pt-4 xl:block xl:border-l xl:pl-6 xl:pt-0 ${showPreview ? "block" : "hidden"}`}>
             <h2 id="channels-preview-title" className="m-0 text-base font-semibold">Prévia no site</h2>
             <p className="mb-3 mt-1 text-sm text-muted">Apenas os canais visíveis aparecem aqui.</p>
             {visibleCount ? <ul className="m-0 grid max-w-sm list-none gap-2 p-0">
@@ -405,9 +418,10 @@ function ChannelsManager() {
         </div>}
       </section>
     </AdminPageContent>
-    <AdminFormDialog side open={editor !== null} eyebrow="" title={appearance ? "Aparência do canal" : editor === "new" ? channelType ? channelTypes[channelType].title : "Adicionar canal" : "Editar canal"}
+    <AdminFormDialog side open={editor !== null} eyebrow="" title={appearance ? "Aparência do canal" : editor === "new" ? channelType ? channelTypes[channelType].title : "Novo canal" : "Editar canal"}
       submitLabel={appearance ? "Concluir aparência" : editor === "new" ? "Criar canal" : "Salvar alterações"} pending={pending} dirty={dirty}
       submitDisabled={(editor === "new" && !channelType) || (!appearance && editor !== "new" && !dirty) || Boolean(imageUrlError(form.imageUrl))} onClose={() => { setEditor(null); setAppearance(false); }}
+      onDelete={savedLink && !appearance ? () => { deleteMutation.reset(); setDeleteItem(savedLink); } : undefined}
       onSubmit={event => { if (appearance) { event.preventDefault(); setAppearance(false); } else void submit(event).catch(() => undefined); }}>
       <SaveNotice resource="canal" error={saveError} />
       {editor === "new" && !channelType ? <ChannelTypeSelector onSelect={type => {
@@ -418,18 +432,12 @@ function ChannelsManager() {
         if (next.url !== form.url) setValidationError(undefined);
         setForm(next);
       }} validationError={validationError} />}
-      {savedLink && !appearance ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
-        {destinationHref ? (
-          <a href={destinationHref} target={webDestination ? "_blank" : undefined} rel={webDestination ? "noopener noreferrer" : undefined}
-            aria-label={webDestination ? "Abrir destino (nova aba)" : undefined}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection">
-            <ExternalLink size={16} aria-hidden="true" />Abrir destino
-          </a>
-        ) : null}
-        <button type="button" onClick={() => { deleteMutation.reset(); setDeleteItem(savedLink); }}
-          className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-danger hover:bg-danger/10">
-          <Trash2 size={16} aria-hidden="true" />Excluir canal
-        </button>
+      {savedLink && !appearance && destinationHref ? <div className="mt-4 border-t border-line pt-2">
+        <a href={destinationHref} target={webDestination ? "_blank" : undefined} rel={webDestination ? "noopener noreferrer" : undefined}
+          aria-label={webDestination ? "Abrir destino (nova aba)" : undefined}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection">
+          <ExternalLink size={16} aria-hidden="true" />Abrir destino
+        </a>
       </div> : null}
     </AdminFormDialog>
     <DeleteDialog error={deleteMutation.error} open={Boolean(deleteItem)} title="Excluir canal?" description={deleteItem ? `“${deleteItem.title}” será removido definitivamente da gestão e do site público.` : ""} pending={deleteMutation.isPending} onClose={() => setDeleteItem(null)} onConfirm={() => { void confirmDelete().catch(() => undefined); }} />
@@ -451,10 +459,16 @@ function BannerList({ banners, organizing, disabled, reordering, onEdit, onReord
           {organizing ? <header className="flex min-h-14 items-center gap-2 border-b border-line/60 bg-selection/30 px-2 py-1">
             <DragHandle disabled={disabled || reordering} label={`destaque ${banner.titulo}`} handleProps={handleProps(index)} onKeyDown={(event) => { if (event.key === "ArrowUp" && index > 0) { event.preventDefault(); onReorder(index, index - 1); } else if (event.key === "ArrowDown" && index < banners.length - 1) { event.preventDefault(); onReorder(index, index + 1); } }} />
             <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-ink">{index + 1}º destaque</span>
-            <AdminActionMenu quiet label={banner.titulo} disabled={disabled || reordering} actions={[
-              { label: 'Mover para cima', icon: ArrowUp, disabled: index === 0, onClick: () => onReorder(index, index - 1) },
-              { label: 'Mover para baixo', icon: ArrowDown, disabled: index === banners.length - 1, onClick: () => onReorder(index, index + 1) },
-            ]} />
+            <div className="flex items-center gap-0.5">
+              <button type="button" aria-label={`Mover ${banner.titulo} para cima`} disabled={disabled || reordering || index === 0}
+                onClick={() => onReorder(index, index - 1)} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
+                <ArrowUp size={17} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={`Mover ${banner.titulo} para baixo`} disabled={disabled || reordering || index === banners.length - 1}
+                onClick={() => onReorder(index, index + 1)} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-selection disabled:opacity-40">
+                <ArrowDown size={17} aria-hidden="true" />
+              </button>
+            </div>
           </header> : null}
           <div className="flex min-w-0 flex-1 flex-col"><HighlightContent banner={banner} variant="gallery" /></div>
           {!organizing ? <footer className="px-4 pb-3 pt-1">
@@ -465,10 +479,6 @@ function BannerList({ banners, organizing, disabled, reordering, onEdit, onReord
     </div>
     {reordering ? <p role="status" className="m-0 mt-3 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Salvando ordem dos destaques…</p> : null}
   </>;
-}
-
-function HighlightCardsSkeleton() {
-  return <div role="status" aria-label="Carregando destaques" className="grid gap-6 pt-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1].map(item => <div key={item} className="overflow-hidden rounded-2xl border border-line p-5" aria-hidden="true"><div className="animate-pulse motion-reduce:animate-none"><span className="block h-5 w-2/3 rounded bg-selection" /><span className="mt-4 block h-4 w-full rounded bg-selection" /><span className="mt-2 block h-4 w-4/5 rounded bg-selection" /></div><div className="mt-5 h-11 w-24 rounded-xl bg-selection/40" /></div>)}<span className="sr-only">Carregando destaques…</span></div>;
 }
 
 function ChannelList({ links, disabled, onEdit, onReorder }: {
@@ -614,14 +624,15 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
               ["showTitle", "Exibir título"],
               ["showMessage", "Exibir descrição"],
             ] as const).map(([field, label]) => (
-              <label key={field} className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                <input type="checkbox" className="size-4 accent-primary" checked={visual?.artwork?.[field] !== false}
-                  onChange={(event) => onChange({
-                    ...form,
-                    visual: { ...(visual ?? { version: 1, model: "institutional" }), artwork: { ...visual?.artwork, [field]: event.target.checked } },
-                  })} />
-                {label}
-              </label>
+              <AdminSwitch
+                key={field}
+                label={label}
+                checked={visual?.artwork?.[field] !== false}
+                onChange={(checked) => onChange({
+                  ...form,
+                  visual: { ...(visual ?? { version: 1, model: "institutional" }), artwork: { ...visual?.artwork, [field]: checked } },
+                })}
+              />
             ))}
           </fieldset> : null}
           {artwork ? <button type="button" disabled={artworkPending} className="min-h-11 w-fit rounded-lg px-2 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
@@ -660,9 +671,6 @@ function BannerFields({ form, onChange, artworkPending, artworkError, onUploadAr
 }
 
 const DeleteDialog = AdminConfirmDialog;
-function QueryError({ title, onRetry, compact = false }: { title: string; onRetry: () => void; compact?: boolean }) { return <div className={`${compact ? "border-t border-line" : "border-y border-line bg-surface md:rounded-2xl md:border"} px-4 py-10 text-center`}><p className="m-0 text-sm font-bold text-ink">{title}</p><p className="m-0 mt-1 text-sm text-muted">Tente novamente em instantes.</p><button type="button" onClick={onRetry} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"><RefreshCw size={14} /> Tentar novamente</button></div>; }
-function EmptyResource({ icon, title, description }: { icon: ReactNode; title: string; description: string }) { return <div className="border-t border-line px-5 py-10 text-center"><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-selection/40 text-muted">{icon}</span><p className="m-0 mt-3 text-sm font-bold">{title}</p><p className="mx-auto mb-0 mt-1 max-w-md text-sm leading-5 text-muted">{description}</p></div>; }
-function HomeSkeleton() { return <div className="h-[38rem] animate-pulse rounded-2xl border border-line bg-surface" />; }
 function SaveNotice({ error, resource }: { error: Error | null; resource: "canal" | "destaque" }) {
   if (!error) return null;
   if ("code" in error && error.code === "PLAN_LIMIT") {

@@ -41,7 +41,7 @@ describe('operational dashboard', () => {
     renderPage();
     try {
       expect(screen.getByRole('link', { name: 'Novo evento' })).toBeInTheDocument();
-      expect(screen.getByText('Carregando visão geral…')).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('status', { name: 'Carregando início…' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Precisa de atenção' })).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Próximos dias' })).not.toBeInTheDocument();
     } finally { finish(); }
@@ -49,7 +49,7 @@ describe('operational dashboard', () => {
     expect(await screen.findByText(event.title)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Precisa de atenção' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Próximos dias' })).toBeInTheDocument();
-    expect(screen.queryByText('Carregando visão geral…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Carregando início…' })).not.toBeInTheDocument();
   });
 
   it('keeps future activities visible alongside today and opens the exact occurrence', async () => {
@@ -57,7 +57,7 @@ describe('operational dashboard', () => {
       event, { ...event, occurrenceId: 'one-tomorrow', title: 'Encontro da PASCOM', start: '2026-11-20T18:00:00', end: '2026-11-20T19:00:00' },
     ])));
     renderPage();
-    expect(screen.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
     expect(await screen.findByText('Missa da comunidade')).toBeInTheDocument();
     expect(await screen.findByText('Encontro da PASCOM')).toBeInTheDocument();
     const summary = within(screen.getByRole('list', { name: 'Resumo da paróquia' }));

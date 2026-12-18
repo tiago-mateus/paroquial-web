@@ -46,7 +46,7 @@ describe('cover editor', () => {
     fireEvent.click(screen.getByRole('button', { name: /Suave/ }));
     expect(screen.getByRole('slider', { name: 'Escurecer imagem' })).toHaveValue('25');
     fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Página inicial publicada');
+    await screen.findByText('Aparência do portal publicada');
     expect((await getTenant('sao-jose')).homeHeader?.imageOpacity).toBe(0.75);
   });
 
@@ -61,35 +61,11 @@ describe('cover editor', () => {
     expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeEnabled();
   });
 
-  it('saves the shared phone and schedules while preserving the cover and parish identity', async () => {
-    const before = await getTenant('sao-jose');
+  it('links action buttons to their single source of truth pages', async () => {
     await openEditor(false);
-    // Use the actual public preview action rather than the summary row.
-    fireEvent.click(screen.getByRole('button', { name: /Secretaria\s*Falar no WhatsApp/ }));
-    fireEvent.change(screen.getByLabelText('Telefone ou WhatsApp'), { target: { value: '(11) 98888-7777' } });
-    fireEvent.click(screen.getByRole('button', { name: /Confissões\s*Ver horários/ }));
-    const days = screen.getAllByLabelText('Dias ou período');
-    fireEvent.change(days[0], { target: { value: 'Sábado pela manhã' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Página inicial publicada');
-    const after = await getTenant('sao-jose');
-    expect(after.telefone).toBe('(11) 98888-7777');
-    expect(after.confessionSchedule?.[0].dayLabel).toBe('Sábado pela manhã');
-    expect(after.homeHeader).toEqual(before.homeHeader);
-    expect(after.name).toBe(before.name);
-    expect(after.homeActions).toEqual(before.homeActions);
-  });
-
-  it('blocks invalid phone data and retains it when the panel is reopened', async () => {
-    await openEditor(false);
-    fireEvent.click(screen.getByRole('button', { name: /Secretaria\s*Falar no WhatsApp/ }));
-    fireEvent.change(screen.getByLabelText('Telefone ou WhatsApp'), { target: { value: '123' } });
-    expect(screen.getByLabelText('Telefone ou WhatsApp')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência do portal' }));
     fireEvent.click(screen.getByRole('button', { name: /Botões de ação/ }));
-    if (!screen.queryByLabelText('Telefone ou WhatsApp')) fireEvent.click(screen.getByRole('button', { name: /Secretaria.*Editar/ }));
-    expect(screen.getByLabelText('Telefone ou WhatsApp')).toHaveValue('(12) 3');
+    expect(screen.getByRole('link', { name: 'Editar em Dados e contato' })).toHaveAttribute('href', '/sao-jose/admin/paroquia/dados?field=telefone');
+    expect(screen.getByRole('link', { name: 'Editar em Confissões' })).toHaveAttribute('href', '/sao-jose/admin/calendario/confissoes');
   });
 
   it('keeps the draft after a save error and allows retrying', async () => {
@@ -101,6 +77,6 @@ describe('cover editor', () => {
     expect(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' })).toHaveAttribute('aria-pressed', 'true');
     server.resetHandlers();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    await screen.findByText('Página inicial publicada');
+    await screen.findByText('Aparência do portal publicada');
   });
 });

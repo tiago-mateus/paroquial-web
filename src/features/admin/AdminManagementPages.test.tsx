@@ -41,7 +41,7 @@ describe("áreas administrativas públicas", () => {
     fireEvent.click(open);
     fireEvent.click(screen.getByRole("button", { name: "Descartar e abrir" }));
     expect(screen.getByRole("dialog", { name: "Editar igreja" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Tipo")).toHaveValue("capela");
+    expect(screen.getByRole("radio", { name: "Capela" })).toBeChecked();
   });
 
   it("distingue falha de verificação de conteúdo vazio e permite tentar de novo", async () => {
@@ -56,8 +56,8 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByRole("link", { name: "Gerenciar destaques" })).toHaveAttribute("href", "/sao-jose/admin/site/destaques");
   });
   it.each([
-    { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando canais", empty: "Adicione o primeiro canal da paróquia." },
-    { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "tenants/sao-jose/banners", loading: "Carregando destaques", empty: "Nenhum destaque publicado" },
+    { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando canais…", empty: "Adicione o primeiro canal da paróquia." },
+    { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "tenants/sao-jose/banners", loading: "Carregando destaques…", empty: "Nenhum destaque publicado" },
   ])("mantém o estado de carregamento de $route até a resposta", async ({ page, route, endpoint, loading, empty }) => {
     let release = () => {};
     const response = new Promise<void>(resolve => { release = resolve; });
@@ -123,7 +123,7 @@ describe("áreas administrativas públicas", () => {
 
   it("protege a edição de canais até que o descarte seja confirmado", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Rascunho do canal" } });
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
@@ -150,7 +150,7 @@ describe("áreas administrativas públicas", () => {
 
   it("cria WhatsApp pelo número e permite ocultar, reexibir e excluir o canal", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
     fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "WhatsApp pastoral" } });
     fireEvent.change(screen.getByLabelText("Número com DDI e DDD"), { target: { value: "+55 (11) 98888-7777" } });
@@ -173,7 +173,7 @@ describe("áreas administrativas públicas", () => {
     const editor = within(screen.getByRole("dialog", { name: "Editar canal" }));
     expect(editor.getByRole("link", { name: "Abrir destino (nova aba)" })).toHaveAttribute("href", "https://wa.me/5511988887777");
     expect(within(row()).getByRole("link", { name: "Abrir destino de WhatsApp pastoral em nova aba" })).toHaveAttribute("href", "https://wa.me/5511988887777");
-    fireEvent.click(screen.getByRole("button", { name: "Excluir canal" }));
+    fireEvent.click(editor.getByRole("button", { name: "Excluir" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Excluir canal?" })).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(screen.queryByRole("button", edit)).not.toBeInTheDocument());
   });
@@ -186,7 +186,7 @@ describe("áreas administrativas públicas", () => {
     fireEvent.change(screen.getByLabelText("Link da imagem"), { target: { value: "https://example.com/capa.jpg" } });
     fireEvent.click(screen.getByRole("button", { name: "Concluir edição" }));
     fireEvent.click(screen.getByRole("button", { name: "Publicar alterações" }));
-    expect(await screen.findByText("Página inicial publicada", {}, { timeout: 3_000 })).toBeInTheDocument();
+    expect(await screen.findByText("Aparência do portal publicada", {}, { timeout: 3_000 })).toBeInTheDocument();
     const after = await getTenant("sao-jose");
     expect(after.homeHeader?.imageUrl).toBe("https://example.com/capa.jpg");
     expect(after.telefone).toBe(before.telefone);
@@ -222,7 +222,7 @@ describe("áreas administrativas públicas", () => {
 
   it("valida o destino do canal e mantém as escolhas locais na prévia", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Canal inválido" } });
     fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "javascript:alert(1)" } });
@@ -244,7 +244,7 @@ describe("áreas administrativas públicas", () => {
     );
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
     expect(await screen.findByText("Adicione o primeiro canal da paróquia.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     const dialog = screen.getByRole("dialog", { name: "Novo canal personalizado" });
     fireEvent.change(within(dialog).getByLabelText("Nome do canal"), { target: { value: "Contato" } });
@@ -269,7 +269,7 @@ describe("áreas administrativas públicas", () => {
     expect(await screen.findByLabelText("Nome oficial")).toHaveValue("Paróquia Santo Antônio de Pádua");
     expect(screen.getByText("Tudo salvo")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salvar alterações" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Cidade"), { target: { value: "Itaitinga Centro" } });
+    fireEvent.change(screen.getByLabelText(/Cidade/), { target: { value: "Itaitinga Centro" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByText("Alterações publicadas")).toBeInTheDocument();
     expect(await getTenant("sao-jose")).toMatchObject({ cidade: "Itaitinga Centro", confessionSchedule: original.confessionSchedule });
@@ -292,25 +292,25 @@ describe("áreas administrativas públicas", () => {
       original.confessionSchedule?.map(item => item.dayLabel === "Quarta a Sexta" ? { ...item, dayLabel: "Quarta a Quinta" } : item),
     );
     expect((await getTenant("sao-jose")).cidade).toBe("Itaitinga Centro");
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar horário" }));
     expect(screen.getAllByLabelText("Dias ou período")).toHaveLength(3);
   });
 
   it("valida telefone e horários nos respectivos editores", async () => {
     const parish = renderPage(<AdminParishPage />, "/nossa-senhora/admin/paroquia/dados", "paroquia/dados");
-    fireEvent.change(await screen.findByLabelText("Telefone ou WhatsApp"), { target: { value: "119" } });
+    fireEvent.change(await screen.findByLabelText(/Telefone ou WhatsApp/), { target: { value: "119" } });
     expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
     expect(screen.getByText("Informe um telefone com DDD válido.")).toBeInTheDocument();
     parish.unmount();
     renderPage(<AdminSchedulesPage />, "/nossa-senhora/admin/calendario/confissoes", "calendario/confissoes");
-    fireEvent.click(await screen.findByRole("button", { name: "Adicionar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Adicionar horário" }));
     expect(screen.getByText("Informe os dias ou o período.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salvar horários" })).toBeDisabled();
   });
 
   it("impede salvar um e-mail inválido na paróquia", async () => {
     renderPage(<AdminParishPage />, "/sao-jose/admin/paroquia/dados", "paroquia/dados");
-    const email = await screen.findByLabelText("E-mail");
+    const email = await screen.findByLabelText(/E-mail/);
     fireEvent.change(email, { target: { value: "contato-invalido" } });
     expect(email).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Informe um e-mail válido.")).toBeInTheDocument();
@@ -320,7 +320,7 @@ describe("áreas administrativas públicas", () => {
   it("mantém alterações de contato quando falha e permite tentar novamente", async () => {
     server.use(http.put(baseUrl + "/api/v1/admin/tenants/:tenantSlug", () => HttpResponse.json({ message: "Erro temporário" }, { status: 500 })));
     renderPage(<AdminParishPage />, "/sao-jose/admin/paroquia/dados", "paroquia/dados");
-    const phone = await screen.findByLabelText("Telefone ou WhatsApp");
+    const phone = await screen.findByLabelText(/Telefone ou WhatsApp/);
     fireEvent.change(phone, { target: { value: "11977776666" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Suas alterações foram mantidas");

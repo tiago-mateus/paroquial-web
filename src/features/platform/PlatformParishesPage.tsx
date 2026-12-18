@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Church, ExternalLink, LogOut, Search } from "lucide-react";
+import { Church, ExternalLink, LogOut, Search, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
+import { toast } from "sonner";
 import { apiFetch, type ApiError } from "../../shared/api/http";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/components/PageState";
-import { PublicDialog } from "../../shared/components/PublicDialog";
+import { AppToaster } from "../../shared/components/AppToaster";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
+import { AdminConfirmDialog } from "../admin/AdminConfirmDialog";
 import { logout } from "../auth/auth.api";
 
 const endpoint = "/api/v1/platform/parishes";
@@ -48,10 +50,11 @@ export function PlatformParishesPage() {
       method: "PUT",
       body: JSON.stringify({ suspended: parish.status !== "suspended" }),
     }),
-    onSuccess: async () => {
+    onSuccess: async (_, parish) => {
       setSelected(null);
       setPage(1);
       await client.invalidateQueries({ queryKey: ["platform-parishes"] });
+      toast.success(parish.status === "suspended" ? "Suspensão removida" : "Página suspensa");
     },
   });
   const signOut = useMutation({ mutationFn: logout, onSuccess: () => client.clear() });
@@ -90,6 +93,15 @@ export function PlatformParishesPage() {
                 }} maxLength={100} placeholder="Nome ou cidade" />
               </label>
               <button type="submit" className={buttonClasses.secondary.md}><Search size={18} aria-hidden="true" /> Buscar</button>
+              {appliedSearch ? (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setAppliedSearch(""); setPage(1); }}
+                  className={buttonClasses.ghost.md}
+                >
+                  <X size={16} aria-hidden="true" />Limpar
+                </button>
+              ) : null}
             </form>
             <div role="group" aria-label="Filtrar por situação" className="flex flex-wrap gap-2">
               {filters.map(item => <button type="button" key={item.value} aria-pressed={filter === item.value}
@@ -129,21 +141,25 @@ export function PlatformParishesPage() {
         </section>
       </>}
     </main>
-    {selected && <PublicDialog open variant="center" onClose={closePublication}
-      title={selected.status === "suspended" ? "Remover suspensão?" : "Suspender página?"}
-      description={selected.status === "suspended"
-        ? `${selected.name} voltará à situação de publicação anterior.`
-        : `A página de ${selected.name} ficará indisponível aos visitantes. O conteúdo será preservado.`}>
-      <div className="p-5">
-        {publication.isError && <p role="alert" className="mt-0 text-danger">Não foi possível atualizar a publicação. Tente novamente.</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={buttonClasses.secondary.md} disabled={publication.isPending} onClick={closePublication}>Cancelar</button>
-          <button type="button" className={selected.status === "suspended" ? buttonClasses.primary.md : buttonClasses.danger.md}
-            disabled={publication.isPending} onClick={() => publication.mutate(selected)}>
-            {publication.isPending ? "Salvando…" : selected.status === "suspended" ? "Remover suspensão" : "Suspender página"}
-          </button>
-        </div>
-      </div>
-    </PublicDialog>}
+    <AdminConfirmDialog
+      open={Boolean(selected)}
+      tone={selected?.status === "suspended" ? "primary" : "danger"}
+      title={selected?.status === "suspended" ? "Remover suspensão?" : "Suspender página?"}
+      description={
+        selected
+          ? selected.status === "suspended"
+            ? `${selected.name} voltará à situação de publicação anterior.`
+            : `A página de ${selected.name} ficará indisponível aos visitantes. O conteúdo será preservado.`
+          : ""
+      }
+      confirmLabel={selected?.status === "suspended" ? "Remover suspensão" : "Suspender página"}
+      pendingLabel="Salvando…"
+      errorMessage="Não foi possível atualizar a publicação. Tente novamente."
+      pending={publication.isPending}
+      error={publication.error}
+      onClose={closePublication}
+      onConfirm={() => { if (selected) publication.mutate(selected); }}
+    />
+    <AppToaster />
   </div>;
 }

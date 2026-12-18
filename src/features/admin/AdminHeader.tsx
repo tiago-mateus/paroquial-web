@@ -1,12 +1,14 @@
-import { ChevronDown, ExternalLink, LogOut, User } from 'lucide-react';
+import { ChevronDown, CreditCard, ExternalLink, LogOut, Sparkles, User } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const actionClass = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold focus-visible:outline-offset-[-2px]';
 
-export function AdminHeader({ parishName, publicHref, onSignOut, signingOut }: {
+export function AdminHeader({ parishName, publicHref, onboardingHref, subscriptionHref, onSignOut, signingOut }: {
   parishName?: string;
   publicHref: string;
+  onboardingHref?: string;
+  subscriptionHref?: string;
   onSignOut?: () => void;
   signingOut: boolean;
 }) {
@@ -83,6 +85,16 @@ export function AdminHeader({ parishName, publicHref, onSignOut, signingOut }: {
         <Link to={publicHref} onClick={closeMenu} className={`${actionClass} text-ink hover:bg-selection/60 active:bg-selection`}>
           <ExternalLink size={16} className="shrink-0" aria-hidden="true" />Ver site público
         </Link>
+        {onboardingHref && (
+          <Link to={onboardingHref} onClick={closeMenu} className={`${actionClass} text-ink hover:bg-selection/60 active:bg-selection`}>
+            <Sparkles size={16} className="shrink-0" aria-hidden="true" />Primeiros passos
+          </Link>
+        )}
+        {subscriptionHref && (
+          <Link to={subscriptionHref} onClick={closeMenu} className={`${actionClass} text-ink hover:bg-selection/60 active:bg-selection`}>
+            <CreditCard size={16} className="shrink-0" aria-hidden="true" />Minha assinatura
+          </Link>
+        )}
         {onSignOut && <>
           <hr className="mx-2 my-1 border-0 border-t border-line" />
           <button type="button" disabled={signingOut} onClick={() => { closeMenu(); onSignOut(); }}
