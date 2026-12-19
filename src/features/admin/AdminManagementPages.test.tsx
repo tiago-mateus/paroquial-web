@@ -56,7 +56,7 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByRole("link", { name: "Gerenciar destaques" })).toHaveAttribute("href", "/sao-jose/admin/site/destaques");
   });
   it.each([
-    { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando canais…", empty: "Adicione o primeiro canal da paróquia." },
+    { page: <AdminChannelsPage />, route: "site/canais", endpoint: "admin/tenants/sao-jose/links", loading: "Carregando links…", empty: "Nenhum link cadastrado" },
     { page: <AdminHighlightsPage />, route: "site/destaques", endpoint: "admin/tenants/sao-jose/banners", loading: "Carregando destaques…", empty: "Nenhum destaque publicado" },
   ])("mantém o estado de carregamento de $route até a resposta", async ({ page, route, endpoint, loading, empty }) => {
     let release = () => {};
@@ -111,82 +111,76 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByText("Nenhum local encontrado")).toBeInTheDocument();
   });
 
-  it("gerencia canais ativos e inativos", async () => {
+  it("gerencia links ativos e inativos", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Editar canal Canal desativado" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Editar link Canal desativado" }));
     expect(screen.getByLabelText("Mostrar no site")).not.toBeChecked();
-    fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Canal arquivado" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
-    expect(await screen.findByRole("button", { name: "Editar canal Canal arquivado" })).toBeInTheDocument();
-    expect(screen.getByText("Oculto no site")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nome do link"), { target: { value: "Link arquivado" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByRole("button", { name: "Editar link Link arquivado" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exibir Link arquivado no site" })).toBeInTheDocument();
   });
 
-  it("protege a edição de canais até que o descarte seja confirmado", async () => {
+  it("protege a edição de links até que o descarte seja confirmado", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
-    fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Rascunho do canal" } });
+    fireEvent.change(screen.getByLabelText("Nome do link"), { target: { value: "Rascunho do link" } });
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
     expect(screen.getByRole("dialog", { name: "Novo canal personalizado" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continuar editando" }));
-    expect(screen.getByLabelText("Nome do canal")).toHaveValue("Rascunho do canal");
+    expect(screen.getByLabelText("Nome do link")).toHaveValue("Rascunho do link");
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
     fireEvent.click(screen.getByRole("button", { name: "Descartar e sair" }));
     expect(screen.queryByRole("dialog", { name: "Novo canal personalizado" })).not.toBeInTheDocument();
   });
 
-  it("reordena canais pelas setas do teclado", async () => {
+  it("reordena links pelas setas do teclado", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    const initial = await screen.findAllByRole("button", { name: /^Editar canal / });
+    const initial = await screen.findAllByRole("button", { name: /^Editar link / });
     const second = initial[1].getAttribute("aria-label");
-    expect(screen.queryByRole("button", { name: /Arrastar canal/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Arrastar link/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reordenar" }));
-    const firstHandle = (await screen.findAllByRole("button", { name: /Arrastar canal .* para reordenar/ }))[0];
+    const firstHandle = (await screen.findAllByRole("button", { name: /Arrastar link .* para reordenar/ }))[0];
     firstHandle.focus();
     fireEvent.keyDown(firstHandle, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("button", { name: "Concluir" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Editar canal / })[0]).toHaveAccessibleName(second ?? ""));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Editar link / })[0]).toHaveAccessibleName(second ?? ""));
   });
 
-  it("cria WhatsApp pelo número e permite ocultar, reexibir e excluir o canal", async () => {
+  it("cria WhatsApp pelo número e permite ocultar, reexibir e excluir o link", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
-    fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "WhatsApp pastoral" } });
+    fireEvent.change(screen.getByLabelText("Nome do link"), { target: { value: "WhatsApp pastoral" } });
     fireEvent.change(screen.getByLabelText("Número com DDI e DDD"), { target: { value: "+55 (11) 98888-7777" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar canal" }));
-    const edit = { name: "Editar canal WhatsApp pastoral" };
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Criar link" }));
+    const edit = { name: "Editar link WhatsApp pastoral" };
     await screen.findByRole("button", edit);
     const row = () => screen.getByRole("button", edit).closest("li")!;
-    async function setVisibility() {
-      fireEvent.click(await screen.findByRole("button", edit));
-      fireEvent.click(screen.getByRole("switch", { name: "Mostrar no site" }));
-      fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar canal" })).not.toBeInTheDocument());
-    }
-    await setVisibility();
-    expect(row()).toHaveTextContent("Oculto no site");
+    fireEvent.click(within(row()).getByRole("button", { name: "Ocultar WhatsApp pastoral do site" }));
+    await waitFor(() => expect(within(row()).getByRole("button", { name: "Exibir WhatsApp pastoral no site" })).toBeInTheDocument());
     expect(row()).toBe(row().parentElement?.lastElementChild);
-    await setVisibility();
-    expect(row()).not.toHaveTextContent("Oculto no site");
+    fireEvent.click(within(row()).getByRole("button", { name: "Exibir WhatsApp pastoral no site" }));
+    await waitFor(() => expect(within(row()).getByRole("button", { name: "Ocultar WhatsApp pastoral do site" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", edit));
-    const editor = within(screen.getByRole("dialog", { name: "Editar canal" }));
+    const editor = within(screen.getByRole("dialog", { name: "Editar link" }));
     expect(editor.getByRole("link", { name: "Abrir destino (nova aba)" })).toHaveAttribute("href", "https://wa.me/5511988887777");
-    expect(within(row()).getByRole("link", { name: "Abrir destino de WhatsApp pastoral em nova aba" })).toHaveAttribute("href", "https://wa.me/5511988887777");
     fireEvent.click(editor.getByRole("button", { name: "Excluir" }));
-    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Excluir canal?" })).getByRole("button", { name: "Excluir" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Excluir link?" })).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(screen.queryByRole("button", edit)).not.toBeInTheDocument());
   });
 
   it("edita a capa sem alterar telefone ou horários", async () => {
     const before = await getTenant("sao-jose");
     renderPage(<AdminHomePage />, "/sao-jose/admin/site/pagina-inicial", "site/pagina-inicial");
-    fireEvent.click(await screen.findByRole("button", { name: /Imagem de capa/ }));
-    fireEvent.click(screen.getByText("Usar link de imagem"));
+    await screen.findByRole("heading", { name: "Imagem de capa" });
+    fireEvent.click(screen.getByRole("button", { name: "Colar link" }));
     fireEvent.change(screen.getByLabelText("Link da imagem"), { target: { value: "https://example.com/capa.jpg" } });
-    fireEvent.click(screen.getByRole("button", { name: "Concluir edição" }));
-    fireEvent.click(screen.getByRole("button", { name: "Publicar alterações" }));
-    expect(await screen.findByText("Aparência do portal publicada", {}, { timeout: 3_000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByText("Aparência salva", {}, { timeout: 3_000 })).toBeInTheDocument();
     const after = await getTenant("sao-jose");
     expect(after.homeHeader?.imageUrl).toBe("https://example.com/capa.jpg");
     expect(after.telefone).toBe(before.telefone);
@@ -220,19 +214,19 @@ describe("áreas administrativas públicas", () => {
     expect(await getOrder()).toEqual([original[1], original[0], ...original.slice(2)]);
   });
 
-  it("valida o destino do canal e mantém as escolhas locais na prévia", async () => {
+  it("valida o destino do link e mantém as escolhas locais na prévia", async () => {
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
-    fireEvent.change(screen.getByLabelText("Nome do canal"), { target: { value: "Canal inválido" } });
+    fireEvent.change(screen.getByLabelText("Nome do link"), { target: { value: "Link inválido" } });
     fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "javascript:alert(1)" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar canal" }));
-    expect(screen.getByText("Informe um destino válido para este canal.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("Informe um destino válido para este link.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "https://exemplo.org/canal" } });
-    fireEvent.click(screen.getByRole("button", { name: /Aparência/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Preenchido" }));
-    const preview = screen.getByRole("complementary", { name: "Prévia do canal" });
-    expect(within(preview).getByText("Canal inválido")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preenchido" }));
+    const preview = screen.getByRole("complementary", { name: "Prévia" });
+    expect(within(preview).getByText("Link inválido")).toBeInTheDocument();
     expect(within(preview).getByText("exemplo.org")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Preenchido" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -243,22 +237,21 @@ describe("áreas administrativas públicas", () => {
       http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/links`, () => HttpResponse.json({ code: "ERROR" }, { status: 500 }), { once: true }),
     );
     renderPage(<AdminChannelsPage />, "/sao-jose/admin/site/canais", "site/canais");
-    expect(await screen.findByText("Adicione o primeiro canal da paróquia.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo canal" }));
+    expect(await screen.findByText("Nenhum link cadastrado")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo link" }));
     fireEvent.click(screen.getByRole("button", { name: "Link personalizado" }));
     const dialog = screen.getByRole("dialog", { name: "Novo canal personalizado" });
-    fireEvent.change(within(dialog).getByLabelText("Nome do canal"), { target: { value: "Contato" } });
+    fireEvent.change(within(dialog).getByLabelText("Nome do link"), { target: { value: "Contato" } });
     fireEvent.change(within(dialog).getByLabelText("Destino"), { target: { value: "mailto:secretaria@example.org" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Criar canal" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível salvar o canal. Seus dados foram mantidos. Tente novamente.");
-    expect(within(dialog).getByLabelText("Nome do canal")).toHaveValue("Contato");
-    expect(within(dialog).getByLabelText("Destino")).toHaveValue("mailto:secretaria@example.org");
-    expect(within(dialog).getByRole("button", { name: "Criar canal" })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Criar link" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível salvar o link. Seus dados foram mantidos. Tente novamente.");
+    expect(within(dialog).getByRole("button", { name: "Criar link" })).toBeEnabled();
 
     server.resetHandlers();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Criar canal" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Criar link" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Novo canal personalizado" })).not.toBeInTheDocument());
-    expect(await screen.findByRole("button", { name: "Editar canal Contato" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Editar link Contato" })).toBeInTheDocument();
     expect((await getAdminTenantLinks("sao-jose")).filter(link => link.title === "Contato").map(link => link.url))
       .toEqual(["mailto:secretaria@example.org"]);
   });
@@ -434,7 +427,8 @@ describe("áreas administrativas públicas", () => {
     renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
     const editor = within(await screen.findByRole("dialog", { name: "Novo destaque" }));
     fireEvent.change(editor.getByLabelText("Título"), { target: { value: "Aviso em revisão" } });
-    fireEvent.click(editor.getByRole("button", { name: "Salvar rascunho" }));
+    fireEvent.click(editor.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await editor.findByRole("button", { name: "Salvar rascunho" }));
     const item = await screen.findByRole("article", { name: "Aviso em revisão" });
     expect(within(item).getAllByText("Rascunho").length).toBeGreaterThan(0);
     const filters = within(screen.getByRole("group", { name: "Filtrar por publicação" }));
@@ -444,7 +438,9 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByRole("article", { name: "Aviso em revisão" })).toBeInTheDocument();
     expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(false);
     fireEvent.click(within(screen.getByRole("article", { name: "Aviso em revisão" })).getByRole("button", { name: "Editar destaque Aviso em revisão" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Editar destaque" })).getByRole("button", { name: "Publicar" }));
+    const editDialog = within(await screen.findByRole("dialog", { name: "Editar destaque" }));
+    fireEvent.click(editDialog.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await editDialog.findByRole("button", { name: "Publicar" }));
     await waitFor(async () => expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(true));
   });
 
@@ -460,15 +456,13 @@ describe("áreas administrativas públicas", () => {
     fireEvent.change(destination, { target: { value: "javascript:alert(1)" } });
     expect(destination).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Use um endereço que comece com https:// ou http://.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
-    expect(screen.getByRole("dialog", { name: "Novo destaque" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
     fireEvent.change(destination, { target: { value: "https://example.com/encontro" } });
     expect(destination).toHaveAttribute("aria-invalid", "false");
-    fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar" }));
     const dialog = within(screen.getByRole("dialog", { name: "Novo destaque" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível salvar o destaque. Seus dados foram mantidos. Tente novamente.");
-    expect(destination).toHaveValue("https://example.com/encontro");
-    expect(dialog.getByLabelText("Título")).toHaveValue("Encontro da comunidade");
     expect(await getTenantBanners("sao-jose")).toEqual(before);
 
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
@@ -483,7 +477,8 @@ describe("áreas administrativas públicas", () => {
     renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques?action=new", "site/destaques");
     const dialog = within(await screen.findByRole("dialog", { name: "Novo destaque" }));
     fireEvent.change(dialog.getByLabelText("Título"), { target: { value: "Destaque com foto e degradê" } });
-    fireEvent.change(dialog.getByLabelText(/URL da imagem/), { target: { value: "https://example.com/foto.jpg" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Continuar" }));
+    fireEvent.change(await dialog.findByLabelText(/URL da imagem/), { target: { value: "https://example.com/foto.jpg" } });
     fireEvent.click(dialog.getByRole("button", { name: "Voltar à aparência clássica" }));
     fireEvent.click(dialog.getByRole("button", { name: "Azul" }));
     fireEvent.click(dialog.getByText("Degradê personalizado"));
@@ -503,11 +498,12 @@ describe("áreas administrativas públicas", () => {
     const form = await screen.findByRole("dialog", { name: "Novo destaque" });
     const dialog = within(form);
     fireEvent.change(dialog.getByLabelText("Título"), { target: { value: "Cerco de Jericó" } });
-    fireEvent.change(dialog.getByLabelText(/URL da imagem/), { target: { value: "https://example.com/cerco.jpg" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Continuar" }));
+    fireEvent.change(await dialog.findByLabelText(/URL da imagem/), { target: { value: "https://example.com/cerco.jpg" } });
     fireEvent.click(dialog.getByRole("button", { name: "Cinematográfico" }));
     fireEvent.click(dialog.getByRole("button", { name: "Azul petróleo" }));
+    fireEvent.click(dialog.getByText("Ajustes avançados"));
     fireEvent.change(dialog.getByLabelText("Estilo do degradê"), { target: { value: "transparent" } });
-    fireEvent.click(dialog.getByText("Personalização avançada"));
     fireEvent.change(dialog.getByLabelText(/Ponto focal horizontal/), { target: { value: "27" } });
     fireEvent.change(dialog.getByLabelText("Direção do degradê"), { target: { value: "radial" } });
     fireEvent.click(dialog.getByRole("button", { name: "Desktop" }));
@@ -524,38 +520,29 @@ describe("áreas administrativas públicas", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Editar destaque Cerco de Jericó" }));
     const reopened = within(await screen.findByRole("dialog", { name: "Editar destaque" }));
-    expect(reopened.getByRole("button", { name: "Cinematográfico" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(reopened.getByRole("button", { name: "Continuar" }));
+    expect(await reopened.findByRole("button", { name: "Cinematográfico" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(reopened.getByText("Ajustes avançados"));
     expect(reopened.getByLabelText("Estilo do degradê")).toHaveValue("transparent");
     fireEvent.click(reopened.getByRole("button", { name: "Restaurar padrão do modelo" }));
     expect(reopened.getByLabelText("Estilo do degradê")).toHaveValue("cinematic");
     expect(reopened.getByLabelText(/URL da imagem/)).toHaveValue("https://example.com/cerco.jpg");
   });
 
-  it("orienta a edição do destaque e oferece acesso rápido à prévia no celular", async () => {
-    const previousDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
-    const scrollIntoView = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
-    try {
-      renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques", "site/destaques");
-      fireEvent.click(await screen.findByRole("button", { name: "Editar destaque Festa do Padroeiro" }));
-      expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-      expect(screen.getByText("Faça uma alteração para habilitar o salvamento.")).toBeInTheDocument();
-      expect(screen.getByText("Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.")).toBeInTheDocument();
+  it("unifica as etapas na edição do destaque e habilita salvar após alteração", async () => {
+    renderPage(<AdminHighlightsPage />, "/sao-jose/admin/site/destaques", "site/destaques");
+    fireEvent.click(await screen.findByRole("button", { name: "Editar destaque Festa do Padroeiro" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Editar destaque" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Continuar" }));
+    expect(await dialog.findByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+    expect(dialog.getByText("Faça uma alteração para habilitar o salvamento.")).toBeInTheDocument();
+    expect(dialog.getByText("Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.")).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Aparência" }));
-      expect(screen.getByRole("heading", { name: "Aparência" })).toHaveFocus();
-      fireEvent.click(screen.getByRole("button", { name: "Azul" }));
-      expect(screen.getByRole("button", { name: "Azul" })).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
-      expect(screen.queryByText("Faça uma alteração para habilitar o salvamento.")).not.toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole("button", { name: "Ver prévia" }));
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
-      expect(screen.getByRole("heading", { name: "Prévia do destaque" })).toHaveFocus();
-    } finally {
-      if (previousDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previousDescriptor);
-      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-    }
+    fireEvent.click(dialog.getByRole("button", { name: "Azul" }));
+    expect(dialog.getByRole("button", { name: "Azul" })).toHaveAttribute("aria-pressed", "true");
+    expect(dialog.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
+    expect(dialog.queryByText("Faça uma alteração para habilitar o salvamento.")).not.toBeInTheDocument();
+    expect(dialog.getByRole("heading", { name: "Prévia do destaque" })).toBeInTheDocument();
   });
 
 });

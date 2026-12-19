@@ -32,7 +32,7 @@ describe('AdminDesktopNavigation', () => {
 
   it('marks the correct destination', () => {
     const navigation = renderNavigation('/sao-jose/admin/site/canais');
-    expect(within(navigation).getByRole('link', { name: 'Canais oficiais' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: 'Links' })).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Destaques' })).not.toHaveAttribute('aria-current');
   });
 });

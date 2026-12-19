@@ -42,8 +42,8 @@ function Slider({ label, value, onChange }: { label: string; value: number; onCh
 
 const initialVisual: BannerVisual = { version: 1, model: "institutional" };
 
-export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
-  visual?: BannerVisual; image?: string | null; onChange: (visual: BannerVisual | null) => void; legacyColors: React.ReactNode;
+export function BannerVisualEditor({ visual, image, onChange, legacyColors, simplified = false }: {
+  visual?: BannerVisual; image?: string | null; onChange: (visual: BannerVisual | null) => void; legacyColors: React.ReactNode; simplified?: boolean;
 }) {
   const active = visual ?? initialVisual;
   const config = highlightDefaults(active);
@@ -64,7 +64,7 @@ export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
         {models.map(([model, preset]) => {
           const selected = visual?.model === model;
           return <div key={model}
-            className={`relative grid min-w-0 content-start gap-1.5 rounded-xl border p-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus ${selected ? "border-primary bg-selection/45" : "border-line bg-surface hover:bg-selection/30"}`}>
+            className={`relative grid min-w-0 content-start gap-1.5 rounded-xl border p-1.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus motion-reduce:transition-none ${selected ? "border-primary bg-selection" : "border-line bg-surface hover:bg-selection/40"}`}>
             <div aria-hidden="true" inert className="pointer-events-none flex overflow-hidden rounded-lg">
               <BannerCanvas width={390} banner={{ id: model, titulo: "Festa de Santo Antônio", bgImg: image, visual: { version: 1, model }, link: model === "campaign" ? "https://example.org" : undefined }} />
             </div>
@@ -84,7 +84,7 @@ export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
           {Object.entries(highlightPalettes).map(([id, palette]) => (
             <button key={id} type="button" aria-pressed={config.palette === id}
               onClick={() => onChange({ ...active, palette: id as keyof typeof highlightPalettes })}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${config.palette === id ? "border-primary bg-selection/45 text-primary" : "border-line text-ink hover:bg-selection/30"}`}>
+              className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${config.palette === id ? "border-primary bg-selection text-primary" : "border-line bg-surface text-ink hover:bg-selection/45"}`}>
               <span aria-hidden="true" className="flex h-4 w-6 shrink-0 overflow-hidden rounded border border-line">
                 {palette.colors.map((color) => <span key={color} className="flex-1" style={{ backgroundColor: color }} />)}
               </span>{palette.label}
@@ -92,13 +92,23 @@ export function BannerVisualEditor({ visual, image, onChange, legacyColors }: {
           ))}
         </div>
       </fieldset>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <Select label="Estilo do degradê" value={config.style} labels={gradientLabels} onChange={(style) => changeGradient({ style })} />
-        <Select label="Tipografia" value={config.typography} labels={typographyLabels} onChange={(typography) => onChange({ ...active, typography })} />
-      </div>
-      <details className="rounded-xl border border-line px-3">
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus">Personalização avançada</summary>
+      {!simplified ? (
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <Select label="Estilo do degradê" value={config.style} labels={gradientLabels} onChange={(style) => changeGradient({ style })} />
+          <Select label="Tipografia" value={config.typography} labels={typographyLabels} onChange={(typography) => onChange({ ...active, typography })} />
+        </div>
+      ) : null}
+      <details className="rounded-xl border border-line/80 bg-canvas/40 px-3.5">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-focus">
+          {simplified ? "Ajustes avançados" : "Personalização avançada"}
+        </summary>
         <div className="grid min-w-0 gap-4 pb-3">
+          {simplified ? (
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <Select label="Estilo do degradê" value={config.style} labels={gradientLabels} onChange={(style) => changeGradient({ style })} />
+              <Select label="Tipografia" value={config.typography} labels={typographyLabels} onChange={(typography) => onChange({ ...active, typography })} />
+            </div>
+          ) : null}
           <div className="grid min-w-0 grid-cols-2 gap-3">
             {(["start", "end"] as const).map((stop) => <label key={stop} className={labelClassName}>
               {stop === "start" ? "Cor inicial" : "Cor final"}
@@ -166,7 +176,7 @@ export function BannerCanvas({ width, banner }: { width: number; banner: PublicH
   </div>;
 }
 
-export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; titleRef: RefObject<HTMLHeadingElement | null> }) {
+export function BannerPreview({ banner, titleRef, stickyMobile = false }: { banner: PublicHomeBanner; titleRef: RefObject<HTMLHeadingElement | null>; stickyMobile?: boolean }) {
   const [device, setDevice] = useState<"mobile" | "desktop">("mobile");
   const [withoutPhoto, setWithoutPhoto] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -177,20 +187,30 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
     if (expanded) dialog.current?.showModal();
   }, [expanded]);
   const preview = withoutPhoto ? { ...banner, bgImg: undefined } : banner;
-  return <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start rounded-2xl border border-line bg-canvas p-3 md:sticky md:top-16 md:col-start-2 md:row-start-1 md:row-span-2 md:p-4">
-    <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-20 font-display text-xl font-medium">Prévia do destaque</h3>
-    <div className="mb-3 mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Dispositivo da prévia">
-      {([{ id: "mobile", label: "Celular", Icon: Smartphone }, { id: "desktop", label: "Desktop", Icon: Monitor }] as const).map(({ id, label, Icon }) =>
-        <button key={id} type="button" aria-pressed={device === id} onClick={() => setDevice(id)}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${device === id ? "border-primary bg-selection/40 text-primary" : "border-line text-ink hover:bg-selection/30"}`}><Icon size={16} aria-hidden="true" />{label}</button>)}
+  return <aside aria-labelledby="banner-preview-title" className={stickyMobile
+    ? "sticky -top-5 z-10 -mx-4 min-w-0 border-b border-line/80 bg-surface/95 px-4 py-3 backdrop-blur-sm md:static md:top-0 md:mx-0 md:self-start md:rounded-2xl md:border md:bg-canvas md:p-4 md:col-start-2 md:row-start-1"
+    : "min-w-0 self-start rounded-2xl border border-line/80 bg-canvas p-3.5 md:sticky md:top-16 md:col-start-2 md:row-start-1 md:row-span-2 md:p-4"
+  }>
+    <div className={stickyMobile ? "mb-2 flex items-center justify-between gap-2 md:mb-3 md:block" : ""}>
+      <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-20 font-display text-lg font-medium text-ink">Prévia do destaque</h3>
+      <div className={stickyMobile ? "flex flex-wrap gap-1.5 md:mt-2.5" : "mb-3 mt-2.5 flex flex-wrap gap-1.5"} role="group" aria-label="Dispositivo da prévia">
+        {([{ id: "mobile", label: "Celular", Icon: Smartphone }, { id: "desktop", label: "Desktop", Icon: Monitor }] as const).map(({ id, label, Icon }) =>
+          <button key={id} type="button" aria-pressed={device === id} onClick={() => setDevice(id)}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none md:min-h-10 md:px-3 md:text-sm ${device === id ? "border-primary bg-selection text-primary" : "border-line bg-surface text-ink hover:bg-selection/45"}`}><Icon size={15} aria-hidden="true" /><span className={stickyMobile ? "sr-only sm:not-sr-only" : ""}>{label}</span></button>)}
+      </div>
     </div>
     <div className="overflow-hidden rounded-2xl bg-surface" inert aria-hidden="true">
       <BannerCanvas width={width} banner={preview} />
     </div>
-    <button type="button" onClick={() => setExpanded(true)}
-      className="mr-4 mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-focus">
-      <Expand size={16} aria-hidden="true" />Ampliar prévia
-    </button>
+    <div className="flex flex-wrap items-center gap-x-4">
+      <button type="button" onClick={() => setExpanded(true)}
+        className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg text-xs font-semibold text-primary focus-visible:outline-2 focus-visible:outline-focus md:min-h-11 md:text-sm">
+        <Expand size={15} aria-hidden="true" />Ampliar prévia
+      </button>
+      {banner.bgImg ? <label className="mt-2 inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted md:min-h-11 md:text-sm">
+        <input type="checkbox" checked={withoutPhoto} onChange={(event) => setWithoutPhoto(event.target.checked)} />Simular sem foto
+      </label> : null}
+    </div>
     {expanded ? <dialog ref={dialog} aria-modal="true" aria-labelledby="banner-full-preview-title"
       onClose={() => { setExpanded(false); setActualSize(false); }}
       className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl backdrop:bg-black/45 sm:p-6 ${device === "mobile" ? "max-w-sm" : "max-w-6xl"}`}>
@@ -205,8 +225,5 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
         </div>
       </div>
     </dialog> : null}
-    {banner.bgImg ? <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
-      <input type="checkbox" checked={withoutPhoto} onChange={(event) => setWithoutPhoto(event.target.checked)} />Simular sem foto
-    </label> : null}
   </aside>;
 }

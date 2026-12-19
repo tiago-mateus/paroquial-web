@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
-import { buttonClasses as buttons } from "../../shared/styles/controls";
 import { AdminConfirmDialog } from "../admin/AdminConfirmDialog";
 import { AdminNotice } from "../admin/AdminNotice";
-import { AdminPage, AdminPageContent, AdminSurface, AdminSurfaceHeader } from "../admin/AdminPage";
-import { AdminPageHeader } from "../admin/AdminPageHeader";
+import { AdminPage, AdminPageContent } from "../admin/AdminPage";
+import { AdminSectionTabs } from "../admin/AdminSectionTabs";
 import { AdminErrorState, AdminLoadingState } from "../admin/AdminStates";
 import { AdminSwitch } from "../admin/AdminSwitch";
 import { community, failure, type Summary } from "./community";
@@ -18,6 +16,14 @@ type ConfirmAction =
   | { kind: "disable" }
   | { kind: "remove"; id: string };
 
+type Filter = "published" | "reported" | "removed";
+
+const filters: ReadonlyArray<{ id: Filter; label: string }> = [
+  { id: "published", label: "Publicadas" },
+  { id: "reported", label: "Denunciadas" },
+  { id: "removed", label: "Removidas" },
+];
+
 export default function AdminCommunity() {
   const { tenantSlug = "" } = useParams();
   return <Panel key={tenantSlug} slug={tenantSlug} />;
@@ -25,7 +31,7 @@ export default function AdminCommunity() {
 
 function Panel({ slug }: { slug: string }) {
   const client = useQueryClient();
-  const [filter, setFilter] = useState("published");
+  const [selectedFilter, setSelectedFilter] = useState<Filter | null>(null);
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const summary = useQuery({
     queryKey: ["community", slug, "summary"],
@@ -41,27 +47,21 @@ function Panel({ slug }: { slug: string }) {
       setConfirm(null);
       if (path === "settings") await client.invalidateQueries({ queryKey: ["tenant", slug] });
       await client.invalidateQueries({ queryKey: ["community", slug] });
-      toast.success(successMessage);
+      toast.success(successMessage, { duration: 2000 });
     },
   });
 
   const enabled = Boolean(summary.data?.communityEnabled);
-
-  const header = (
-    <AdminPageHeader
-      title="Comunidade"
-      description="Ative o mural de intenções de oração e acompanhe denúncias da comunidade."
-      publicHref={enabled ? publicParishPath("community", slug) : undefined}
-      publicLabel="Ver mural público"
-      publicShortLabel="Ver mural"
-    />
-  );
+  const pageHeader = <AdminSectionTabs compact />;
 
   if (summary.isPending) {
     return (
-      <AdminPage header={header}>
-        <AdminPageContent width="narrow">
-          <AdminLoadingState label="Carregando comunidade…" variant="list" />
+      <AdminPage className="bg-canvas max-w-full overflow-x-clip" header={pageHeader}>
+        <h1 className="sr-only">Comunidade</h1>
+        <AdminPageContent width="wide" className="max-w-none gap-4 px-3 pt-3 pb-20 sm:px-6 sm:pt-5 md:px-6 lg:pb-8 xl:px-8">
+          <div className="mx-auto w-full max-w-4xl">
+            <AdminLoadingState label="Carregando comunidade…" variant="list" />
+          </div>
         </AdminPageContent>
       </AdminPage>
     );
@@ -69,15 +69,20 @@ function Panel({ slug }: { slug: string }) {
 
   if (summary.isError) {
     return (
-      <AdminPage header={header}>
-        <AdminPageContent width="narrow">
-          <AdminErrorState title={failure(summary.error)} onRetry={() => void summary.refetch()} />
+      <AdminPage className="bg-canvas max-w-full overflow-x-clip" header={pageHeader}>
+        <h1 className="sr-only">Comunidade</h1>
+        <AdminPageContent width="wide" className="max-w-none gap-4 px-3 pt-3 pb-20 sm:px-6 sm:pt-5 md:px-6 lg:pb-8 xl:px-8">
+          <div className="mx-auto w-full max-w-4xl">
+            <AdminErrorState title={failure(summary.error)} onRetry={() => void summary.refetch()} />
+          </div>
         </AdminPageContent>
       </AdminPage>
     );
   }
 
   const data = summary.data;
+  const activeFilter: Filter = selectedFilter ?? (data.reports > 0 ? "reported" : "published");
+
   const moderate = (id: string, action: "keep" | "remove" | "restore") => {
     const messages = {
       keep: "Intenção mantida no mural",
@@ -96,7 +101,7 @@ function Panel({ slug }: { slug: string }) {
     update.mutate({
       path: "settings",
       body: { communityEnabled: true },
-      successMessage: "Mural de intenções ativado",
+      successMessage: "Mural ativado",
     });
   }
 
@@ -106,7 +111,7 @@ function Panel({ slug }: { slug: string }) {
       update.mutate({
         path: "settings",
         body: { communityEnabled: false },
-        successMessage: "Mural de intenções desativado",
+        successMessage: "Mural desativado",
       });
       return;
     }
@@ -114,128 +119,137 @@ function Panel({ slug }: { slug: string }) {
   }
 
   return (
-    <AdminPage header={header}>
-      <AdminPageContent width="narrow">
-        <AdminSurface>
-          <AdminSurfaceHeader
-            title="Mural de intenções"
-            description="Visitantes podem publicar pedidos de oração. Três denúncias distintas ocultam a intenção automaticamente até a revisão da secretaria."
-          />
-          <div className="mt-3">
+    <AdminPage className="bg-canvas max-w-full overflow-x-clip" header={pageHeader}>
+      <h1 className="sr-only">Comunidade</h1>
+      <AdminPageContent width="wide" className="max-w-none gap-4 px-3 pt-3 pb-20 sm:px-6 sm:pt-5 md:px-6 lg:pb-8 xl:px-8">
+        <section aria-label="Gerenciamento da comunidade" className="mx-auto grid w-full max-w-4xl min-w-0 gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <strong className="text-sm font-semibold text-ink">Mural de intenções</strong>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  enabled ? "bg-selection text-primary" : "bg-canvas text-muted"
+                }`}
+              >
+                {enabled ? "Ativo" : "Desativado"}
+              </span>
+            </div>
             <AdminSwitch
-              label={enabled ? "Mural ativo no site público" : "Mural desativado"}
-              hint={enabled ? "Desative para ocultar o mural dos visitantes sem perder o histórico." : "Ative para permitir que os fiéis publiquem e rezem pelas intenções."}
+              label={enabled ? "Ocultar do site" : "Ativar no site"}
               checked={enabled}
               disabled={update.isPending}
               onChange={toggleWall}
             />
           </div>
-        </AdminSurface>
 
-        {update.isError && !confirm ? (
-          <AdminNotice>{failure(update.error)}</AdminNotice>
-        ) : null}
+          {update.isError && !confirm ? <AdminNotice>{failure(update.error)}</AdminNotice> : null}
 
-        <AdminSurface>
-          <AdminSurfaceHeader
-            title="Últimos 30 dias"
-            description="As denúncias pendentes incluem também as de intenções expiradas."
-          />
-          <dl className="mb-0 mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <dl className="m-0 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {(
               [
-                ["Intenções", data.intentions],
-                ["Orações", data.prayers],
-                ["Sem orações", data.unanswered],
-                ["Denúncias pendentes", data.reports],
+                { label: "Intenções", count: data.intentions, tone: "text-ink" },
+                { label: "Orações", count: data.prayers, tone: "text-primary" },
+                { label: "Denúncias", count: data.reports, tone: data.reports > 0 ? "text-warning" : "text-ink" },
               ] as const
-            ).map(([label, count]) => (
-              <div key={label}>
-                <dt className="text-sm text-muted">{label}</dt>
-                <dd className="m-0 text-2xl font-semibold tabular-nums">{count}</dd>
+            ).map(({ label, count, tone }) => (
+              <div key={label} className="px-3 py-2.5 text-center sm:px-4 sm:py-3">
+                <dt className="text-xs font-medium text-muted">{label}</dt>
+                <dd className={`m-0 mt-0.5 text-xl font-bold tabular-nums leading-tight sm:text-2xl ${tone}`}>{count}</dd>
               </div>
             ))}
           </dl>
-        </AdminSurface>
 
-        <div role="group" aria-label="Filtrar intenções" className="flex flex-wrap gap-2">
-          {[
-            { id: "published", label: "Publicadas", count: undefined },
-            { id: "reported", label: "Denunciadas", count: data.reports > 0 ? data.reports : undefined },
-            { id: "removed", label: "Removidas", count: undefined },
-          ].map(({ id, label, count }) => (
-            <button
-              key={id}
-              type="button"
-              className={filter === id ? buttons.primary.md : buttons.secondary.md}
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              <span>{label}</span>
-              {count !== undefined ? (
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${filter === id ? "bg-white/20 text-white" : "bg-warning/15 text-warning"}`}>
-                  {count}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
+          <div
+            role="tablist"
+            aria-label="Filtrar intenções"
+            className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1"
+          >
+            {filters.map(({ id, label }) => {
+              const active = activeFilter === id;
+              const badge = id === "reported" && data.reports > 0 ? data.reports : null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedFilter(id)}
+                  className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${
+                    active ? "bg-selection text-primary" : "text-muted hover:bg-selection/45 hover:text-ink"
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                  {badge !== null ? (
+                    <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none text-warning">
+                      {badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
 
-        <Feed slug={slug} admin filter={filter}>
-          {(item) => (
-            <>
-              {!!item.reasons?.length && (
-                <span className="text-sm text-warning">
-                  {item.state === "hidden" ? "Oculta · " : ""}Denúncias ({item.reasons.length}) ·{" "}
-                  {[...new Set(item.reasons)].join(", ")}
-                </span>
-              )}
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="mr-auto text-sm tabular-nums text-muted">
-                  {item.prayers} {item.prayers === 1 ? "oração" : "orações"}
-                </span>
-                {filter === "removed" ? (
-                  Date.parse(item.createdAt) + 30 * 86400000 > Date.now() ? (
-                    <button
-                      type="button"
-                      className={buttons.secondary.md}
-                      disabled={update.isPending}
-                      onClick={() => moderate(item.id, "restore")}
-                    >
-                      Restaurar
-                    </button>
-                  ) : (
-                    <span className="text-sm text-muted">Expirada</span>
-                  )
-                ) : (
-                  <>
-                    {filter === "reported" && (
-                      <button
-                        type="button"
-                        className={buttons.secondary.md}
-                        disabled={update.isPending}
-                        onClick={() => moderate(item.id, "keep")}
-                      >
-                        Manter
-                      </button>
+          <Feed slug={slug} admin filter={activeFilter}>
+            {(item) => (
+              <>
+                {item.reasons?.length ? (
+                  <p className="m-0 text-xs font-semibold text-warning">
+                    {item.state === "hidden" ? "Oculta · " : ""}Denúncias ({item.reasons.length}) ·{" "}
+                    {[...new Set(item.reasons)].join(", ")}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                  <span className="text-xs font-medium tabular-nums text-muted">
+                    {item.prayers} {item.prayers === 1 ? "oração" : "orações"}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeFilter === "removed" ? (
+                      Date.parse(item.createdAt) + 30 * 86400000 > Date.now() ? (
+                        <button
+                          type="button"
+                          disabled={update.isPending}
+                          onClick={() => moderate(item.id, "restore")}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-selection/55 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 motion-reduce:transition-none"
+                        >
+                          <RotateCcw size={13} aria-hidden="true" />
+                          Restaurar
+                        </button>
+                      ) : (
+                        <span className="text-xs text-muted">Expirada</span>
+                      )
+                    ) : (
+                      <>
+                        {activeFilter === "reported" ? (
+                          <button
+                            type="button"
+                            disabled={update.isPending}
+                            onClick={() => moderate(item.id, "keep")}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-primary/20 bg-selection px-3 text-xs font-semibold text-primary transition-colors hover:bg-selection/75 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 motion-reduce:transition-none"
+                          >
+                            <Check size={13} aria-hidden="true" />
+                            Manter
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          disabled={update.isPending}
+                          onClick={() => {
+                            update.reset();
+                            setConfirm({ kind: "remove", id: item.id });
+                          }}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-danger transition-colors hover:border-danger/30 hover:bg-danger/8 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 motion-reduce:transition-none"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                          Remover
+                        </button>
+                      </>
                     )}
-                    <button
-                      type="button"
-                      className={buttons.danger.md}
-                      disabled={update.isPending}
-                      onClick={() => {
-                        update.reset();
-                        setConfirm({ kind: "remove", id: item.id });
-                      }}
-                    >
-                      Remover
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-        </Feed>
+                  </div>
+                </div>
+              </>
+            )}
+          </Feed>
+        </section>
       </AdminPageContent>
 
       <AdminConfirmDialog

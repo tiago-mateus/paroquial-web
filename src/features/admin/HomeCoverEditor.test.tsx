@@ -14,69 +14,58 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-async function openEditor(openImage = true) {
+async function openEditor() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/sao-jose/admin/site/pagina-inicial']}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
-  const image = await screen.findByRole('button', { name: /Imagem de capa/ });
-  if (openImage) fireEvent.click(image);
+  await screen.findByRole('heading', { name: 'Imagem de capa' });
 }
 
 describe('cover editor', () => {
-  it('edits the photo inline and retains the selection when returning to the central view', async () => {
+  it('shows theme colors and cover image on a single screen without nested tabs', async () => {
     await openEditor();
-    const publish = screen.getByRole('button', { name: 'Publicar alterações' });
-    expect(publish).toBeDisabled();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('slider', { name: 'Escurecer imagem' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Fotos da paróquia' }));
+    expect(screen.getByRole('heading', { name: 'Cor do tema' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ampliar prévia' })).toBeInTheDocument();
     const photo = await screen.findByRole('button', { name: /Capela Nossa Senhora de Fátima/ });
     fireEvent.click(photo);
     expect(photo).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para Aparência do portal' }));
-    fireEvent.click(screen.getByRole('button', { name: /Imagem de capa/ }));
-    expect(screen.getByRole('button', { name: /Capela Nossa Senhora de Fátima/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(publish).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeEnabled();
   });
 
   it('saves a darkness preset together with the selected photo', async () => {
     await openEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'Fotos da paróquia' }));
     const photo = await screen.findByRole('button', { name: /Capela Nossa Senhora de Fátima/ });
     fireEvent.click(photo);
-    fireEvent.click(screen.getByRole('button', { name: /Suave/ }));
-    expect(screen.getByRole('slider', { name: 'Escurecer imagem' })).toHaveValue('25');
-    fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
-    await screen.findByText('Aparência do portal publicada');
+    const softPreset = screen.getByRole('button', { name: /Suave/ });
+    fireEvent.click(softPreset);
+    expect(softPreset).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await screen.findByText('Aparência salva');
     expect((await getTenant('sao-jose')).homeHeader?.imageOpacity).toBe(0.75);
   });
 
   it('exposes invalid image links for correction', async () => {
     await openEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'Usar link de imagem' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Colar link' }));
     fireEvent.change(screen.getByLabelText('Link da imagem'), { target: { value: 'invalid' } });
     expect(screen.getByLabelText('Link da imagem')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' }));
     expect(screen.queryByLabelText('Link da imagem')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publicar alterações' })).toBeEnabled();
-  });
-
-  it('links action buttons to their single source of truth pages', async () => {
-    await openEditor(false);
-    fireEvent.click(screen.getByRole('button', { name: /Botões de ação/ }));
-    expect(screen.getByRole('link', { name: 'Editar em Dados e contato' })).toHaveAttribute('href', '/sao-jose/admin/paroquia/dados?field=telefone');
-    expect(screen.getByRole('link', { name: 'Editar em Confissões' })).toHaveAttribute('href', '/sao-jose/admin/calendario/confissoes');
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeEnabled();
   });
 
   it('keeps the draft after a save error and allows retrying', async () => {
     await openEditor();
     fireEvent.click(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' }));
     server.use(http.put(`${baseUrl}/api/v1/admin/tenants/:tenantSlug`, () => HttpResponse.json({ message: 'Falha ao salvar' }, { status: 500 })));
-    fireEvent.click(screen.getByRole('button', { name: 'Publicar alterações' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('As alterações pendentes foram mantidas');
     expect(screen.getByRole('button', { name: 'Usar imagem automática das igrejas' })).toHaveAttribute('aria-pressed', 'true');
     server.resetHandlers();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    await screen.findByText('Aparência do portal publicada');
+    await screen.findByText('Aparência salva');
   });
 });

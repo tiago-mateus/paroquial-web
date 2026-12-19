@@ -29,11 +29,10 @@ describe("admin organization", () => {
   it("saves the palette from the appearance page and rejects invalid colors", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
-    await screen.findByRole("button", { name: /Imagem de capa/ });
-    expect(screen.getByRole("heading", { name: "Aparência do portal", level: 1 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Tema e cores/ }));
+    await screen.findByRole("heading", { name: "Imagem de capa" });
+    expect(screen.getByRole("heading", { name: "Aparência do portal", level: 1 })).toHaveClass("sr-only");
     fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
-    const save = screen.getByRole("button", { name: "Publicar alterações" });
+    const save = screen.getByRole("button", { name: "Salvar alterações" });
     expect(save).toBeEnabled();
     fireEvent.click(screen.getByText("Personalização avançada"));
     fireEvent.change(screen.getByLabelText("Cor principal"), { target: { value: "#FFFFFF" } });
@@ -56,18 +55,16 @@ describe("admin organization", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(["parish-theme", "sao-jose"], { storage: "commercial", theme: defaultTheme });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: /Imagem de capa/ }));
-    fireEvent.click(screen.getByText("Usar link de imagem"));
+    await screen.findByRole("heading", { name: "Imagem de capa" });
+    fireEvent.click(screen.getByRole("button", { name: "Colar link" }));
     fireEvent.change(screen.getByLabelText("Link da imagem"), { target: { value: "https://example.com/nova-capa.jpg" } });
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para Aparência do portal" }));
-    fireEvent.click(screen.getByRole("button", { name: /Tema e cores/ }));
     fireEvent.click(screen.getByRole("button", { name: "Azul profundo" }));
-    fireEvent.click(screen.getByRole("button", { name: "Publicar alterações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("As cores foram aplicadas. Não foi possível atualizar a aparência da página inicial.");
     expect(colorWrites).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    expect(await screen.findByText("Aparência do portal publicada")).toBeInTheDocument();
+    expect(await screen.findByText("Aparência salva")).toBeInTheDocument();
     expect(colorWrites).toBe(1);
     expect(client.getQueryData(["tenant", "sao-jose"])).toMatchObject({ homeHeader: { imageUrl: "https://example.com/nova-capa.jpg" } });
   });
@@ -79,14 +76,13 @@ describe("admin organization", () => {
     expect(screen.getAllByRole("link", { name: /Paróquia/ }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
   });
 
-  it("shows contact and schedules summaries with direct links without hiding the preview", async () => {
+  it("shows the compact cover preview alongside theme and image controls", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/site/pagina-inicial"]}><Routes><Route path="/:tenantSlug/admin/site/pagina-inicial" element={<AdminHomePage />} /></Routes></MemoryRouter></QueryClientProvider>);
-    await screen.findByRole("button", { name: /Imagem de capa/ });
-    fireEvent.click(screen.getByRole("button", { name: /Botões de ação/ }));
-    expect(screen.getByRole("link", { name: "Editar em Dados e contato" })).toHaveAttribute("href", "/sao-jose/admin/paroquia/dados?field=telefone");
-    expect(screen.getByRole("link", { name: "Editar em Confissões" })).toHaveAttribute("href", "/sao-jose/admin/calendario/confissoes");
-    expect(screen.getByRole("region", { name: "Sua capa" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Imagem de capa" });
+    expect(screen.getByRole("region", { name: "Prévia da capa" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ampliar prévia" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cor do tema" })).toBeInTheDocument();
   });
   it("allows staying with unsaved cover changes or explicitly discarding", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -95,9 +91,8 @@ describe("admin organization", () => {
       { path: "/:tenantSlug/admin/site/destaques", element: <p>Site tasks</p> },
     ], { initialEntries: ["/sao-jose/admin/site/pagina-inicial"] });
     render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
-    await screen.findByRole("button", { name: /Imagem de capa/ });
-    fireEvent.click(screen.getByRole("button", { name: /Imagem de capa/ }));
-    fireEvent.click(screen.getByText("Usar link de imagem"));
+    await screen.findByRole("heading", { name: "Imagem de capa" });
+    fireEvent.click(screen.getByRole("button", { name: "Colar link" }));
     const field = screen.getByLabelText("Link da imagem");
     fireEvent.change(field, { target: { value: "https://example.com/unsaved.jpg" } });
     fireEvent.click(screen.getByRole("link", { name: "Destaques" }));

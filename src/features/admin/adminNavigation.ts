@@ -8,8 +8,8 @@ export const adminNavigation = [
   ] },
   { label: 'Site', path: 'site', icon: PanelsTopLeft, navigationLabel: 'Áreas do site público', items: [
     { label: 'Destaques', path: 'site/destaques' },
-    { label: 'Canais oficiais', path: 'site/canais' },
-    { label: 'Aparência do portal', path: 'site/pagina-inicial' },
+    { label: 'Links', path: 'site/canais' },
+    { label: 'Aparência', path: 'site/pagina-inicial' },
     { label: 'Comunidade', path: 'site/comunidade' },
   ] },
   { label: 'Paróquia', path: 'paroquia', icon: Church, navigationLabel: 'Áreas da paróquia', items: [

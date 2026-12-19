@@ -30,19 +30,19 @@ const questions = [
   ],
   [
     "O que a equipe da paróquia consegue atualizar?",
-    "Missas, confissões, igrejas e capelas, canais oficiais e destaques de campanhas — em minutos, sem agência ou programador.",
+    "Missas, confissões, igrejas e capelas, links oficiais e destaques da página inicial — tudo pelo painel, sem depender de terceiros.",
   ],
   [
     "O plano Gratuito é um teste?",
-    "Não. É permanente, sem cartão e ideal para colocar a Igreja Matriz no ar hoje mesmo.",
+    "Não. É gratuito de verdade, sem cartão, para manter a Igreja Matriz publicada com tranquilidade.",
   ],
   [
     "Como funciona a ativação e o plano anual?",
-    "Escolha o plano e fale com nossa equipe antes de qualquer cobrança. No anual há economia de até 18% com pagamento único.",
+    "Você escolhe o plano e conversa com nossa equipe antes de qualquer cobrança. No pagamento anual há desconto em cobrança única.",
   ],
   [
     "Posso divulgar o dízimo e campanhas de doação?",
-    "Sim. Publique o link ou chave Pix oficial da paróquia nos canais sem nenhuma taxa ou intermediário do Paroquial.",
+    "Sim. Basta incluir o link ou chave Pix oficial da paróquia nos seus links, sem taxas ou intermediários.",
   ],
 ];
 
@@ -171,30 +171,24 @@ export function LandingPage() {
           />
           <div className={`${LANDING_CONTAINER} landing-hero-layout`}>
             <div className="landing-hero-copy">
-              <p className="mb-4 text-xs font-extrabold uppercase text-[var(--color-accent)]">
-                Comunicação oficial para paróquias
-              </p>
               <h1 id="apresentacao" className="landing-hero-title">
                 Sua paróquia inteira em <em>um só endereço</em>
               </h1>
-              <p className="mb-8 mt-5 max-w-[42ch] text-base leading-7 text-pretty text-[var(--color-ivory-muted)] md:text-lg md:leading-8">
-                Missas, confissões, capelas e contatos sempre atualizados pela secretaria — direto no navegador, sem aplicativo para os fiéis.
+              <p className="mb-8 mt-5 max-w-[40ch] text-base leading-7 text-pretty text-[var(--color-ivory-muted)] md:text-lg md:leading-8">
+                Horários de missa, confissões, capelas e contatos sempre em dia — direto no navegador, sem aplicativo para os fiéis.
               </p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-4">
                 <Link
                   className="landing-hero-primary"
                   to={freeAvailable ? "/assinar/gratuito" : commercialRequestPath("free", "annual")}
                 >
-                  {freeAvailable ? "Criar página gratuita" : "Começar no plano gratuito"}{" "}
+                  {freeAvailable ? "Criar página gratuita" : "Começar gratuitamente"}{" "}
                   <ArrowUpRight size={18} aria-hidden="true" />
                 </Link>
                 <Link className="landing-hero-demo" to={itaitingaHome}>
                   Ver uma paróquia funcionando <ArrowUpRight size={17} aria-hidden="true" />
                 </Link>
               </div>
-              <p className="mb-0 mt-6 text-xs font-medium text-white/60">
-                Usado em produção pela Paróquia Santo Antônio de Pádua · Itaitinga, CE
-              </p>
             </div>
             <div className="min-w-0">
               <HeroPhonePreview />
@@ -232,19 +226,17 @@ export function LandingPage() {
                   Em 40 segundos
                 </p>
                 <h2 id="titulo-demonstracao" className={LANDING_TITLE}>
-                  Menos mensagens repetidas na secretaria.
+                  Mais clareza para a secretaria e para os fiéis.
                 </h2>
                 <p className="mb-6 mt-4 text-base leading-7 text-pretty text-muted">
-                  Em vez de responder horários soltos no WhatsApp o dia inteiro, a equipe envia um único endereço oficial com toda a vida da paróquia.
+                  Em vez de repetir horários no WhatsApp todos os dias, a equipe compartilha um único link oficial com toda a programação da comunidade.
                 </p>
                 <div className="border-t border-line pt-5">
-                  <p className="m-0 text-xs font-extrabold uppercase text-muted">
-                    Exemplo real em produção
+                  <p className="m-0 text-sm text-muted">
+                    Conheça a página da{" "}
+                    <strong className="font-semibold text-ink">Paróquia Santo Antônio · Itaitinga, CE</strong>.
                   </p>
-                  <p className="mb-3 mt-1 font-display text-xl font-medium text-ink">
-                    Paróquia Santo Antônio · Itaitinga, CE
-                  </p>
-                  <div className="flex flex-wrap gap-4">
+                  <div className="mt-3 flex flex-wrap gap-4">
                     <Link to={itaitingaHome} className="landing-story-link">
                       Abrir página inicial <ArrowUpRight size={16} aria-hidden="true" />
                     </Link>
@@ -313,12 +305,12 @@ export function LandingPage() {
             <div>
               <h2
                 id="titulo-assinatura"
-                className={LANDING_TITLE + " max-w-[16ch] text-[var(--color-ivory)]"}
+                className={LANDING_TITLE + " max-w-[18ch] text-[var(--color-ivory)]"}
               >
-                Coloque a sua paróquia no ar hoje.
+                Quer conversar antes de começar?
               </h2>
-              <p className="mt-4 max-w-[44ch] text-lg leading-8 text-pretty">
-                Converse com nossa equipe no WhatsApp para tirar dúvidas e ativar o endereço oficial da sua comunidade.
+              <p className="mt-4 max-w-[44ch] text-base leading-7 text-pretty md:text-lg md:leading-8">
+                Tire dúvidas com a nossa equipe no WhatsApp e veja como o Paroquial se adapta à rotina da sua paróquia.
               </p>
             </div>
             <div className="min-w-0">
@@ -338,7 +330,7 @@ export function LandingPage() {
                     className="shrink-0"
                     aria-hidden="true"
                   />
-                  Conversar sobre a minha paróquia
+                  Conversar no WhatsApp
                   <ExternalLink
                     size={16}
                     className="shrink-0"
