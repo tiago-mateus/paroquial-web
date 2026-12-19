@@ -437,8 +437,13 @@ describe("áreas administrativas públicas", () => {
     fireEvent.click(editor.getByRole("button", { name: "Salvar rascunho" }));
     const item = await screen.findByRole("article", { name: "Aviso em revisão" });
     expect(within(item).getAllByText("Rascunho").length).toBeGreaterThan(0);
+    const filters = within(screen.getByRole("group", { name: "Filtrar por publicação" }));
+    fireEvent.click(filters.getByRole("button", { name: /Publicados/ }));
+    expect(screen.queryByRole("article", { name: "Aviso em revisão" })).not.toBeInTheDocument();
+    fireEvent.click(filters.getByRole("button", { name: /Rascunhos/ }));
+    expect(screen.getByRole("article", { name: "Aviso em revisão" })).toBeInTheDocument();
     expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(false);
-    fireEvent.click(within(item).getByRole("button", { name: "Editar destaque Aviso em revisão" }));
+    fireEvent.click(within(screen.getByRole("article", { name: "Aviso em revisão" })).getByRole("button", { name: "Editar destaque Aviso em revisão" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Editar destaque" })).getByRole("button", { name: "Publicar" }));
     await waitFor(async () => expect((await getTenantBanners("sao-jose")).some(banner => banner.titulo === "Aviso em revisão")).toBe(true));
   });
@@ -537,6 +542,8 @@ describe("áreas administrativas públicas", () => {
       expect(screen.getByText("Faça uma alteração para habilitar o salvamento.")).toBeInTheDocument();
       expect(screen.getByText("Cole o endereço público da imagem, começando com http:// ou https://. O degradê escolhido aparece junto à foto.")).toBeInTheDocument();
 
+      fireEvent.click(screen.getByRole("button", { name: "Aparência" }));
+      expect(screen.getByRole("heading", { name: "Aparência" })).toHaveFocus();
       fireEvent.click(screen.getByRole("button", { name: "Azul" }));
       expect(screen.getByRole("button", { name: "Azul" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
@@ -544,6 +551,7 @@ describe("áreas administrativas públicas", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Ver prévia" }));
       expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+      expect(screen.getByRole("heading", { name: "Prévia do destaque" })).toHaveFocus();
     } finally {
       if (previousDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previousDescriptor);
       else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");

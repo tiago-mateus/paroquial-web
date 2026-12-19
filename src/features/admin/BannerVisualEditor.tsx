@@ -170,14 +170,15 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
   const [device, setDevice] = useState<"mobile" | "desktop">("mobile");
   const [withoutPhoto, setWithoutPhoto] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [actualSize, setActualSize] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const width = device === "mobile" ? 350 : 1104;
   useLayoutEffect(() => {
     if (expanded) dialog.current?.showModal();
   }, [expanded]);
   const preview = withoutPhoto ? { ...banner, bgImg: undefined } : banner;
-  return <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start rounded-2xl border border-line bg-canvas p-3 md:sticky md:top-0 md:col-start-2 md:row-start-1 md:row-span-2 md:p-4">
-    <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-4 font-display text-xl font-medium">Prévia do destaque</h3>
+  return <aside aria-labelledby="banner-preview-title" className="min-w-0 self-start rounded-2xl border border-line bg-canvas p-3 md:sticky md:top-16 md:col-start-2 md:row-start-1 md:row-span-2 md:p-4">
+    <h3 ref={titleRef} id="banner-preview-title" tabIndex={-1} className="m-0 scroll-mt-20 font-display text-xl font-medium">Prévia do destaque</h3>
     <div className="mb-3 mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Dispositivo da prévia">
       {([{ id: "mobile", label: "Celular", Icon: Smartphone }, { id: "desktop", label: "Desktop", Icon: Monitor }] as const).map(({ id, label, Icon }) =>
         <button key={id} type="button" aria-pressed={device === id} onClick={() => setDevice(id)}
@@ -191,14 +192,17 @@ export function BannerPreview({ banner, titleRef }: { banner: PublicHomeBanner; 
       <Expand size={16} aria-hidden="true" />Ampliar prévia
     </button>
     {expanded ? <dialog ref={dialog} aria-modal="true" aria-labelledby="banner-full-preview-title"
-      onClose={() => setExpanded(false)}
+      onClose={() => { setExpanded(false); setActualSize(false); }}
       className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl backdrop:bg-black/45 sm:p-6 ${device === "mobile" ? "max-w-sm" : "max-w-6xl"}`}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h4 id="banner-full-preview-title" className="m-0 font-display text-xl font-semibold">Prévia {device === "mobile" ? "no celular" : "no desktop"}</h4>
         <IconButton type="button" label="Fechar prévia" icon={X} onClick={() => dialog.current?.close()} />
       </div>
-      <div inert aria-hidden="true" className="overflow-hidden rounded-2xl bg-surface">
-        <BannerCanvas width={width} banner={preview} />
+      {device === "desktop" ? <button type="button" aria-pressed={actualSize} onClick={() => setActualSize(value => !value)} className="mb-3 min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">{actualSize ? "Ajustar à tela" : "Tamanho real"}</button> : null}
+      <div role="region" aria-label="Imagem da prévia" tabIndex={actualSize ? 0 : undefined} className="overflow-x-auto rounded-2xl bg-surface focus-visible:outline-2 focus-visible:outline-focus">
+        <div inert aria-hidden="true" style={actualSize ? { width } : undefined}>
+          <BannerCanvas width={width} banner={preview} />
+        </div>
       </div>
     </dialog> : null}
     {banner.bgImg ? <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
