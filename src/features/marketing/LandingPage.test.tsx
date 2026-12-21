@@ -5,6 +5,19 @@ import { freemiumEnabled } from "../../shared/launchMode";
 import { LandingPage } from "./LandingPage";
 
 describe("Página de apresentação", () => {
+  it("leva à comparação dos planos pagos e preserva a alternativa gratuita", () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    const links = screen.getAllByRole("link", { name: "Comparar Essencial e Pro" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "#planos");
+    const plans = screen.getByRole("region", { name: "Planos para a sua paróquia" });
+    const cards = within(plans).getAllByRole("article");
+    expect(cards.map(card => card.dataset.plan)).toEqual(["premium", "pro", "free"]);
+    expect(within(cards[1]).getByRole("link", { name: "Escolher Pro" })).toHaveAttribute(
+      "href", freemiumEnabled ? "/assinar/gratuito?plano=pro&ciclo=annual" : "/assinar/interesse?plano=pro&ciclo=annual",
+    );
+  });
+
   it("inicia no ciclo anual por padrão e alterna para mensal preservando o ciclo e o plano", () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     const plans = screen.getByRole("region", { name: "Planos para a sua paróquia" });
@@ -12,16 +25,16 @@ describe("Página de apresentação", () => {
 
     expect(within(essencial).getByRole("link", { name: "Escolher Essencial" })).toHaveAttribute(
       "href",
-      "/assinar/interesse?plano=premium&ciclo=annual",
+      freemiumEnabled ? "/assinar/gratuito?plano=premium&ciclo=annual" : "/assinar/interesse?plano=premium&ciclo=annual",
     );
     expect(essencial).toHaveTextContent(/40,83 por mês/);
-    expect(essencial).toHaveTextContent(/490,00 cobrados por ano/);
-    expect(essencial).toHaveTextContent(/108,80 \(18,17%\)/);
+    expect(essencial).toHaveTextContent(/490,00\/ano/);
+    expect(essencial).toHaveTextContent(/Economize R\$ 108,80 por ano/);
 
     fireEvent.click(within(plans).getByRole("button", { name: "Mensal" }));
     expect(within(essencial).getByRole("link", { name: "Escolher Essencial" })).toHaveAttribute(
       "href",
-      "/assinar/interesse?plano=premium&ciclo=monthly",
+      freemiumEnabled ? "/assinar/gratuito?plano=premium&ciclo=monthly" : "/assinar/interesse?plano=premium&ciclo=monthly",
     );
     expect(essencial).toHaveTextContent(/49,90 por mês/);
 
@@ -50,7 +63,7 @@ describe("Página de apresentação", () => {
     expect(screen.getByRole("link", { name: "Abrir mapa de demonstração" })).toHaveAttribute("href", "/igrejas/paroquiaitaitinga");
     expect(screen.getByRole("link", { name: "Abrir canais de demonstração" })).toHaveAttribute("href", "/paroquiaitaitinga");
     expect(screen.getByRole("link", { name: "Ver uma paróquia funcionando" })).toHaveAttribute("href", "/inicio/paroquiaitaitinga");
-    expect(screen.getByRole("link", { name: "Abrir a Agenda de Itaitinga" })).toHaveAttribute("href", "/calendario/paroquiaitaitinga");
+    expect(screen.getByRole("link", { name: "Explorar paróquia de exemplo" })).toHaveAttribute("href", "/inicio/paroquiaitaitinga");
     expect(screen.getByLabelText("Vídeo de apresentação do Paroquial")).toBeInTheDocument();
     const href = screen.getByRole("link", { name: "Conversar sobre o Institucional" }).getAttribute("href")!;
     expect(new URL(href).searchParams.get("text")).toContain("solução institucional");

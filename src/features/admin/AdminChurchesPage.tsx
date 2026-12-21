@@ -1,9 +1,10 @@
+import { recordCreation } from "./dashboard/activation";
 import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Building2, Church, HousePlus, MapPin, Pencil, Plus, Scan, Search, UsersRound, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createChurch, deleteChurch, getTenantChurches, hasValidChurchCoordinates, updateChurch, type PublicChurch, type UpsertChurchRequest } from "../../shared/api/churches";
 import { ErrorState } from "../../shared/components/PageState";
 import { buttonClasses } from "../../shared/styles/controls";
@@ -41,6 +42,7 @@ export function AdminChurchesPage() {
 }
 
 function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -70,7 +72,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const atChurchLimit = churchesLimit !== null && churchesLimit > 0 && churchesCount >= churchesLimit;
   const showSearch = churchesCount >= 4 || Boolean(search.trim());
   const selectedId = selectionId === undefined ? (query.data?.find(church => church.tipo === "matriz") ?? query.data?.[0])?.id : selectionId ?? undefined;
-  const refresh = async () => queryClient.invalidateQueries({ queryKey: ["churches", tenantSlug] });
+  const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey: ["churches", tenantSlug] }), queryClient.invalidateQueries({ queryKey: ["commercial", tenantSlug] })]);
   const createMutation = useMutation({ mutationFn: (input: UpsertChurchRequest) => createChurch(tenantSlug, input), onSuccess: refresh });
   const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertChurchRequest }) => updateChurch(tenantSlug, id, input), onSuccess: refresh });
   const saveError = createMutation.error ?? updateMutation.error;
@@ -106,7 +108,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   useEffect(() => {
     if (params.get("action") !== "new") return;
 
-    setForm(emptyChurch); setRegistrationStep("details"); setDetailsOpen(false); setEditor({ kind: "create" });
+    setForm(params.get("inicio") === "matriz" ? { ...emptyChurch, tipo: "matriz" } : emptyChurch); setRegistrationStep("details"); setDetailsOpen(false); setEditor({ kind: "create" });
     const next = new URLSearchParams(params); next.delete("action"); setParams(next, { replace: true });
   }, [params, setParams]);
   useEffect(() => {
@@ -137,6 +139,14 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
     if (!form.nome.trim() || registrationError) return;
     const input = { ...form, nome: form.nome.trim(), endereco: form.endereco.trim(), urlImg: form.urlImg.trim(), telefone: form.telefone?.trim() || null };
     const saved = editor?.kind === "edit" ? await updateMutation.mutateAsync({ id: editor.church.id, input }) : await createMutation.mutateAsync(input);
+    if (editor?.kind !== "edit") {
+      recordCreation(tenantSlug, commercial.data, "church");
+      if (params.get("inicio") === "matriz" && saved.tipo === "matriz") {
+        toast.success("Matriz cadastrada. Agora você pode adicionar uma missa.");
+        navigate(`/${tenantSlug}/admin`, { replace: true, state: { preview: "churches" } });
+        return;
+      }
+    }
     setSelectedId(saved.id); setSearch(""); setListOpen(false);
     toast.success(editor?.kind === "edit" ? "Igreja atualizada" : `${placeLabel[0].toUpperCase()}${placeLabel.slice(1)} cadastrada`); closeEditor();
   }

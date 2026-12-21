@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCommercialCatalog } from "./catalog.api";
-import { commercialRequestPath } from "./commercialCatalog";
 import { DemoBentoGrid, HeroPhonePreview } from "./LandingShowcase";
 import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
@@ -21,7 +20,6 @@ import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
 
 const itaitingaHome = publicParishPath("home", "paroquiaitaitinga");
-const itaitingaAgenda = publicParishPath("calendar", "paroquiaitaitinga");
 
 const questions = [
   [
@@ -37,8 +35,8 @@ const questions = [
     "Não. É gratuito de verdade, sem cartão, para manter a Igreja Matriz publicada com tranquilidade.",
   ],
   [
-    "Como funciona a ativação e o plano anual?",
-    "Você escolhe o plano e conversa com nossa equipe antes de qualquer cobrança. No pagamento anual há desconto em cobrança única.",
+    "Como funciona a ativação e o pagamento?",
+    "O plano Gratuito dispensa cartão. Para incluir capelas ou publicar destaques, compare os planos Essencial e Pro e escolha entre pagamento mensal e anual.",
   ],
   [
     "Posso divulgar o dízimo e campanhas de doação?",
@@ -97,15 +95,12 @@ export function LandingPage() {
               Dúvidas
             </a>
             <Link
-              className="hidden min-h-11 touch-manipulation items-center px-2 text-white/80 transition-colors duration-150 hover:text-white sm:inline-flex md:px-0"
+              className="inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/20 bg-white/10 px-4 text-white transition-colors duration-150 hover:bg-white/20"
               to="/login"
             >
               Entrar
             </Link>
-            <a
-              className="landing-nav-cta inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-accent)] px-4 text-[var(--color-accent-ink)] transition-colors duration-150 hover:bg-[#f2c761]"
-              href="#planos"
-            >
+            <a className="landing-nav-cta hidden min-h-11 items-center rounded-xl bg-[var(--color-accent)] px-5 text-[var(--color-accent-ink)] hover:bg-[#f2c761] md:inline-flex" href="#planos">
               Ver planos
             </a>
             <button
@@ -130,6 +125,13 @@ export function LandingPage() {
               >
                 Entrar no painel
               </Link>
+              <a
+                href="#planos"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-white/10"
+              >
+                Planos
+              </a>
               <a
                 href="#demonstracao"
                 onClick={() => setMobileMenuOpen(false)}
@@ -171,24 +173,28 @@ export function LandingPage() {
           />
           <div className={`${LANDING_CONTAINER} landing-hero-layout`}>
             <div className="landing-hero-copy">
+              <p className="landing-kicker">Site oficial para paróquias</p>
               <h1 id="apresentacao" className="landing-hero-title">
-                Sua paróquia inteira em <em>um só endereço</em>
+                Da Matriz às capelas, <em>uma só paróquia.</em>
               </h1>
-              <p className="mb-8 mt-5 max-w-[40ch] text-base leading-7 text-pretty text-[var(--color-ivory-muted)] md:text-lg md:leading-8">
-                Horários de missa, confissões, capelas e contatos sempre em dia — direto no navegador, sem aplicativo para os fiéis.
+              <p className="mb-6 mt-5 max-w-[44ch] text-base leading-7 text-pretty text-[var(--color-ivory-muted)] md:text-lg md:leading-8">
+                A secretaria e a PASCOM atualizam um só site com a identidade da paróquia. Em um link, os fiéis encontram a próxima missa, o endereço e os avisos de cada comunidade.
               </p>
-              <div className="flex flex-wrap items-center gap-4">
-                <Link
+              <div className="flex flex-wrap items-center gap-3">
+                <a
                   className="landing-hero-primary"
-                  to={freeAvailable ? "/assinar/gratuito" : commercialRequestPath("free", "annual")}
+                  href="#planos"
                 >
-                  {freeAvailable ? "Criar página gratuita" : "Começar gratuitamente"}{" "}
+                  Comparar Essencial e Pro
                   <ArrowUpRight size={18} aria-hidden="true" />
-                </Link>
+                </a>
                 <Link className="landing-hero-demo" to={itaitingaHome}>
                   Ver uma paróquia funcionando <ArrowUpRight size={17} aria-hidden="true" />
                 </Link>
               </div>
+              <p className="mt-4 text-sm text-[var(--color-ivory-muted)]">
+                Agenda ilimitada nos dois planos. Os fiéis não precisam instalar um app.
+              </p>
             </div>
             <div className="min-w-0">
               <HeroPhonePreview />
@@ -226,22 +232,19 @@ export function LandingPage() {
                   Em 40 segundos
                 </p>
                 <h2 id="titulo-demonstracao" className={LANDING_TITLE}>
-                  Mais clareza para a secretaria e para os fiéis.
+                  Mudou o horário da missa? O link continua o mesmo.
                 </h2>
                 <p className="mb-6 mt-4 text-base leading-7 text-pretty text-muted">
-                  Em vez de repetir horários no WhatsApp todos os dias, a equipe compartilha um único link oficial com toda a programação da comunidade.
+                  Compartilhe a página nos grupos de WhatsApp e na bio do Instagram. Quando a programação mudar, basta atualizar a agenda no painel.
                 </p>
                 <div className="border-t border-line pt-5">
                   <p className="m-0 text-sm text-muted">
                     Conheça a página da{" "}
                     <strong className="font-semibold text-ink">Paróquia Santo Antônio · Itaitinga, CE</strong>.
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-4">
+                  <div className="mt-3">
                     <Link to={itaitingaHome} className="landing-story-link">
-                      Abrir página inicial <ArrowUpRight size={16} aria-hidden="true" />
-                    </Link>
-                    <Link to={itaitingaAgenda} className="landing-story-link">
-                      Abrir a Agenda de Itaitinga <ArrowUpRight size={16} aria-hidden="true" />
+                      Explorar paróquia de exemplo <ArrowUpRight size={16} aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -249,6 +252,32 @@ export function LandingPage() {
             </div>
 
             <DemoBentoGrid />
+          </div>
+        </section>
+
+        <section aria-labelledby="como-funciona" className="border-t border-line bg-surface py-14 md:py-18">
+          <div className={LANDING_CONTAINER}>
+            <div className="mb-8 max-w-xl">
+              <p className="mb-2 text-xs font-extrabold uppercase text-primary">
+                Como funciona
+              </p>
+              <h2 id="como-funciona" className={LANDING_TITLE}>
+                Como colocar sua paróquia no ar
+              </h2>
+            </div>
+            <ol className="m-0 grid list-none gap-6 p-0 md:grid-cols-3 md:gap-10">
+              {[
+                ["01", "Escolha um plano", "Compare o número de igrejas e os destaques disponíveis para divulgar campanhas e festas."],
+                ["02", "Cadastre a paróquia", "Crie sua conta, informe os dados da paróquia e revise a assinatura."],
+                ["03", "Compartilhe o site", "Adicione os horários e confirme seu e-mail. Publique o site e envie o link à comunidade."],
+              ].map(([num, title, text]) => (
+                <li key={num} className="border-t border-line pt-4">
+                  <span className="text-xs font-extrabold tabular-nums text-primary">{num}</span>
+                  <h3 className="mb-1.5 mt-2 font-display text-2xl font-medium text-ink">{title}</h3>
+                  <p className="m-0 text-sm leading-6 text-muted">{text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -307,13 +336,16 @@ export function LandingPage() {
                 id="titulo-assinatura"
                 className={LANDING_TITLE + " max-w-[18ch] text-[var(--color-ivory)]"}
               >
-                Quer conversar antes de começar?
+                Quantas comunidades fazem parte da sua paróquia?
               </h2>
               <p className="mt-4 max-w-[44ch] text-base leading-7 text-pretty md:text-lg md:leading-8">
-                Tire dúvidas com a nossa equipe no WhatsApp e veja como o Paroquial se adapta à rotina da sua paróquia.
+                Compare a capacidade de cada plano ou converse com a equipe para decidir qual atende à sua paróquia.
               </p>
             </div>
             <div className="min-w-0">
+              <a className="landing-hero-primary mb-3 w-full" href="#planos">
+                Comparar Essencial e Pro <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <span id="landing-external-tab-hint" className="sr-only">
                 Abre em nova aba
               </span>
@@ -323,7 +355,7 @@ export function LandingPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-describedby="landing-external-tab-hint"
-                  className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-5 py-3.5 text-center text-sm font-extrabold text-[var(--color-accent-ink)] shadow-md transition-colors duration-150 hover:bg-[#f2c761]"
+                  className="landing-hero-demo w-full"
                 >
                   <MessageCircle
                     size={20}

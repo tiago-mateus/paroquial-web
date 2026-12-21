@@ -19,13 +19,15 @@ export function SubscriptionBanner() {
   // The subscription page already explains the state in full; repeating it there is noise.
   if (!data || pathname === href) return null;
 
-  const notice = data.status === "past_due"
-    ? { urgent: true, text: data.gracePeriodEndsAt ? `Pagamento pendente. Regularize até ${formatDate(data.gracePeriodEndsAt)} para manter os recursos do plano.` : "O último pagamento não foi aprovado. Regularize para manter o plano ativo.", action: "Regularizar" }
-    : data.status === "canceled"
-      ? { urgent: true, text: "A assinatura foi encerrada.", action: "Ver assinatura" }
-      : data.cancelAtPeriodEnd
-        ? { urgent: false, text: data.currentPeriodEnd ? `A assinatura termina em ${formatDate(data.currentPeriodEnd)}.` : "Cancelamento agendado.", action: "Manter assinatura" }
-        : null;
+  const notice = data.status === "pending"
+    ? { urgent: false, text: "Assinatura aguardando pagamento para liberar o plano.", action: "Abrir fatura" }
+    : data.status === "past_due"
+      ? { urgent: true, text: data.gracePeriodEndsAt ? `Pagamento pendente. Regularize até ${formatDate(data.gracePeriodEndsAt)} para manter os recursos do plano.` : "O último pagamento não foi aprovado. Regularize para manter o plano ativo.", action: "Regularizar" }
+      : data.status === "canceled"
+        ? { urgent: true, text: "A assinatura foi encerrada.", action: "Ver assinatura" }
+        : data.cancelAtPeriodEnd
+          ? { urgent: false, text: data.currentPeriodEnd ? `A assinatura termina em ${formatDate(data.currentPeriodEnd)}.` : "Cancelamento agendado.", action: "Manter assinatura" }
+          : null;
   if (!notice) return null;
 
   const Icon = notice.urgent ? CircleAlert : CalendarClock;

@@ -1,0 +1,140 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiFetch } from "../../shared/api/http";
+import { clearRecentProductEvents, getRecentProductEvents } from "../../shared/lib/productAnalytics";
+import { FreePlanPanel } from "../admin/dashboard/FreePlanPanel";
+import { commercialPlans } from "../marketing/commercialCatalog";
+import { LoginPage } from "../auth/LoginPage";
+import { FreeSignupPage } from "./FreeSignupPage";
+
+vi.mock("../../shared/launchMode", async original => ({
+  ...await original<typeof import("../../shared/launchMode")>(), freemiumEnabled: true,
+}));
+vi.mock("../../shared/api/http", async original => ({
+  ...await original<typeof import("../../shared/api/http")>(),
+  apiFetch: vi.fn(),
+}));
+vi.mock("../../shared/api/liturgy", () => ({
+  getLiturgyDateKey: () => "2026-12-21",
+  getTodayLiturgy: async () => null,
+}));
+
+const session = { user: { name: "Exemplo", id: "1", email: "teste@example.invalid" }, emailVerified: false,
+  adminTenants: [{ name: "Paróquia de Exemplo", slug: "exemplo", role: "admin", id: "1" }] };
+const pending = {
+  planId: "pro", status: "pending", cycle: "monthly", price: { amount: 8990, currency: "BRL", interval: "month", version: "test" },
+  currentPeriodEnd: null, cancelAtPeriodEnd: false, canManage: true, lastInvoiceUrl: "https://sandbox.asaas.com/i/exemplo",
+};
+const catalog = {
+  currency: "BRL", cycles: ["monthly", "annual"],
+  plans: { free: { ...commercialPlans[0], availability: "self_service" }, basic: commercialPlans[1], premium: commercialPlans[1], pro: commercialPlans[2] },
+  freeSignup: { version: "1", privacyVersion: "1", url: "https://example.invalid/t", privacyUrl: "https://example.invalid/p" },
+};
+let current: typeof session | null;
+let billing: typeof pending | null;
+const checkout = vi.fn();
+beforeEach(() => {
+  current = session;
+  billing = null;
+  checkout.mockReset();
+  clearRecentProductEvents();
+  vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+    if (path === "/api/v1/auth/me" || path === "/api/v1/auth/login") return current;
+    if (path === "/api/v1/commercial/catalog") return catalog;
+    if (path === "/api/v1/admin/tenants/exemplo/subscription") return billing;
+    if (path === "/api/v1/admin/tenants/exemplo/subscription/checkout") {
+      checkout(JSON.parse(String(options?.body)));
+      billing = pending;
+      return { status: "pending", invoiceUrl: pending.lastInvoiceUrl, subscriptionId: "test" };
+    }
+    throw new Error("Rota inesperada " + path);
+  });
+});
+
+function show(content = <FreeSignupPage />) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/assinar/gratuito?plano=pro&ciclo=monthly"]}>
+    {content}
+  </MemoryRouter></QueryClientProvider>);
+}
+
+describe("Jornada de contratação", () => {
+  it("mantém o formulário e o link de login ao mudar o plano e o ciclo", async () => {
+    current = null;
+    show();
+    const input = await screen.findByLabelText("Seu nome");
+    fireEvent.change(input, { target: { value: "Maria" } });
+    fireEvent.click(screen.getByRole("button", { name: "Alterar plano" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anual" }));
+    fireEvent.click(screen.getByRole("button", { name: /Essencial/ }));
+    expect(screen.getByLabelText("Seu nome")).toHaveValue("Maria");
+    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=annual");
+  });
+
+  it("retoma o checkout após entrar com uma conta existente", async () => {
+    current = null;
+    show(<Routes>
+      <Route path="/assinar/gratuito" element={<FreeSignupPage />} />
+      <Route path="/login" element={<LoginPage />} />
+    </Routes>);
+    fireEvent.click(await screen.findByRole("link", { name: "Entrar" }));
+    current = session;
+    fireEvent.change(await screen.findByLabelText("E-mail"), { target: { value: "teste@example.invalid" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "valor-de-teste" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByLabelText("CPF ou CNPJ")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mensal" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: /Pro/ })).toBeChecked();
+  });
+
+  it("mostra a prévia na identificação mesmo sem confirmação do e-mail", async () => {
+    current = { ...session, adminTenants: [] };
+    show();
+    fireEvent.change(await screen.findByLabelText("Nome da paróquia"), { target: { value: "Matriz de Exemplo" } });
+    expect(screen.getByLabelText("Prévia da paróquia")).toHaveTextContent("Matriz de Exemplo");
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("gera apenas uma fatura e aguarda confirmação antes das boas-vindas", async () => {
+    show();
+    fireEvent.change(await screen.findByLabelText("CPF ou CNPJ"), { target: { value: "12345678901" } });
+    const submit = screen.getByRole("button", { name: /Gerar fatura/ });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(await screen.findByRole("link", { name: /Abrir fatura/ })).toHaveAttribute("href", pending.lastInvoiceUrl);
+    expect(checkout).toHaveBeenCalledTimes(1);
+    expect(checkout).toHaveBeenCalledWith(expect.objectContaining({ planId: "pro", cycle: "monthly" }));
+    expect(screen.queryByText(/Boas-vindas/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Verificar pagamento")).toBeEnabled());
+    billing = { ...pending, status: "active" };
+    fireEvent.click(screen.getByText("Verificar pagamento"));
+    expect(await screen.findByText(/Boas-vindas/)).toBeInTheDocument();
+    expect(getRecentProductEvents().filter(item => item.event === "plan_converted")).toHaveLength(1);
+  });
+
+  it("retoma pendência sem nova cobrança e recusa destino externo desconhecido", async () => {
+    billing = { ...pending, lastInvoiceUrl: "https://example.invalid/invoice" };
+    show();
+    expect(await screen.findByText("Verificar pagamento")).toBeInTheDocument();
+    expect(screen.queryByText(/Abrir fatura/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("CPF ou CNPJ")).not.toBeInTheDocument();
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("permite seguir gratuitamente antes de gerar fatura", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /Continuar com o plano Gratuito/ }));
+    expect(await screen.findByRole("link", { name: "Configurar a Matriz" })).toHaveAttribute("href", "/exemplo/admin/paroquia/igrejas?action=new&inicio=matriz");
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("mostra os primeiros passos pagos e protege a publicação sem e-mail confirmado", () => {
+    show(<FreePlanPanel slug="exemplo" data={{
+      plan: "pro", published: false, emailVerified: false,
+      usage: { churches: 0, channels: 0, events: 0, highlights: 0 }, limits: commercialPlans[2].limits,
+    }} />);
+    expect(screen.getByRole("button", { name: "Publicar página" })).toBeDisabled();
+  });
+});

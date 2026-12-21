@@ -1,3 +1,4 @@
+import { trackProductEvent } from "../../shared/lib/productAnalytics";
 import { useState } from "react";
 import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -9,7 +10,7 @@ import {
   type CommercialCycle,
   type CommercialPlan,
 } from "./commercialCatalog";
-import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
+import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
 
 const outline =
   "inline-flex min-h-12 touch-manipulation items-center justify-center gap-2 rounded-xl border border-control-border bg-surface px-4 py-2 text-center text-sm font-bold text-ink transition-colors duration-150 hover:border-ink hover:bg-[var(--color-stone)]";
@@ -28,10 +29,14 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
 }) {
   const [cycle, setCycle] = useState<CommercialCycle>("annual");
 
+  const paid = plans.filter(plan => plan.id !== "free");
+  const essential = paid.find(plan => plan.id === "premium");
+  const pro = paid.find(plan => plan.id === "pro");
+
   return (
-    <section id="planos" aria-labelledby="titulo-planos" className="scroll-mt-8 border-y border-line bg-[var(--color-stone)] py-16 md:py-24">
+    <section id="planos" aria-labelledby="titulo-planos" className="scroll-mt-8 border-y border-line bg-[var(--color-stone)] py-10 md:py-16">
       <div className={LANDING_CONTAINER}>
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="mb-2 text-xs font-extrabold uppercase text-primary">
               Planos e recursos
@@ -40,7 +45,9 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
               Planos para a sua paróquia
             </h2>
             <p id="condicoes-planos" className="mb-0 mt-3 max-w-[54ch] leading-7 text-pretty text-muted">
-              Comece grátis com a Igreja Matriz ou evolua para o Essencial e o Pro conforme a rotina da sua equipe.
+              {essential && pro && essential.limits.churches !== null && pro.limits.churches === null
+                ? `O Essencial reúne até ${essential.limits.churches} igrejas e capelas. No Pro, cadastre todas as comunidades sem limite e conte com implantação assistida.`
+                : "Compare o espaço para igrejas, capelas e campanhas em cada plano."}
             </p>
           </div>
 
@@ -54,7 +61,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
               aria-pressed={cycle === "annual"}
               onClick={() => setCycle("annual")}
               className={
-                "inline-flex min-h-10 touch-manipulation items-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors duration-150 " +
+                "inline-flex min-h-10 touch-manipulation items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors duration-150 " +
                 (cycle === "annual"
                   ? "bg-[var(--color-obsidian)] text-[var(--color-ivory)]"
                   : "text-muted hover:text-ink")
@@ -69,7 +76,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                     : "bg-selection text-primary")
                 }
               >
-                -18%
+                Economize
               </span>
             </button>
             <button
@@ -89,18 +96,12 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
         </div>
 
         <div id="planos-pagos" className="grid gap-5 lg:grid-cols-3">
-          {plans.map((plan) => {
+          {[...paid, ...plans.filter(plan => plan.id === "free")].map((plan) => {
             const isFree = plan.id === "free";
             const featured = plan.id === "premium";
             const monthly = commercialPrice(plan, "monthly");
             const annual = commercialPrice(plan, "annual");
             const activePrice = cycle === "annual" ? annual : monthly;
-            const discount = isFree
-              ? null
-              : (1 - plan.annual / (plan.monthly * 12)).toLocaleString("pt-BR", {
-                  style: "percent",
-                  maximumFractionDigits: 2,
-                });
 
             const ctaHref = isFree
               ? freeAvailable
@@ -129,7 +130,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                     : "border border-line bg-surface text-ink")
                 }
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p
                       className={
@@ -149,23 +150,18 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                       {plan.name}
                     </h3>
                   </div>
-                  {featured ? (
-                    <span className="shrink-0 rounded-full bg-[var(--color-accent)] px-3 py-1 text-xs font-extrabold text-[var(--color-accent-ink)]">
-                      Mais escolhido
-                    </span>
-                  ) : null}
                 </div>
 
                 <p
                   className={
-                    "mb-5 mt-2 text-sm leading-6 text-pretty lg:min-h-12 " +
+                    "mb-4 mt-2 text-sm leading-6 text-pretty lg:min-h-18 xl:min-h-12 " +
                     (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")
                   }
                 >
                   {plan.description}
                 </p>
 
-                <p className="m-0 flex items-baseline gap-1.5">
+                <p className="m-0 flex flex-wrap items-baseline gap-1.5">
                   <strong
                     className={
                       "text-4xl font-extrabold tabular-nums " +
@@ -180,66 +176,39 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                 </p>
 
                 {isFree ? (
-                  <div className="mb-1 mt-4 rounded-xl border border-line bg-[var(--color-stone)]/60 p-3.5 text-sm">
-                    <p className="m-0 font-bold text-ink">Sem cartão de crédito</p>
-                    <p className="mb-0 mt-1 text-xs leading-5 text-muted">
-                      Plano permanente para publicar a Matriz e testar a rotina do Paroquial.
-                    </p>
-                  </div>
+                  <p className="mb-1 mt-2 text-sm text-muted">
+                    Permanente · sem cartão de crédito
+                  </p>
                 ) : (
-                  <div
+                  <p
                     className={
-                      "mb-1 mt-4 rounded-xl border p-3.5 text-sm " +
-                      (featured
-                        ? "border-white/15 bg-white/5"
-                        : "border-line bg-[var(--color-stone)]/60")
+                      "mb-1 mt-2 text-sm tabular-nums " +
+                      (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")
                     }
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={"font-semibold " + (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
-                        {cycle === "annual" ? "Pagamento anual único" : "No plano anual"}
-                      </span>
-                      <span
-                        className={
-                          "rounded-full px-2.5 py-0.5 text-xs font-extrabold tabular-nums " +
-                          (featured
-                            ? "bg-[var(--color-accent)]/20 text-[var(--color-accent)]"
-                            : "bg-selection text-primary")
-                        }
-                      >
-                        -{discount}
-                      </span>
-                    </div>
-                    <p
-                      className={
-                        "mb-0 mt-1.5 font-bold tabular-nums " +
-                        (featured ? "text-[var(--color-ivory)]" : "text-ink")
-                      }
-                    >
-                      {annual.annualTotal} cobrados por ano
-                    </p>
-                    <p
-                      className={
-                        "mb-0 mt-1 text-xs leading-5 tabular-nums " +
-                        (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")
-                      }
-                    >
-                      Economize {annual.annualSaving} ({discount}) em relação a 12 mensalidades.
-                    </p>
-                  </div>
+                    {cycle === "annual"
+                      ? `${annual.annualTotal}/ano · Economize ${activePrice.annualSaving} por ano`
+                      : `Ou ${annual.annualTotal}/ano (economize ${activePrice.annualSaving})`}
+                  </p>
                 )}
 
-                <PlanLimits plan={plan} dark={featured} />
-
-                <div className="mt-auto pt-6">
-                  <Link className={(featured ? featuredCta : outline) + " w-full"} to={ctaHref}>
+                <div className="pt-4">
+                  <Link className={(featured ? featuredCta : isFree ? outline : LANDING_PRIMARY) + " w-full"} to={ctaHref}
+                    onClick={() => trackProductEvent("plan_selected", { plan: plan.id, cycle: isFree ? null : cycle })}>
                     {ctaLabel} <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
+                <PlanLimits plan={plan} dark={featured} />
               </article>
             );
           })}
         </div>
+
+        <p className="mb-0 mt-6 text-center text-sm text-muted">
+          {freeAvailable
+            ? "Ao escolher Essencial ou Pro, crie sua conta e conclua a assinatura no painel. O cadastro não gera cobrança."
+            : "Selecione um plano para registrar seu interesse."}
+        </p>
 
         <details id="comparativo" className="group mt-6 rounded-2xl border border-line bg-surface px-5 md:px-6">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 font-bold text-ink hover:text-primary [&::-webkit-details-marker]:hidden">
@@ -317,11 +286,11 @@ function PlanLimits({
   dark?: boolean;
 }) {
   return (
-    <div className="mt-4">
+    <div className={"mt-5 border-t pt-5 " + (dark ? "border-white/15" : "border-line")}>
       <dl className="mb-0 mt-0 grid gap-2 text-sm leading-6 tabular-nums">
         {capacityRows.map(([id, name]) => (
           <div key={id} className="flex items-center justify-between gap-x-3">
-            <dt className={"inline-flex items-center gap-2 font-semibold " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
+            <dt className={"inline-flex items-center gap-2 font-medium " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
               <Check
                 size={15}
                 className={"shrink-0 " + (dark ? "text-[var(--color-accent)]" : "text-primary")}
@@ -329,13 +298,13 @@ function PlanLimits({
               />
               <span>{name}</span>
             </dt>
-            <dd className={"m-0 font-medium " + (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
+            <dd className={"m-0 font-semibold " + (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
               {capacityLabel(plan, id)}
             </dd>
           </div>
         ))}
         <div className="flex items-center justify-between gap-x-3">
-          <dt className={"inline-flex items-center gap-2 font-semibold " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
+          <dt className={"inline-flex items-center gap-2 font-medium " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
             <Check
               size={15}
               className={"shrink-0 " + (dark ? "text-[var(--color-accent)]" : "text-primary")}
@@ -343,7 +312,7 @@ function PlanLimits({
             />
             <span>Estilos da página</span>
           </dt>
-          <dd className={"m-0 font-medium " + (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
+          <dd className={"m-0 font-semibold " + (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
             {templatesLabel(plan.templatesCount)}
           </dd>
         </div>
@@ -351,14 +320,14 @@ function PlanLimits({
 
       <ul
         className={
-          "mb-0 mt-3 grid list-none gap-2 border-t pt-3 pl-0 text-sm leading-5 " +
-          (dark ? "border-white/15 text-[var(--color-ivory)]" : "border-line text-ink")
+          "mb-0 mt-3 grid list-none gap-1.5 pl-0 text-sm leading-5 " +
+          (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")
         }
       >
         {plan.extras.map((item) => (
           <li key={item} className="flex items-start gap-2">
             <Check
-              size={15}
+              size={14}
               className={"mt-0.5 shrink-0 " + (dark ? "text-[var(--color-accent)]" : "text-primary")}
               aria-hidden="true"
             />

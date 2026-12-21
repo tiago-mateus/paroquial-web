@@ -14,7 +14,7 @@ export const priceSchema = z.object({ amount: z.number().int().positive(), curre
 export const registrationInputSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome."),
   email: z.string().trim().email("Informe um e-mail válido."),
-  password: z.string().min(10, "Use pelo menos 10 caracteres."),
+  password: z.string().min(8, "Use pelo menos 8 caracteres."),
   planId: planIdSchema,
   termsVersion: z.string().min(1),
   acceptedTerms: z.literal(true),

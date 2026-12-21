@@ -7,6 +7,9 @@ export type CommercialStatus = {
   plan: string;
   published: boolean;
   suspended?: boolean;
+  /** false while the owner has not confirmed the e-mail; publishing requires it. */
+  emailVerified?: boolean;
+  setup?: { hasMatriz: boolean; hasEvent: boolean; hasChannel: boolean };
   usage: Record<Resource, number>;
   limits: Record<Resource, number | null>;
 };

@@ -1,3 +1,4 @@
+import { recordCreation } from "./dashboard/activation";
 import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useAdminDraft } from "./useAdminDraft";
@@ -8,7 +9,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Check, ExternalLink, Eye, EyeOff, Grip
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import { useDragReorder } from "./useDragReorder";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { bannerArtworkTypes, isBannerArtwork, uploadBannerArtwork } from "../../shared/api/bannerArtwork";
 import { createTenantBanner, deleteTenantBanner, getAdminTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
 import { createTenantLink, deleteTenantLink, getAdminTenantLinks, reorderTenantLinks, updateTenantLink, type PublicLink, type UpsertLinkRequest } from "../../shared/api/links";
@@ -265,6 +266,7 @@ function HighlightsManager({ tenantSlug }: { tenantSlug: string }) {
     setCreateStep("content");
     setSearch("");
     setFilter("all");
+    if (active && !existingPublished) recordCreation(tenantSlug, commercial.data, "highlight");
     toast.success(active ? existingPublished ? "Destaque atualizado" : "Destaque publicado" : "Rascunho salvo", { duration: 2000 });
   }
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -464,6 +466,7 @@ export function AdminChannelsPage() {
 }
 
 function ChannelsManager() {
+  const navigate = useNavigate();
   const { tenantSlug = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -481,7 +484,7 @@ function ChannelsManager() {
   const [initialForm, setInitialForm] = useState<UpsertLinkRequest>(emptyLink);
   const [deleteItem, setDeleteItem] = useState<PublicLink | null>(null);
   const [validationError, setValidationError] = useState<string>();
-  const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "links", tenantSlug] }), queryClient.invalidateQueries({ queryKey: ["links", tenantSlug] })]);
+  const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "links", tenantSlug] }), queryClient.invalidateQueries({ queryKey: ["commercial", tenantSlug] }), queryClient.invalidateQueries({ queryKey: ["links", tenantSlug] })]);
   const createMutation = useMutation({ mutationFn: (input: UpsertLinkRequest) => createTenantLink(tenantSlug, input), onSuccess: refresh });
   const updateMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: UpsertLinkRequest }) => updateTenantLink(tenantSlug, id, input), onSuccess: refresh });
   const deleteMutation = useMutation({ mutationFn: (id: string) => deleteTenantLink(tenantSlug, id), onSuccess: refresh });
@@ -537,6 +540,14 @@ function ChannelsManager() {
     else await updateMutation.mutateAsync({ id: editor.id, input });
     setEditor(null);
     setLinkStep("data");
+    if (editor === "new" && input.isActive !== false) {
+      recordCreation(tenantSlug, queryClient.getQueryData(["commercial", tenantSlug]), "channel");
+      if (params.get("inicio") === "canal") {
+        toast.success("Canal adicionado. Revise sua página antes de publicar.");
+        navigate(`/${tenantSlug}/admin`, { replace: true });
+        return;
+      }
+    }
     toast.success(editor === "new" ? "Link criado" : (editor.isActive !== false) !== input.isActive ? input.isActive ? "Link exibido no site" : "Link ocultado do site" : "Link atualizado", { duration: 2000 });
   }
   function toggleVisibility(link: PublicLink) {

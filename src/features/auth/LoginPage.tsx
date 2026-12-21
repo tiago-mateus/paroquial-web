@@ -11,6 +11,10 @@ export function LoginPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [params] = useSearchParams();
+  const plan = params.get('plano');
+  const resumeSignup = freemiumEnabled && params.get('continuar') === 'cadastro';
+  const choice = resumeSignup && (plan === 'premium' || plan === 'pro')
+    ? '?plano=' + plan + '&ciclo=' + (params.get('ciclo') === 'monthly' ? 'monthly' : 'annual') : '';
   const platformLogin = params.get('continuar') === 'gestao';
   const { freeSignup } = useCommercialCatalog();
   const [email, setEmail] = useState('');
@@ -67,6 +71,11 @@ export function LoginPage() {
         navigate('/gestao', { replace: true });
         return;
       }
+      if (resumeSignup && result.emailVerified !== undefined && (result.onboardingRequired || result.adminTenants.length === 1)) {
+        client.setQueryData(['free-session'], result);
+        navigate('/assinar/gratuito' + choice, { replace: true });
+        return;
+      }
       if (result.platformAdmin && !params.has('tenant') && !params.has('continuar')) {
         navigate('/gestao', { replace: true });
         return;
@@ -98,7 +107,7 @@ export function LoginPage() {
         {session ? <>
           <h1 id="choose-parish" ref={chooserRef} tabIndex={-1}>{session.adminTenants.length ? 'Escolha sua paróquia' : 'Acesso sem paróquia'}</h1>
           <p className="mb-8 mt-0 text-base leading-7 text-muted">{session.adminTenants.length ? 'Selecione o espaço que você deseja administrar.' : 'Sua conta não tem uma paróquia administrativa vinculada. Solicite acesso ao responsável pela sua paróquia.'}</p>
-          <div className="mb-6 grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-white [&_a]:flex [&_a]:min-h-16 [&_a]:items-center [&_a]:gap-3 [&_a]:p-4 [&_a:hover]:bg-selection [&_span]:min-w-0 [&_span]:flex-1 [&_span]:font-semibold [&_span]:leading-6 [&_span]:[overflow-wrap:anywhere] [&_svg]:shrink-0 [&_svg]:text-primary">{session.adminTenants.map(tenant => <Link key={tenant.id} to={`/${tenant.slug}/admin`} replace><Church size={21} aria-hidden="true" /><span>{tenant.name}</span><ArrowRight size={18} aria-hidden="true" /></Link>)}</div>
+          <div className="mb-6 grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-white [&_a]:flex [&_a]:min-h-16 [&_a]:items-center [&_a]:gap-3 [&_a]:p-4 [&_a:hover]:bg-selection [&_span]:min-w-0 [&_span]:flex-1 [&_span]:font-semibold [&_span]:leading-6 [&_span]:[overflow-wrap:anywhere] [&_svg]:shrink-0 [&_svg]:text-primary">{session.adminTenants.map(tenant => <Link key={tenant.id} to={`/${tenant.slug}/admin` + (choice ? "/assinatura" + choice : "")} replace><Church size={21} aria-hidden="true" /><span>{tenant.name}</span><ArrowRight size={18} aria-hidden="true" /></Link>)}</div>
           <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline underline-offset-4" to="/">Voltar à página inicial</Link>
         </> : <>
           <h1 id="login-title">{platformLogin ? "Gestão de paróquias" : "Bem-vindo de volta."}</h1><p className="mb-8 mt-0 text-base leading-7 text-muted">{platformLogin ? "Entre com a conta da equipe do Paroquial." : "Entre para cuidar da sua paróquia."}</p>
@@ -111,7 +120,7 @@ export function LoginPage() {
           </form>
           <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">
             {(!launchMode || freemiumEnabled) && <Link to="/recuperar-senha" className="inline-flex min-h-11 items-center">Esqueci minha senha</Link>}
-            <Link to={freeSignup ? "/assinar/gratuito" : "/assinar"} className="inline-flex min-h-11 items-center">
+            <Link to={freeSignup ? "/assinar/gratuito" + choice : "/assinar"} className="inline-flex min-h-11 items-center">
               {freeSignup ? "Criar conta gratuita" : launchMode ? "Solicitar assinatura" : "Criar conta e assinar"}
             </Link>
           </div>

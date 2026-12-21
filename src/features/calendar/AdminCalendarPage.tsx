@@ -1,7 +1,9 @@
+import { recordCreation } from "../admin/dashboard/activation";
+import type { CommercialStatus } from "../admin/dashboard/useCommercialStatus";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getTenantChurches } from '../../shared/api/churches';
 import type { CalendarEvent, CreateEventRequest } from '../../shared/api/events';
@@ -42,6 +44,7 @@ import { PublicDatePicker } from './components/PublicDatePicker';
 export function AdminCalendarPage() {
   const { tenantSlug = '' } = useParams();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const now = useNow();
   const today = getParishToday(now);
@@ -131,6 +134,7 @@ export function AdminCalendarPage() {
 
   const refreshEvents = useCallback(async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['commercial', tenantSlug] }),
       queryClient.invalidateQueries({ queryKey: ['admin', 'events', tenantSlug] }),
       queryClient.invalidateQueries({ queryKey: ['events', tenantSlug] }),
     ]);
@@ -274,13 +278,20 @@ export function AdminCalendarPage() {
     const id = toast.loading('Salvando…');
     try {
       if (editor.kind === 'create') {
+        const commercial = queryClient.getQueryData<CommercialStatus>(["commercial", tenantSlug]);
         await createMutation.mutateAsync(input);
+        recordCreation(tenantSlug, commercial, "event");
       } else {
         await updateMutation.mutateAsync({ id: editor.event.sourceId || editor.event.id, input });
       }
       const createdDate = editor.kind === 'create' ? parseDateKey(input.start.slice(0, 10)) : null;
       await finishDialog();
       setEditor(null);
+      if (editor.kind === "create" && searchParams.get("inicio") === "agenda") {
+        toast.success("Celebração cadastrada. Confira a agenda na prévia.", { id });
+        navigate(`/${tenantSlug}/admin`, { replace: true, state: { preview: "calendar" } });
+        return;
+      }
       if (createdDate && toDateKey(createdDate) !== selectedKey) {
         selectDate(createdDate);
       }

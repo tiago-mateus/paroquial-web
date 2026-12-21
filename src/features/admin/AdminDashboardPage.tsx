@@ -2,7 +2,7 @@ import { demoMode, freemiumEnabled, integratedTenant, launchMode, localAdminAcce
 import { needsLaunchMocks } from '../../shared/lib/needsLaunchMocks';
 import { publicParishRootPath } from '../../shared/lib/publicParishRoutes';
 import { Clock, ExternalLink, MapPin, Plus, Sparkles } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatWallDate, wallClockNow, wallDateKey } from '../../shared/lib/parishTime';
 import { useNow } from '../events/useNow';
@@ -14,6 +14,7 @@ import { buildParishStatus } from './dashboard/parishStatus';
 import { AttentionItem, SiteStatusCard } from './dashboard/SiteStatusCard';
 import { TodayAgenda, UpcomingAgenda } from './dashboard/TodayAgenda';
 import { DASHBOARD_DAYS, useDashboardData } from './dashboard/useDashboardData';
+import { readDismissed } from './dashboard/activation';
 import { FreePlanPanel } from './dashboard/FreePlanPanel';
 import { DashboardAnalytics } from './dashboard/DashboardAnalytics';
 import { DashboardSummary } from './dashboard/DashboardSummary';
@@ -75,10 +76,34 @@ export function AdminDashboardPage() {
       ? `${todayCount} ${todayCount === 1 ? 'atividade' : 'atividades'} na agenda de hoje${urgent ? ' · 1 precisa de atenção' : '.'}`
       : 'Nenhuma atividade programada para hoje.';
 
+  const [minimized, setMinimized] = useState(() => readDismissed(tenantSlug));
+  const [celebrate, setCelebrate] = useState(false);
+  const draft = commercial.data && !commercial.data.published && !commercial.data.suspended;
+  if (freemiumEnabled && commercial.isLoading) return <AdminLoadingState label="Carregando início…" variant="dashboard" />;
+  const onboarding = <FreePlanPanel
+    slug={tenantSlug}
+    name={parishName}
+    data={commercial.data}
+    minimized={minimized}
+    onMinimize={setMinimized}
+    celebrate={celebrate}
+    onCelebrate={setCelebrate}
+    hasChurch={churches.data?.some(church => church.tipo === "matriz")}
+    hasChannel={data.links.data?.some(link => link.isActive !== false)}
+    hasEvent={events.data?.length ? true : undefined}
+  />;
+  if ((draft && !minimized) || (celebrate && commercial.data?.published)) {
+    return <AdminPage><AdminPageContent width="wide" className="gap-5 py-6">{onboarding}</AdminPageContent></AdminPage>;
+  }
   const isEmptySetup = !loadingOverview && !featuredEvent && (churches.data?.length ?? 0) === 0;
   return (
     <AdminPage>
       <AdminPageContent width="wide" className="gap-5 pt-4 md:gap-6 md:pt-6">
+        {draft && onboarding}
+        {commercial.isError && !commercial.data && <div role="alert" className="rounded-xl border border-line bg-surface p-4">
+          Não foi possível verificar o plano e a publicação. <button className="min-h-11 font-semibold text-primary underline" onClick={() => void commercial.refetch()}>Tentar novamente</button>
+        </div>}
+        {commercial.data?.suspended && onboarding}
         <section
           aria-labelledby="dashboard-hero-title"
           className="relative overflow-hidden rounded-2xl bg-ink p-5 text-white sm:p-7"
@@ -127,7 +152,7 @@ export function AdminDashboardPage() {
                   to={publicHref}
                   className="hidden min-h-11 touch-manipulation items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex motion-reduce:transition-none"
                 >
-                  Ver site público
+                  {commercial.data?.published === false ? "Visualizar prévia" : "Ver site público"}
                   <ExternalLink size={14} aria-hidden="true" />
                 </Link>
               </div>
@@ -188,11 +213,7 @@ export function AdminDashboardPage() {
           </div>
         </section>
 
-        <FreePlanPanel
-          slug={tenantSlug}
-          data={commercial.data}
-          hasChurch={churches.data ? churches.data.length > 0 : undefined}
-        />
+        {commercial.data?.published && !commercial.data.suspended && onboarding}
 
         {loadingOverview ? (
           <AdminLoadingState label="Carregando início…" variant="dashboard" />

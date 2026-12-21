@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleAlert, Copy, ExternalLink, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
-import { Link, Navigate } from "react-router-dom";
-import { toast } from "sonner";
+import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { SignupJourney, SignupPayment } from "./SignupJourney";
+import { commercialPlans } from "../marketing/commercialCatalog";
 import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
@@ -14,7 +15,7 @@ import { HomeHeader } from "../home/HomeHeader";
 import type { LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
-import { bigButtonClass, fieldClass, FormField, outlineClass, SubscriptionShell } from "./SubscriptionShell";
+import { bigButtonClass, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
 
 type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean };
 type SlugStatus =
@@ -25,12 +26,11 @@ type SlugStatus =
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const RESEND_COOLDOWN_SECONDS = 30;
 
 function getPasswordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string; colorClass: string } {
   if (!value) return { level: 0, label: "", colorClass: "" };
-  const hasMinLength = value.length >= 10;
-  const hasLongLength = value.length >= 14;
+  const hasMinLength = value.length >= 8;
+  const hasLongLength = value.length >= 12;
   const hasVariety = /[0-9]/.test(value) || /[^a-zA-Z0-9\s]/.test(value);
   const hasUpperAndLower = /[a-z]/.test(value) && /[A-Z]/.test(value);
 
@@ -64,8 +64,14 @@ function sanitizeSlugInput(value: string) {
 }
 
 export function FreeSignupPage() {
-  useDocumentTitle("Começar gratuitamente", "Paroquial");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPlanParam = searchParams.get("plano");
+  const requestedPlan = requestedPlanParam === "premium" || requestedPlanParam === "pro" ? requestedPlanParam : null;
+  const requestedCycleParam = searchParams.get("ciclo");
+  const requestedCycle = requestedCycleParam === "monthly" || requestedCycleParam === "annual" ? requestedCycleParam : "annual";
   const client = useQueryClient();
+  useDocumentTitle(requestedPlan ? "Contratar plano" : "Começar gratuitamente", "Paroquial");
+  const login = "/login?continuar=cadastro" + (requestedPlan ? "&plano=" + requestedPlan + "&ciclo=" + requestedCycle : "");
   const session = useQuery({
     queryKey: ["free-session"],
     retry: false,
@@ -87,7 +93,6 @@ export function FreeSignupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<unknown>();
-  const [status, setStatus] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [accountName, setAccountName] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
@@ -95,8 +100,6 @@ export function FreeSignupPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [accountTouched, setAccountTouched] = useState<Record<string, boolean>>({});
   const [accountSubmitted, setAccountSubmitted] = useState(false);
-  const [verificationCode, setVerificationCode] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [name, setName] = useState("");
   const [parishState, setParishState] = useState("");
   const [city, setCity] = useState("");
@@ -104,8 +107,12 @@ export function FreeSignupPage() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [slugEditing, setSlugEditing] = useState(false);
   const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: "idle" });
-  const [createdParish, setCreatedParish] = useState<{ name: string; city: string; state: string; slug: string } | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
+  const [newParish, setCreatedParish] = useState<{ name: string; city: string; state: string; slug: string } | null>(null);
+  const account = session.data;
+  const parish = account?.adminTenants.length === 1 ? account.adminTenants[0] : undefined;
+  const createdParish = parish && (newParish?.slug === parish.slug || requestedPlan)
+    ? { name: parish.name, slug: parish.slug, city: newParish?.city ?? "", state: newParish?.state ?? "" }
+    : null;
   const trackedStartRef = useRef(false);
   const liturgyPreview = useQuery({
     queryKey: ["liturgy", getLiturgyDateKey()],
@@ -129,35 +136,29 @@ export function FreeSignupPage() {
     [citiesQuery.data],
   );
 
-  const account = session.data;
-  const codeSent = account?.emailCodeSent !== false;
-  const parish = account?.adminTenants[0];
+
   const terms = catalog.data?.freeSignup;
-  const activeStep = createdParish ? 3 : !account ? 0 : account.emailVerified ? 2 : 1;
+  // E-mail confirmation no longer blocks onboarding: it happens in the admin panel, right before publishing.
+  const activeStep = createdParish ? (requestedPlan ? 2 : 3) : !account ? 0 : 1;
+  const steps = requestedPlan ? ["Conta", "Paróquia", "Pagamento"] : ["Conta", "Paróquia"];
+  const offers = commercialPlans.map(plan => ({ ...plan, ...catalog.data?.plans[plan.id] }));
+  const selection = { plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null };
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (trackedStartRef.current || account || session.isPending) return;
+    if (trackedStartRef.current || account || !session.isSuccess) return;
     trackedStartRef.current = true;
-    trackProductEvent("signup_started", { source: "free_signup" });
-  }, [account, session.isPending]);
+    trackProductEvent("signup_started", { source: requestedPlan ? "paid_signup" : "free_signup", plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null });
+  }, [account, session.isSuccess, requestedCycle, requestedPlan]);
 
   useEffect(() => {
     if (activeStep > 0) heading.current?.focus();
   }, [activeStep]);
 
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setResendCooldown((seconds) => (seconds <= 1 ? 0 : seconds - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [resendCooldown]);
-
   const trimmedSlug = slug.replace(/-+$/, "");
 
   useEffect(() => {
-    if (activeStep !== 2) return;
+    if (activeStep !== 1) return;
     if (trimmedSlug.length < 3 || !SLUG_PATTERN.test(trimmedSlug)) {
       setSlugStatus({ state: "idle" });
       return;
@@ -183,14 +184,25 @@ export function FreeSignupPage() {
     };
   }, [activeStep, trimmedSlug]);
 
+  if (account && account.adminTenants.length > 1) {
+    return <main className="mx-auto max-w-lg px-5 py-12">
+      <h1 className="font-display text-3xl">Escolha a paróquia</h1>
+      {account.adminTenants.map(tenant => (
+        <Link key={tenant.id} className={outlineClass + " mb-3 w-full"}
+          to={`/${tenant.slug}/admin` + (requestedPlan ? `/assinatura?plano=${requestedPlan}&ciclo=${requestedCycle}` : "")}>
+          {tenant.name}
+        </Link>
+      ))}
+    </main>;
+  }
   if (parish && !createdParish) return <Navigate to={`/${parish.slug}/admin`} replace />;
-  if (account?.platformAdmin) return <Navigate to="/gestao" replace />;
+  if (account?.platformAdmin && !parish) return <Navigate to="/gestao" replace />;
 
   const headings = [
-    "Sua comunidade, mais conectada.",
-    "Confirme seu e-mail",
-    "Crie o espaço da sua paróquia",
-    "Tudo pronto!",
+    "Crie sua conta",
+    "Qual é a sua paróquia?",
+    createdParish?.name ?? "Assinatura da paróquia",
+    "Sua página está em preparação",
   ];
 
   function saveAccount(next: Account) {
@@ -203,7 +215,6 @@ export function FreeSignupPage() {
     setBusy(true);
     setError("");
     setErrorCode(undefined);
-    setStatus("");
     try {
       await run();
     } catch (failure) {
@@ -214,28 +225,12 @@ export function FreeSignupPage() {
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>, run: (data: Record<string, FormDataEntryValue>) => Promise<void>) {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    void action(() => run(data));
-  }
-
-  async function sendCode() {
-    await post("freemium/send-verification");
-    client.setQueryData<Account | null>(["free-session"], (previous) =>
-      previous ? { ...previous, emailCodeSent: true } : previous,
-    );
-    setVerificationCode("");
-    setResendCooldown(RESEND_COOLDOWN_SECONDS);
-    setStatus("Código enviado. Confira também a caixa de spam.");
-  }
-
   const slugUnavailable =
     (slugStatus.state === "taken" && slugStatus.slug === trimmedSlug) || errorCode === "SLUG_TAKEN";
 
   const trimmedAccountName = accountName.trim();
   const trimmedAccountEmail = accountEmail.trim();
-  const hasMinPassword = password.length >= 10;
+  const hasMinPassword = password.length >= 8;
   const hasPasswordMax = password.length <= 128;
   const hasPasswordVariety = /[0-9]/.test(password) || /[^a-zA-Z0-9\s]/.test(password);
   const passwordStrength = getPasswordStrength(password);
@@ -250,7 +245,7 @@ export function FreeSignupPage() {
         ? "Informe um e-mail válido (ex.: nome@paroquia.org.br)."
         : "",
     password: !hasMinPassword
-      ? "A senha precisa ter pelo menos 10 caracteres."
+      ? "A senha precisa ter pelo menos 8 caracteres."
       : !hasPasswordMax
         ? "A senha deve ter no máximo 128 caracteres."
         : "",
@@ -267,11 +262,39 @@ export function FreeSignupPage() {
     setAccountTouched((previous) => (previous[fieldName] ? previous : { ...previous, [fieldName]: true }));
   }
 
+  const welcome = createdParish && (
+    <div className="mt-4 space-y-5">
+      <h2 className="m-0 font-display text-2xl break-words">Boas-vindas, {createdParish.name}!</h2>
+      <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-2xl border border-line bg-surface">
+        <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
+        <div className="p-4"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
+      </div>
+      <p className="break-all text-sm font-semibold text-primary">paroquial.app/{createdParish.slug}</p>
+      <p className="text-sm leading-6 text-muted">Comece pela Matriz e adicione a primeira missa. Você pode retomar os primeiros passos no painel.{!account?.emailVerified && " Confirme o e-mail antes de publicar."}</p>
+      <div className="grid gap-3">
+        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin/paroquia/igrejas?action=new&inicio=matriz`}>Configurar a Matriz <ArrowRight size={18} /></Link>
+        <Link className={outlineClass} to={`/${createdParish.slug}/admin`}>Ir para o painel</Link>
+      </div>
+    </div>
+  );
+
   return (
-    <SubscriptionShell compact signedIn={Boolean(account)}>
-      {!createdParish ? (
-        <ol aria-label="Etapas do cadastro" className="mb-6 mt-0 flex items-center gap-2 p-0 text-sm">
-          {["Conta", "E-mail", "Paróquia"].map((label, index) => {
+    <SignupJourney
+      login={account ? undefined : login}
+      changePlan={(plan, cycle) => {
+        setSearchParams(plan === "free" ? {} : { plano: plan, ciclo: cycle }, { replace: true });
+        trackProductEvent("plan_selected", { plan, cycle: plan === "free" ? null : cycle });
+      }}
+      offers={offers}
+      plan={activeStep < 2 && catalog.data ? offers.find(plan => plan.id === (requestedPlan ?? "free")) : undefined}
+      cycle={requestedCycle}
+      name={createdParish?.name || name.trim()}
+      city={[city, parishState].filter(Boolean).join(" · ")}
+      preview={activeStep === 1}
+    >
+      {activeStep < 3 ? (
+        <ol aria-label="Etapas do cadastro" className="mb-6 mt-0 flex flex-wrap items-center gap-1 p-0 text-xs sm:gap-2 sm:text-sm">
+          {steps.map((label, index) => {
             const done = index < activeStep;
             const current = index === activeStep;
             return (
@@ -295,18 +318,18 @@ export function FreeSignupPage() {
                 <span className={current ? "font-bold text-ink" : done ? "font-semibold text-primary" : "text-muted"}>
                   {label}
                 </span>
-                {index < 2 ? <span aria-hidden="true" className="mx-1 h-px w-4 bg-line sm:w-6" /> : null}
+                {index < steps.length - 1 ? <span aria-hidden="true" className="mx-1 h-px w-2 bg-line sm:w-6" /> : null}
               </li>
             );
           })}
         </ol>
       ) : null}
 
-      <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-2xl leading-tight text-ink sm:text-3xl">
+      <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-2xl leading-tight text-ink outline-none sm:text-3xl">
         {headings[activeStep]}
       </h1>
 
-      {session.isPending || (!account && catalog.isPending) ? (
+      {session.isPending || ((!account || requestedPlan) && catalog.isPending) ? (
         <p role="status" className="mt-3 text-muted">
           Verificando disponibilidade…
         </p>
@@ -317,6 +340,8 @@ export function FreeSignupPage() {
             Tentar novamente
           </button>
         </div>
+      ) : requestedPlan && !catalog.data ? (
+        <button className={outlineClass} type="button" onClick={() => void catalog.refetch()}>Recarregar preços</button>
       ) : !account && !terms ? (
         <p role="status" className="mt-3 text-muted">
           Cadastro indisponível no momento.{" "}
@@ -324,84 +349,23 @@ export function FreeSignupPage() {
             Voltar aos planos
           </Link>
         </p>
-      ) : createdParish ? (
-        <div className="mt-2 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 text-sm leading-6 text-muted">
-              O <strong className="font-semibold text-ink">Plano Gratuito</strong> já está ativo.
-            </p>
-            <span className="inline-flex shrink-0 items-center rounded-full bg-selection px-2.5 py-0.5 text-xs font-semibold text-primary">
-              Em preparação
-            </span>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5">
-            <p className="m-0 min-w-0 flex-1 break-all text-sm leading-5">
-              <span className="text-muted">paroquial.app/</span>
-              <strong className="font-semibold text-ink">{createdParish.slug}</strong>
-            </p>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(new URL(`/${createdParish.slug}`, window.location.origin).href);
-                  setLinkCopied(true);
-                  toast.success("Link copiado.");
-                  window.setTimeout(() => setLinkCopied(false), 2000);
-                } catch {
-                  toast.error("Não foi possível copiar o link.");
-                }
-              }}
-              className="inline-flex shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {linkCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-              {linkCopied ? "Copiado" : "Copiar"}
-            </button>
-          </div>
-
-          <div
-            aria-label="Prévia do site da paróquia"
-            className="overflow-hidden rounded-2xl border border-line bg-canvas shadow-xs"
-          >
-            <HomeHeader
-              preview
-              tenantName={createdParish.name}
-              cidade={`${createdParish.city} · ${createdParish.state}`}
-              linksHref={`/${createdParish.slug}/links`}
-              agendaHref={`/${createdParish.slug}/calendario`}
-            />
-            <div className="p-3.5">
-              <DailyLiturgyCard
-                reading={liturgyPreview.data}
-                status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"}
-              />
-            </div>
-          </div>
-
-          <p className="m-0 text-center text-xs leading-5 text-muted">
-            Visível só para você até publicar no painel.
-          </p>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <Link to={`/${createdParish.slug}/admin`} className={bigButtonClass}>
-              Acessar meu painel
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <Link
-              to={`/${createdParish.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={outlineClass + " shrink-0"}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              Visualizar meu site
-            </Link>
-          </div>
-        </div>
-      ) : !account && terms ? (
+      ) : createdParish && requestedPlan ? (
+        <SignupPayment
+          key={createdParish.slug}
+          slug={createdParish.slug}
+          offers={offers}
+          onContinue={() => {
+            setCreatedParish(createdParish);
+            setSearchParams({}, { replace: true });
+          }}
+          welcome={welcome}
+        />
+      ) : createdParish ? welcome : !account && terms ? (
         <>
           <p className="mb-5 mt-2 text-sm leading-6 text-muted">
-            Crie gratuitamente o espaço digital da sua paróquia. Leva menos de 2 minutos.
+            {requestedPlan
+              ? "O cadastro é gratuito. Você revisa o plano e o valor antes de gerar a fatura."
+              : "Comece com a Matriz no plano Gratuito, sem cartão."}
           </p>
           <form
             key="account"
@@ -428,12 +392,10 @@ export function FreeSignupPage() {
                     acceptedTerms: true,
                   }),
                 );
-                trackProductEvent("account_created", { method: "email" });
-                try {
-                  await sendCode();
-                } catch {
-                  setStatus("Conta criada! Clique em Enviar código para confirmar seu e-mail.");
-                }
+                setPassword("");
+                trackProductEvent("account_created", { method: "email", ...selection });
+                // Best effort: the code is ready when the user reaches the panel. They can resend it there.
+                void post("freemium/send-verification").catch(() => { /* O painel permite reenviar o código. */ });
               });
             }}
           >
@@ -495,7 +457,7 @@ export function FreeSignupPage() {
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     required
-                    minLength={10}
+                    minLength={8}
                     maxLength={128}
                     value={password}
                     aria-invalid={Boolean(showAccountError("password")) || undefined}
@@ -520,7 +482,7 @@ export function FreeSignupPage() {
                 <div id="free-password-rules" className="mt-2 space-y-2">
                   {password.length === 0 ? (
                     <p className="m-0 text-xs text-muted">
-                      Mínimo de 10 caracteres.
+                      Mínimo de 8 caracteres.
                     </p>
                   ) : (
                     <>
@@ -562,7 +524,7 @@ export function FreeSignupPage() {
                           ) : (
                             <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full border border-control-border" />
                           )}
-                          <span>10+ caracteres</span>
+                          <span>8+ caracteres</span>
                         </li>
                         <li
                           className={
@@ -628,7 +590,7 @@ export function FreeSignupPage() {
                 </p>
               ) : null}
               {errorCode === "EMAIL_EXISTS" ? (
-                <Link className={outlineClass + " mb-3 w-full"} to="/login">
+                <Link className={outlineClass + " mb-3 w-full"} to={login}>
                   Entrar e continuar cadastro
                 </Link>
               ) : null}
@@ -639,90 +601,10 @@ export function FreeSignupPage() {
             </fieldset>
           </form>
         </>
-      ) : account && !account.emailVerified ? (
-        <>
-          <p className="mb-5 mt-2 break-words text-sm leading-6 text-muted">
-            {codeSent ? (
-              <>
-                Digite o código de 6 dígitos enviado para <strong className="text-ink">{account.user.email}</strong>.
-              </>
-            ) : (
-              <>
-                Solicite um código para confirmar o acesso a <strong className="text-ink">{account.user.email}</strong>.
-              </>
-            )}
-          </p>
-
-          {!codeSent ? (
-            <button type="button" className={bigButtonClass} disabled={busy} onClick={() => void action(sendCode)}>
-              {busy ? "Enviando…" : "Enviar código"}
-            </button>
-          ) : (
-            <form
-              key="verification"
-              onSubmit={(event) =>
-                submit(event, async (data) => {
-                  await post("freemium/verify", data);
-                  trackProductEvent("email_verified");
-                  await session.refetch();
-                })
-              }
-            >
-              <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-                <FormField
-                  id="free-code"
-                  label="Código de confirmação"
-                  hint="Vale por 30 minutos. Confira também a caixa de spam."
-                  error={errorCode === "INVALID_CODE" ? error : undefined}
-                >
-                  <input
-                    id="free-code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    maxLength={43}
-                    placeholder="000000"
-                    pattern={String.raw`(?:[0-9]{6}|[\w\-]{43})`}
-                    aria-describedby={errorCode === "INVALID_CODE" ? "free-code-hint free-code-error" : "free-code-hint"}
-                    aria-invalid={errorCode === "INVALID_CODE"}
-                    value={verificationCode}
-                    onChange={(event) => {
-                      const value = event.target.value.trim();
-                      const digits = value.replace(/[\s-]/g, "");
-                      setVerificationCode(/^[0-9]{6}$/.test(digits) ? digits : value);
-                      if (errorCode === "INVALID_CODE") {
-                        setError("");
-                        setErrorCode(undefined);
-                      }
-                    }}
-                    className={fieldClass + " font-mono text-lg tracking-widest tabular-nums"}
-                  />
-                </FormField>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <button type="submit" className={bigButtonClass}>
-                    {busy ? "Confirmando…" : "Confirmar e-mail"}
-                  </button>
-                  <button
-                    type="button"
-                    className={outlineClass + " shrink-0"}
-                    disabled={busy || resendCooldown > 0}
-                    onClick={() => void action(sendCode)}
-                  >
-                    {resendCooldown > 0 ? `Reenviar em ${resendCooldown}s` : "Reenviar código"}
-                  </button>
-                </div>
-              </fieldset>
-            </form>
-          )}
-        </>
       ) : (
         <>
           <p className="mb-5 mt-2 text-sm leading-6 text-muted">
-            Última etapa! Você poderá revisar tudo antes de publicar.
+            O site começa privado. Você poderá revisar tudo e confirmar o e-mail antes de publicar.
           </p>
           <form
             key="parish"
@@ -737,24 +619,30 @@ export function FreeSignupPage() {
                 return;
               }
               const normalizedSlug = trimmedSlug;
+              if (normalizedSlug.length < 3 || !SLUG_PATTERN.test(normalizedSlug)) {
+                setSlugEditing(true);
+                setError("Escolha um endereço com pelo menos três caracteres.");
+                return;
+              }
               const trimmedParishName = name.trim();
               const trimmedCity = city.trim();
               void action(async () => {
-                saveAccount(
-                  await post<Account>("freemium/parish", {
-                    name: trimmedParishName,
-                    city: trimmedCity,
-                    state: parishState,
-                    slug: normalizedSlug,
-                  }),
-                );
-                trackProductEvent("parish_created", { state: parishState });
-                setCreatedParish({
+                const next = await post<Account>("freemium/parish", {
                   name: trimmedParishName,
                   city: trimmedCity,
                   state: parishState,
                   slug: normalizedSlug,
                 });
+                const saved = next.adminTenants[0];
+                if (!saved) throw new Error("Não foi possível localizar a paróquia criada. Atualize a página.");
+                setCreatedParish({
+                  name: saved.name,
+                  city: trimmedCity,
+                  state: parishState,
+                  slug: saved.slug,
+                });
+                saveAccount(next);
+                trackProductEvent("parish_created", selection);
               });
             }}
           >
@@ -931,7 +819,7 @@ export function FreeSignupPage() {
               </FormField>
 
               <button type="submit" className={bigButtonClass + " mt-2"} disabled={busy || slugUnavailable}>
-                {busy ? "Criando espaço…" : "Criar espaço da paróquia"}
+                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e revisar assinatura" : "Criar espaço da paróquia"}
               </button>
             </fieldset>
           </form>
@@ -944,11 +832,6 @@ export function FreeSignupPage() {
           <span>{error}</span>
         </p>
       ) : null}
-      {status ? (
-        <p className="mt-4 text-sm text-muted" role="status">
-          {status}
-        </p>
-      ) : null}
-    </SubscriptionShell>
+    </SignupJourney>
   );
 }

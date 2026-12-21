@@ -1,11 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Copy, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { apiFetch } from "../../../shared/api/http";
 import { trackProductEvent } from "../../../shared/lib/productAnalytics";
 import { buttonClasses } from "../../../shared/styles/controls";
+import { ActivationGuide, type SetupProps } from "./ActivationGuide";
+import { PlanDiscovery } from "./PlanDiscovery";
+import { milestone, remember, setupTasks } from "./activation";
 import { ContextualUpsellCard, type UpsellResource } from "../../subscription/UpsellNotice";
 import type { CommercialStatus } from "./useCommercialStatus";
 
@@ -18,223 +21,89 @@ const labels: Record<Resource, string> = {
   highlights: "Destaques",
 };
 
-function dismissalKey(slug: string) {
-  return `paroquial:onboarding-dismissed:${slug}`;
-}
-
-function readDismissed(slug: string): boolean {
-  try {
-    return window.localStorage.getItem(dismissalKey(slug)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function saveDismissed(slug: string, value: boolean) {
-  try {
-    if (value) window.localStorage.setItem(dismissalKey(slug), "1");
-    else window.localStorage.removeItem(dismissalKey(slug));
-  } catch {
-    // Ignore storage unavailability
-  }
-}
-
-export function FreePlanPanel({ slug, data, hasChurch }: { slug: string; data?: CommercialStatus | null; hasChurch?: boolean }) {
+export function FreePlanPanel(props: SetupProps) {
+  const { slug, data, minimized, onMinimize, onCelebrate, celebrate, name = "Sua paróquia" } = props;
   const client = useQueryClient();
-  const path = `/api/v1/admin/tenants/${slug}/commercial`;
-  const key = ["commercial", slug];
-  const [dismissed, setDismissed] = useState(() => readDismissed(slug));
+  const [copied, setCopied] = useState(false);
   const publish = useMutation({
-    mutationFn: () => apiFetch<void>(path + "/publish", { method: "POST" }),
+    mutationFn: () => apiFetch<void>(`/api/v1/admin/tenants/${slug}/commercial/publish`, { method: "POST" }),
     onSuccess: async () => {
-      trackProductEvent("parish_published", { plan: data?.plan ?? "free" });
+      trackProductEvent("parish_published", { plan: data?.plan });
+      onCelebrate?.(true);
+      remember(slug, "onboarding-dismissed", false);
+      const key = ["commercial", slug];
+      client.setQueryData<CommercialStatus>(key, old => old ? { ...old, published: true } : old);
       await client.invalidateQueries({ queryKey: key });
-      toast.success("Página publicada!");
     },
   });
 
+  const tasks = data ? setupTasks(slug, data, props) : [];
+  const ready = tasks.length > 0 && tasks.every(task => task.done);
   useEffect(() => {
-    setDismissed(readDismissed(slug));
-  }, [slug]);
+    if (data?.published && ready) milestone(slug, "onboarding_completed", data.plan);
+  }, [slug, data?.published, data?.plan, ready]);
 
-  if (data?.plan !== "free") return null;
+  if (!data) return null;
+  if (data.suspended) return <p role="status" className="rounded-xl bg-surface p-4">Publicação suspensa. Fale com a equipe do Paroquial para solicitar a revisão.</p>;
+  const planLabel = data.plan === "free" ? "Plano Gratuito" : data.plan === "premium" ? "Plano Essencial" : data.plan === "pro" ? "Plano Pro" : "Sua paróquia";
+  const publicPath = "/" + slug;
+  const publicUrl = new URL(publicPath, window.location.origin).href;
 
-  const admin = `/${slug}/admin`;
-  const churchAdded = hasChurch ?? data.usage.churches > 0;
-  const publicPath = `/${slug}`;
-  const setupSteps = [
-    { id: "account", label: "Criar sua conta", href: admin, done: true },
-    { id: "parish", label: "Configurar sua paróquia", href: admin + "/paroquia/dados", done: true },
-    { id: "church", label: "Adicionar sua primeira igreja", href: admin + "/paroquia/igrejas", done: churchAdded },
-    { id: "event", label: "Cadastrar uma celebração", href: admin + "/calendario?action=new", done: data.usage.events > 0 },
-    { id: "customize", label: "Personalizar a página inicial", href: admin + "/site/canais", done: data.usage.channels > 0 },
-    { id: "publish", label: "Publicar e compartilhar seu site", href: publicPath, done: data.published },
-  ];
-
-  const completedCount = setupSteps.filter((step) => step.done).length;
-  const progressPercent = Math.round((completedCount / setupSteps.length) * 100);
-  const allCompleted = completedCount === setupSteps.length;
-
-  const nearOrAtLimitResource = (Object.keys(labels) as Resource[]).find((resource) => {
-    const limit = data.limits[resource];
-    if (limit === null || limit <= 0) return false;
-    return data.usage[resource] / limit >= 0.8;
-  });
-
-  function toggleDismiss(next: boolean) {
-    setDismissed(next);
-    saveDismissed(slug, next);
-    trackProductEvent(next ? "onboarding_dismissed" : "onboarding_resumed", {
-      completedCount,
-      totalSteps: setupSteps.length,
-    });
+  function toggle(next: boolean) {
+    remember(slug, "onboarding-dismissed", next);
+    onMinimize?.(next);
+    trackProductEvent(next ? "onboarding_dismissed" : "onboarding_resumed", { plan: data?.plan });
   }
+  if (!data.published) {
+    if (minimized) return <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2">
+      <span className="text-sm text-muted">{planLabel} · Site em preparação</span>
+      <button type="button" className={buttonClasses.ghost.md} onClick={() => toggle(false)}><ChevronDown size={16}/>Retomar primeiros passos</button>
+    </div>;
+    return <ActivationGuide {...props} data={data} planLabel={planLabel} onMinimize={toggle}
+      publish={() => publish.mutate()} pending={publish.isPending} failed={publish.isError}/>;
+  }
+
+  const nearOrAtLimitResource = (Object.keys(labels) as Resource[]).find(resource => {
+    const limit = data.limits[resource];
+    return limit !== null && limit > 0 && data.usage[resource] / limit >= 0.8;
+  });
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(new URL(publicPath, window.location.origin).href);
-      toast.success("Link copiado.");
+      trackProductEvent("parish_shared", { channel: "copy" });
+      setCopied(true); toast.success("Link copiado.");
     } catch {
       toast.error("Não foi possível copiar. Abra a página pública para copiar o endereço.");
     }
   }
 
-  if (dismissed && !nearOrAtLimitResource) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
-        <span className="text-muted">
-          Plano Gratuito · <strong className="font-semibold text-ink">{completedCount} de {setupSteps.length}</strong> primeiros passos concluídos
-        </span>
-        <button
-          type="button"
-          className={buttonClasses.ghost.sm}
-          onClick={() => toggleDismiss(false)}
-        >
-          <ChevronDown size={15} aria-hidden="true" />
-          Retomar primeiros passos
-        </button>
-      </div>
-    );
-  }
+  const sharing = data.published ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <a className={buttonClasses.primary.sm} target="_blank" rel="noopener noreferrer"
+        href={`https://wa.me/?text=${encodeURIComponent(`Confira os horários e contatos de ${name}: ${new URL(publicPath, window.location.origin).href}`)}`}
+        onClick={() => trackProductEvent("parish_shared", { channel: "whatsapp" })}>
+        Compartilhar no WhatsApp<span className="sr-only"> (abre em nova aba)</span>
+      </a>
+      <Link className={buttonClasses.secondary.sm} to={publicPath}>
+        <ExternalLink size={15} aria-hidden="true" /> Abrir site
+      </Link>
+      <button className={buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
+        <Copy size={15} aria-hidden="true" /> {copied ? "Copiado" : "Copiar link"}
+      </button>
+    </div>
+  ) : null;
 
-  return (
-    <section aria-labelledby="free-plan-title" className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="free-plan-title" className="m-0 font-display text-xl font-medium">
-              {allCompleted ? "Plano Gratuito" : "Primeiros passos da paróquia"}
-            </h2>
-            <span
-              className={`inline-flex min-h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold ${
-                data.suspended
-                  ? "bg-danger/10 text-danger"
-                  : data.published
-                    ? "bg-success/10 text-success"
-                    : "bg-selection text-primary"
-              }`}
-            >
-              {data.suspended ? "Suspensa" : data.published ? "Publicada" : "Em preparação"}
-            </span>
-          </div>
-          <p className="mb-0 mt-1 text-sm leading-5 text-muted">
-            {data.suspended
-              ? "A página está suspensa. Você pode continuar editando os dados. Fale com a equipe do Paroquial para solicitar a revisão."
-              : allCompleted
-                ? "Tudo pronto! Seu site está no ar para os fiéis."
-                : data.published
-                  ? "Seu site já está no ar! Complete as etapas restantes quando quiser."
-                  : "Complete as etapas abaixo para deixar o espaço digital da sua comunidade pronto para publicar."}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          aria-label="Minimizar primeiros passos"
-          title="Minimizar primeiros passos"
-          className="inline-flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-          onClick={() => toggleDismiss(true)}
-        >
-          <ChevronUp size={18} aria-hidden="true" />
-        </button>
-      </div>
-
-      {!allCompleted ? (
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-muted">
-            <span>Progresso inicial</span>
-            <span className="tabular-nums text-ink">{completedCount} de {setupSteps.length} ({progressPercent}%)</span>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuenow={progressPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Progresso de configuração da paróquia"
-            className="h-2 overflow-hidden rounded-full bg-canvas"
-          >
-            <div
-              className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-
-          <ul className="my-4 list-none divide-y divide-line/70 border-y border-line/70 p-0 text-sm">
-            {setupSteps.map((step, index) => (
-              <li key={step.id} className="flex flex-wrap items-center justify-between gap-x-3">
-                <Link
-                  className={`inline-flex min-h-11 items-center gap-2.5 hover:underline ${
-                    step.done ? "font-medium text-muted" : "font-semibold text-primary"
-                  }`}
-                  to={step.href}
-                >
-                  <span
-                    className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
-                      step.done ? "bg-success/15 text-success" : "bg-selection text-primary"
-                    }`}
-                  >
-                    {step.done ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : index + 1}
-                  </span>
-                  <span>{step.label}</span>
-                </Link>
-                {step.done ? (
-                  <span className="inline-flex items-center gap-1 pb-2 text-xs font-semibold text-success sm:pb-0">
-                    Concluída
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {!data.published && !data.suspended ? (
-        <div className="mt-4">
-          <button
-            className={`${buttonClasses.primary.md} w-full sm:w-auto`}
-            type="button"
-            disabled={publish.isPending}
-            onClick={() => publish.mutate()}
-          >
-            {publish.isPending ? "Publicando…" : "Publicar página"}
-          </button>
-        </div>
-      ) : null}
-
-      {data.published ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Link className={buttonClasses.secondary.sm} to={publicPath}>
-            <ExternalLink size={15} aria-hidden="true" />
-            Abrir site
-          </Link>
-          <button className={buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
-            <Copy size={15} aria-hidden="true" />
-            Copiar link
-          </button>
-        </div>
-      ) : null}
-
-      {data.published || nearOrAtLimitResource ? (
+  return <>
+    <section className="rounded-2xl border border-line bg-surface p-5">
+      {celebrate && <div role="status" className="mb-4">
+        <h2 className="m-0 flex items-center gap-2 font-display text-2xl"><Check className="text-primary"/>Sua paróquia está no ar!</h2>
+        <p className="my-2 break-all text-sm text-muted">{publicUrl}</p>
+        <p className="text-sm">Compartilhe o link nos grupos da comunidade e na bio do Instagram.</p>
+      </div>}
+      {sharing}
+      {celebrate && <button type="button" className={buttonClasses.ghost.md} onClick={() => onCelebrate?.(false)}>Voltar ao painel</button>}
+      {data.plan === "free" && <>
         <dl className="mb-0 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           {(Object.keys(labels) as Resource[]).map((resource) => {
             const limit = data.limits[resource];
@@ -260,25 +129,14 @@ export function FreePlanPanel({ slug, data, hasChurch }: { slug: string; data?: 
             );
           })}
         </dl>
-      ) : null}
-
-      {data.published ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/70 pt-2 text-sm font-semibold text-primary">
-          <Link className="inline-flex min-h-10 items-center hover:underline" to={admin + "/paroquia/igrejas"}>
-            {churchAdded ? "Gerenciar Matriz" : "Cadastrar a Matriz"}
-          </Link>
-          <Link className="inline-flex min-h-10 items-center hover:underline" to={admin + "/paroquia/dados"}>
-            Completar dados
-          </Link>
-          <Link className="inline-flex min-h-10 items-center hover:underline" to={admin + "/calendario?action=new"}>
-            Adicionar evento
-          </Link>
-          <Link className="inline-flex min-h-10 items-center hover:underline" to={admin + "/site/canais"}>
-            Adicionar canal
-          </Link>
-        </div>
-      ) : null}
-
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm font-semibold text-primary">
+        <Link className="inline-flex min-h-10 items-center hover:underline" to={publicPath + "/admin/paroquia/igrejas"}>
+          {data.usage.churches > 0 ? "Gerenciar Matriz" : "Cadastrar a Matriz"}
+        </Link>
+        <Link className="inline-flex min-h-10 items-center hover:underline" to={publicPath + "/admin/paroquia/dados"}>Completar dados</Link>
+        <Link className="inline-flex min-h-10 items-center hover:underline" to={publicPath + "/admin/calendario?action=new"}>Adicionar evento</Link>
+        <Link className="inline-flex min-h-10 items-center hover:underline" to={publicPath + "/admin/site/canais"}>Adicionar canal</Link>
+      </div>
       {nearOrAtLimitResource ? (
         <div className="mt-4">
           <ContextualUpsellCard
@@ -291,11 +149,8 @@ export function FreePlanPanel({ slug, data, hasChurch }: { slug: string; data?: 
         </div>
       ) : null}
 
-      {publish.isError ? (
-        <p role="alert" className="mb-0 mt-3 text-sm font-semibold text-danger">
-          Não foi possível publicar. Tente novamente.
-        </p>
-      ) : null}
+      </>}
     </section>
-  );
+    <PlanDiscovery key={data.plan} slug={slug} data={data} name={name}/>
+  </>;
 }

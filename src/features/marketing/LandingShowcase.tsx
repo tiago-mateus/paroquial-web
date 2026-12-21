@@ -67,6 +67,15 @@ const heroScreens: Record<
 };
 
 const adminScreens: Record<AdminScreenId, ScreenshotItem & { label: string; detail: string }> = {
+  destaques: {
+    label: "Destaques e festas",
+    detail: "Nos planos Essencial e Pro, crie banners da Festa do Padroeiro, Dízimo e Catequese com prévia imediata para celular e computador.",
+    src: "/marketing/screenshots/pascom-destaques.webp",
+    width: 1260,
+    height: 820,
+    alt: "Editor real de destaques do Paroquial com prévia ao vivo para celular e desktop do banner Festa do Padroeiro",
+    caption: "Editor de destaques · Prévia para celular e computador",
+  },
   eventos: {
     label: "Agenda e missas",
     detail: "Cadastre missas, confissões e encontros recorrentes. A atualização aparece na hora para a comunidade.",
@@ -75,15 +84,6 @@ const adminScreens: Record<AdminScreenId, ScreenshotItem & { label: string; deta
     height: 846,
     alt: "Formulário real do painel administrativo editando o evento Terço dos Homens às 18h na Igreja Matriz",
     caption: "Painel da secretaria · Cadastro de missas, confissões e eventos",
-  },
-  destaques: {
-    label: "Destaques e festas",
-    detail: "Crie banners da Festa do Padroeiro, Dízimo e Catequese com prévia imediata para celular e computador.",
-    src: "/marketing/screenshots/pascom-destaques.webp",
-    width: 1260,
-    height: 820,
-    alt: "Editor real de destaques do Paroquial com prévia ao vivo para celular e desktop do banner Festa do Padroeiro",
-    caption: "Editor de destaques · Prévia para celular e computador",
   },
 };
 
@@ -229,7 +229,7 @@ export function HeroPhonePreview() {
 }
 
 export function DemoBentoGrid() {
-  const [adminTab, setAdminTab] = useState<AdminScreenId>("eventos");
+  const [adminTab, setAdminTab] = useState<AdminScreenId>("destaques");
   const [zoomState, setZoomState] = useState<{ item: ScreenshotItem; trigger: HTMLElement } | null>(null);
   const currentAdmin = adminScreens[adminTab];
 
@@ -242,7 +242,7 @@ export function DemoBentoGrid() {
             Painel da secretaria e PASCOM
           </p>
           <h3 className="m-0 font-display text-3xl font-medium leading-tight text-balance text-ink md:text-4xl">
-            Atualize em segundos, sem depender de agência.
+            A própria equipe mantém a página em dia.
           </h3>
           <p className="mb-6 mt-4 text-base leading-7 text-pretty text-muted">
             {currentAdmin.detail}
@@ -302,127 +302,61 @@ export function DemoBentoGrid() {
               height={currentAdmin.height}
               loading="lazy"
               decoding="async"
-              className="block h-72 w-full object-cover object-top sm:h-96"
+              className="block h-auto w-full"
             />
           </div>
-          <span className="absolute bottom-6 right-6 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-obsidian)] px-3 py-1.5 text-xs font-bold text-[var(--color-ivory)] shadow-md">
-            <Maximize2 size={12} aria-hidden="true" />
-            Ampliar tela
-          </span>
+          <div className="mt-2.5 flex justify-end">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-obsidian)] px-3 py-1.5 text-xs font-bold text-[var(--color-ivory)]">
+              <Maximize2 size={12} aria-hidden="true" />
+              Ampliar tela
+            </span>
+          </div>
         </button>
       </div>
 
-      {/* Architectural 3-column hairline strip — zero nested card clutter */}
+      {/* Hairline feature strip: text and live links only. The screens are already shown above. */}
       <div className="mt-14 grid gap-8 border-t border-line pt-12 md:grid-cols-3 md:gap-10">
-        <article className="flex flex-col justify-between">
-          <div>
-            <span className="text-xs font-extrabold tabular-nums text-primary">01</span>
-            <h3 className="mb-2 mt-2 font-display text-2xl font-medium text-balance text-ink">
-              Matriz e capelas no mapa
-            </h3>
-            <p className="mb-5 mt-0 text-sm leading-6 text-pretty text-muted">
-              Cada comunidade fácil de encontrar, com botão de rota no GPS em um toque.
-            </p>
-          </div>
-          <div>
-            <button
-              type="button"
-              onClick={(event) => setZoomState({ item: heroScreens.igrejas, trigger: event.currentTarget })}
-              aria-label="Ampliar tela real do mapa de igrejas e capelas"
-              className="block w-full touch-manipulation overflow-hidden rounded-xl border border-line bg-[var(--color-stone)] p-0 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <img
-                src={heroScreens.igrejas.src}
-                alt={heroScreens.igrejas.alt}
-                width={heroScreens.igrejas.width}
-                height={heroScreens.igrejas.height}
-                loading="lazy"
-                decoding="async"
-                className="block h-48 w-full object-cover object-bottom"
-              />
-            </button>
+        {[
+          {
+            n: "01",
+            title: "Matriz e capelas no mapa",
+            text: "Cada comunidade fácil de encontrar, com botão de rota no GPS em um toque.",
+            to: publicParishPath("churches", DEMO_SLUG),
+            link: "Explorar mapa ao vivo",
+            label: "Abrir mapa de demonstração",
+          },
+          {
+            n: "02",
+            title: "Canais oficiais e Pix sem taxas",
+            text: "WhatsApp, YouTube, Instagram e dízimo em um único link com até 6 estilos visuais.",
+            to: publicParishPath("links", DEMO_SLUG),
+            link: "Ver canais ao vivo",
+            label: "Abrir canais de demonstração",
+          },
+          {
+            n: "03",
+            title: "Liturgia, confissões e métricas",
+            text: "O fiel encontra a liturgia do dia e os horários de confissão. A equipe acompanha os acessos pelo painel.",
+            to: publicParishPath("home", DEMO_SLUG),
+            link: "Abrir página completa",
+            label: "Abrir página inicial de demonstração",
+          },
+        ].map((item) => (
+          <article key={item.n} className="flex flex-col justify-between">
+            <div>
+              <span className="text-xs font-extrabold tabular-nums text-primary">{item.n}</span>
+              <h3 className="mb-2 mt-2 font-display text-2xl font-medium text-balance text-ink">{item.title}</h3>
+              <p className="mb-4 mt-0 text-sm leading-6 text-pretty text-muted">{item.text}</p>
+            </div>
             <Link
-              to={publicParishPath("churches", DEMO_SLUG)}
-              aria-label="Abrir mapa de demonstração"
-              className="mt-3 inline-flex min-h-10 touch-manipulation items-center gap-1.5 text-xs font-extrabold text-primary hover:underline"
+              to={item.to}
+              aria-label={item.label}
+              className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 text-sm font-extrabold text-primary hover:underline"
             >
-              Explorar mapa ao vivo <ArrowUpRight size={14} aria-hidden="true" />
+              {item.link} <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
-          </div>
-        </article>
-
-        <article className="flex flex-col justify-between">
-          <div>
-            <span className="text-xs font-extrabold tabular-nums text-primary">02</span>
-            <h3 className="mb-2 mt-2 font-display text-2xl font-medium text-balance text-ink">
-              Canais oficiais e Pix sem taxas
-            </h3>
-            <p className="mb-5 mt-0 text-sm leading-6 text-pretty text-muted">
-              WhatsApp, YouTube, Instagram e dízimo em um único link com até 6 estilos visuais.
-            </p>
-          </div>
-          <div>
-            <button
-              type="button"
-              onClick={(event) => setZoomState({ item: heroScreens.canais, trigger: event.currentTarget })}
-              aria-label="Ampliar tela real dos canais oficiais"
-              className="block w-full touch-manipulation overflow-hidden rounded-xl border border-line bg-[var(--color-stone)] p-0 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <img
-                src={heroScreens.canais.src}
-                alt={heroScreens.canais.alt}
-                width={heroScreens.canais.width}
-                height={heroScreens.canais.height}
-                loading="lazy"
-                decoding="async"
-                className="block h-48 w-full object-cover object-top"
-              />
-            </button>
-            <Link
-              to={publicParishPath("links", DEMO_SLUG)}
-              aria-label="Abrir canais de demonstração"
-              className="mt-3 inline-flex min-h-10 touch-manipulation items-center gap-1.5 text-xs font-extrabold text-primary hover:underline"
-            >
-              Ver canais ao vivo <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-        </article>
-
-        <article className="flex flex-col justify-between">
-          <div>
-            <span className="text-xs font-extrabold tabular-nums text-primary">03</span>
-            <h3 className="mb-2 mt-2 font-display text-2xl font-medium text-balance text-ink">
-              Liturgia, confissões e métricas
-            </h3>
-            <p className="mb-5 mt-0 text-sm leading-6 text-pretty text-muted">
-              Liturgia Diária automática que traz o fiel todos os dias, horários de confissão na capa e estatísticas de acesso no painel.
-            </p>
-          </div>
-          <div>
-            <button
-              type="button"
-              onClick={(event) => setZoomState({ item: heroScreens.inicio, trigger: event.currentTarget })}
-              aria-label="Ampliar tela real da página inicial com Liturgia e Confissões"
-              className="block w-full touch-manipulation overflow-hidden rounded-xl border border-line bg-[var(--color-stone)] p-0 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <img
-                src={heroScreens.inicio.src}
-                alt={heroScreens.inicio.alt}
-                width={heroScreens.inicio.width}
-                height={heroScreens.inicio.height}
-                loading="lazy"
-                decoding="async"
-                className="block h-48 w-full object-cover object-center"
-              />
-            </button>
-            <Link
-              to={publicParishPath("home", DEMO_SLUG)}
-              className="mt-3 inline-flex min-h-10 touch-manipulation items-center gap-1.5 text-xs font-extrabold text-primary hover:underline"
-            >
-              Abrir página completa <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-        </article>
+          </article>
+        ))}
       </div>
 
       <ScreenshotLightbox

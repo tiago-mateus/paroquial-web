@@ -30,6 +30,7 @@ function PublicShell() {
   const tenant = usePublicTenant(tenantSlug);
   const previousView = useRef<string | null>(null);
   useEffect(() => {
+    if (new URLSearchParams(search).get("previa") === "painel") return;
     if (!page || page === "community" || !tenant.isSuccess) {
       previousView.current = null;
       return;
@@ -38,7 +39,7 @@ function PublicShell() {
     if (previousView.current === key) return;
     previousView.current = key;
     void registerPageView(tenantSlug, page).catch(() => undefined);
-  }, [page, tenant.isSuccess, tenantSlug]);
+  }, [page, tenant.isSuccess, tenantSlug, search]);
 
   return <div data-public-shell className="app-shell min-h-dvh bg-canvas pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] text-ink public-home-theme">
     {fromDemo ? <div className="flex flex-wrap items-center justify-center gap-x-4 border-b border-line bg-surface px-4 text-sm">

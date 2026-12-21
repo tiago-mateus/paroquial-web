@@ -2,7 +2,7 @@ import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarDays, Check, ChevronRight, Church, Clock3, ContactRound, Copy, Globe, Image as ImageIcon, MessageCircleMore, PartyPopper, RefreshCw, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { getTenantChurches } from "../../shared/api/churches";
 import { getAdminTenantEvents } from "../../shared/api/events";
 import { getTenant } from "../../shared/api/tenants";
@@ -10,6 +10,7 @@ import { classNames } from "../../shared/lib/classNames";
 import { AdminPage, AdminPageContent } from "../admin/AdminPage";
 import { AdminPageHeader } from "../admin/AdminPageHeader";
 import { toDateKey } from "../calendar/calendar.utils";
+import { useCommercialStatus } from "../admin/dashboard/useCommercialStatus";
 
 type Step = {
   id: string;
@@ -39,6 +40,8 @@ export function WelcomePage() {
   const churchesQuery = useQuery({ queryKey: ["churches", tenantSlug], queryFn: () => getTenantChurches(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
   const eventsQuery = useQuery({ queryKey: ["admin", "events", tenantSlug, rangeStart, rangeEnd], queryFn: () => getAdminTenantEvents(tenantSlug, rangeStart, rangeEnd), enabled: Boolean(tenantSlug) });
   const [siteVisited, setSiteVisited] = useState(() => readSiteVisited(tenantSlug));
+  // Free accounts have a single onboarding system: the checklist on the dashboard.
+  const commercial = useCommercialStatus(tenantSlug);
 
   const tenant = tenantQuery.data;
   const steps: Step[] = [
@@ -114,6 +117,8 @@ export function WelcomePage() {
     void churchesQuery.refetch();
     void eventsQuery.refetch();
   };
+
+  if (commercial.data?.plan === "free") return <Navigate to={base} replace />;
 
   return (
     <AdminPage header={<AdminPageHeader title="Primeiros passos" description={tenant?.name ?? "Seu espaço está pronto para começar."} />}>
