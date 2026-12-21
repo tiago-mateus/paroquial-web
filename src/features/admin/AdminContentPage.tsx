@@ -147,7 +147,7 @@ function AppearancePage({ tenantSlug }: { tenantSlug: string }) {
             urlError={imageUrlError}
             colorsInvalid={themeInvalid}
             previewStyle={themeTokens(themeInvalid ? theme.data.theme : themeDraft) as CSSProperties}
-            colors={<ThemeEditor draft={themeDraft} change={value => {
+            colors={<ThemeEditor draft={themeDraft} savedTheme={theme.data.theme} change={value => {
               setThemeDraft(value);
               setSaved(false);
               mutation.reset();

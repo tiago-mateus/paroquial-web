@@ -74,6 +74,74 @@ export function themeErrors(theme: ParishTheme): Partial<Record<keyof ParishThem
   return errors;
 }
 
+export function normalizeHexDraft(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, "").toUpperCase();
+  if (!cleaned) return "";
+  const body = cleaned.startsWith("#") ? cleaned.slice(1) : cleaned;
+  const hex = body.replace(/[^0-9A-F]/g, "").slice(0, 6);
+  return hex ? `#${hex}` : cleaned.startsWith("#") ? "#" : "";
+}
+
+export type ThemeContrastMetric = {
+  ratio: number;
+  min: number;
+  ok: boolean;
+  label: string;
+};
+
+export function themeContrastReport(theme: ParishTheme): Record<keyof ParishTheme, ThemeContrastMetric> {
+  const tokens = themeTokens(theme);
+  const primaryWhite = contrast(theme.primary, "#FFFFFF");
+  const primarySelection = contrast(theme.primary, tokens["--color-selection"]);
+  const primaryRatio = Math.min(primaryWhite, primarySelection);
+  const accentRatio = contrast(theme.accent, tokens["--color-accent-ink"]);
+  const canvasRatio = contrast(theme.canvas, "#242424");
+
+  return {
+    primary: {
+      ratio: primaryRatio,
+      min: 4.5,
+      ok: primaryRatio >= 4.5,
+      label: primaryWhite <= primarySelection ? "sobre texto branco" : "sobre seleção",
+    },
+    accent: {
+      ratio: accentRatio,
+      min: 4.5,
+      ok: accentRatio >= 4.5,
+      label: tokens["--color-accent-ink"] === "#FFFFFF" ? "com texto branco" : "com texto escuro",
+    },
+    canvas: {
+      ratio: canvasRatio,
+      min: 9,
+      ok: canvasRatio >= 9,
+      label: "com texto principal",
+    },
+  };
+}
+
+export function adjustThemeColor(theme: ParishTheme, key: keyof ParishTheme): ParishTheme {
+  if (key === "primary") {
+    let candidate = theme.primary.toUpperCase();
+    for (let step = 1; step <= 24; step++) {
+      const next: ParishTheme = { ...theme, primary: candidate };
+      if (!themeErrors(next).primary) return next;
+      candidate = mix(theme.primary, "#000000", step / 24).toUpperCase();
+    }
+    return { ...theme, primary: "#101010" };
+  }
+  if (key === "canvas") {
+    let candidate = theme.canvas.toUpperCase();
+    for (let step = 1; step <= 24; step++) {
+      const next: ParishTheme = { ...theme, canvas: candidate };
+      const errs = themeErrors(next);
+      if (!errs.canvas && !errs.primary) return next;
+      candidate = mix(theme.canvas, "#FFFFFF", step / 24).toUpperCase();
+    }
+    return { ...theme, canvas: "#FFFFFF" };
+  }
+  return theme;
+}
+
 export function parseTheme(input: unknown) {
   const theme = normalizeThemeColors(input);
   return theme && Object.keys(themeErrors(theme)).length === 0 ? theme : null;
