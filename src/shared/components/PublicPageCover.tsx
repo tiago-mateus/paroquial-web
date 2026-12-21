@@ -24,8 +24,10 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
   const imageUrl = resolveParishCover({ headerConfig, fallbackImageUrl });
   const imageOpacity = Math.min(1, Math.max(0, headerConfig?.imageOpacity ?? 1));
   const size = variant === "home"
-    ? preview ? "min-h-72 p-5" : imageUrl ? "min-h-52 p-4 sm:min-h-68 sm:p-7 lg:p-8" : "p-4 sm:p-7 lg:p-8"
-    : "min-h-40 p-5 sm:min-h-64 sm:p-8 lg:p-10 text-md";
+    ? preview
+      ? imageUrl ? "min-h-72 p-5" : "p-5 pt-6"
+      : imageUrl ? "min-h-52 p-4 sm:min-h-68 sm:p-7 lg:p-8" : "p-4 sm:p-7 lg:p-8"
+    : imageUrl ? "min-h-40 p-5 sm:min-h-64 sm:p-8 lg:p-10 text-md" : "p-5 sm:p-8 lg:p-10 text-md";
 
   return (
     <header className={classNames("mx-auto max-w-6xl", preview ? "" : "px-4 pt-4 sm:px-6 sm:pt-6")}>
@@ -39,7 +41,12 @@ export function PublicPageCover({ title, titleId, titleAs: Title = "span", descr
           className="absolute inset-0 -z-20"
           imageClassName="object-[center_55%]"
           overlayClassName={variant === "home" ? "bg-[linear-gradient(90deg,rgb(22_59_49/0.45),transparent_85%),linear-gradient(180deg,transparent_25%,var(--color-ink)_100%)]" : "bg-[linear-gradient(180deg,transparent_25%,var(--color-ink)_100%)]"}
-        /> : null}
+        /> : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-16 -z-10 size-56 rounded-full bg-primary/35 blur-3xl"
+          />
+        )}
         <div className="relative min-w-0">
           <Title id={titleId} className={classNames("m-0 break-words font-display font-medium leading-[1.08] tracking-tight text-balance", preview ? "text-[32px]" : "max-w-[19ch] sm:text-[44px] lg:text-[54px]", variant === "home" ? "text-[32px]" : "text-md")}>{title}</Title>
           {description ? <p className="mb-0 mt-3 max-w-2xl text-base leading-6 text-surface [overflow-wrap:anywhere]">{description}</p> : null}

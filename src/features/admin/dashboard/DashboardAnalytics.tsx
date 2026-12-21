@@ -53,11 +53,11 @@ export function DashboardAnalytics({ tenant, base, channels }: { tenant: string;
         </h2>
         <p className="mb-0 mt-1 text-sm text-muted">Atividade nas páginas e nos links do site público.</p>
       </div>
-      <span className="relative ml-auto inline-block shrink-0 self-start">
+      <span className="relative ml-auto inline-flex shrink-0 items-center self-start">
         <select aria-label="Período dos acessos" value={period} onChange={event => {
           const selected = analyticsPeriods.find(days => String(days) === event.target.value);
           if (selected !== undefined) setPeriod(selected);
-        }} className="h-11 max-w-full appearance-none rounded-xl border border-control-border bg-surface pl-3.5 pr-9 text-sm font-semibold text-ink transition-colors hover:border-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus">
+        }} className="h-10 max-w-full !appearance-none rounded-xl border border-control-border bg-surface bg-none py-0 pl-3.5 pr-9 text-sm font-semibold leading-none text-ink transition-colors hover:border-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus">
           {analyticsPeriods.map(days => <option key={days} value={days}>{days === 1 ? "Hoje" : `Últimos ${days} dias`}</option>)}
         </select>
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" size={16} aria-hidden="true" />

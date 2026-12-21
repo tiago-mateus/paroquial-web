@@ -6,12 +6,13 @@ import { DiscardChangesDialog, UnsavedChanges } from "./UnsavedChanges";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import { getTenantChurches } from "../../shared/api/churches";
 import { BRAZIL_STATES } from "../../shared/api/ibgeLocations";
 import { getTenant, type Tenant, type UpdateTenantRequest } from "../../shared/api/tenants";
 import { formatBrazilianPhone, isValidBrazilianPhone } from "../../shared/lib/phone";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "./AdminFormStyles";
-import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminFormSection, AdminPage, AdminPageContent, AdminSurface } from "./AdminPage";
+import { AdminSectionTabs } from "./AdminSectionTabs";
 import { AdminErrorState, AdminLoadingState } from "./AdminStates";
 
 const emptyForm: UpdateTenantRequest = {
@@ -41,6 +42,13 @@ export function AdminParishPage() {
     enabled: Boolean(tenantSlug),
     refetchOnWindowFocus: false,
   });
+  const churchesQuery = useQuery({
+    queryKey: ["churches", tenantSlug],
+    queryFn: () => getTenantChurches(tenantSlug),
+    enabled: Boolean(tenantSlug),
+    retry: false,
+  });
+  const hasMatriz = Boolean(churchesQuery.data?.some((church) => church.tipo === "matriz"));
 
   useEffect(() => {
     if (!query.isSuccess || (field !== "telefone" && field !== "endereco")) return;
@@ -86,10 +94,10 @@ export function AdminParishPage() {
   };
 
   const header = (
-    <AdminPageHeader
-      title="Dados e contato"
-      description="Edite os dados institucionais e os canais de contato exibidos aos fiéis."
-    />
+    <>
+      <AdminSectionTabs compact />
+      <h1 className="sr-only">Dados e contato</h1>
+    </>
   );
 
   if (query.isLoading) {
@@ -122,7 +130,42 @@ export function AdminParishPage() {
         <form ref={formRef} noValidate onChange={() => setSaved(false)} onSubmit={submit}>
           <fieldset disabled={mutation.isPending} className="m-0 min-w-0 border-0 p-0">
             <AdminSurface className="divide-y divide-line/60">
-              <AdminFormSection title="Dados institucionais" description="Identificação e localização exibidas aos fiéis">
+              <AdminFormSection title="Contato" description="Usado no botão Secretaria do site público">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className={labelClassName}>
+                    Telefone ou WhatsApp <span className="font-normal text-muted">(opcional)</span>
+                    <input
+                      name="telefone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="(00) 00000-0000"
+                      value={form.telefone ?? ""}
+                      onChange={(event) => setForm({ ...form, telefone: formatBrazilianPhone(event.target.value) })}
+                      aria-invalid={Boolean(phoneError)}
+                      aria-describedby={phoneError ? "parish-phone-error" : undefined}
+                      className={fieldClassName}
+                    />
+                    {phoneError ? <span id="parish-phone-error" className={fieldErrorClassName}>{phoneError}</span> : null}
+                  </label>
+                  <label className={labelClassName}>
+                    E-mail <span className="font-normal text-muted">(opcional)</span>
+                    <input
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="secretaria@suaparoquia.org.br"
+                      value={form.contato ?? ""}
+                      onChange={(event) => setForm({ ...form, contato: event.target.value })}
+                      aria-invalid={Boolean(emailError)}
+                      aria-describedby={emailError ? "parish-email-error" : undefined}
+                      className={fieldClassName}
+                    />
+                    {emailError ? <span id="parish-email-error" className={fieldErrorClassName}>{emailError}</span> : null}
+                  </label>
+                </div>
+              </AdminFormSection>
+              <AdminFormSection title="Identificação" description="Nome e localização exibidos aos fiéis">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={`${labelClassName} sm:col-span-2`}>
                     Nome oficial
@@ -135,15 +178,6 @@ export function AdminParishPage() {
                       className={fieldClassName}
                     />
                     {nameError ? <span id="parish-name-error" className={fieldErrorClassName}>{nameError}</span> : null}
-                  </label>
-                  <label className={`${labelClassName} sm:col-span-2`}>
-                    Endereço <span className="font-normal text-muted">(opcional)</span>
-                    <input
-                      name="endereco"
-                      value={form.endereco ?? ""}
-                      onChange={(event) => setForm({ ...form, endereco: event.target.value })}
-                      className={fieldClassName}
-                    />
                   </label>
                   <label className={labelClassName}>
                     Cidade <span className="font-normal text-muted">(opcional)</span>
@@ -169,39 +203,32 @@ export function AdminParishPage() {
                       ))}
                     </select>
                   </label>
-                </div>
-              </AdminFormSection>
-              <AdminFormSection title="Contato" description="Canais usados na página pública e no botão Secretaria">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={labelClassName}>
-                    Telefone ou WhatsApp <span className="font-normal text-muted">(opcional)</span>
-                    <input
-                      name="telefone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={form.telefone ?? ""}
-                      onChange={(event) => setForm({ ...form, telefone: formatBrazilianPhone(event.target.value) })}
-                      aria-invalid={Boolean(phoneError)}
-                      aria-describedby={phoneError ? "parish-phone-error" : undefined}
-                      className={fieldClassName}
-                    />
-                    {phoneError ? <span id="parish-phone-error" className={fieldErrorClassName}>{phoneError}</span> : null}
-                  </label>
-                  <label className={labelClassName}>
-                    E-mail <span className="font-normal text-muted">(opcional)</span>
-                    <input
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      value={form.contato ?? ""}
-                      onChange={(event) => setForm({ ...form, contato: event.target.value })}
-                      aria-invalid={Boolean(emailError)}
-                      aria-describedby={emailError ? "parish-email-error" : undefined}
-                      className={fieldClassName}
-                    />
-                    {emailError ? <span id="parish-email-error" className={fieldErrorClassName}>{emailError}</span> : null}
-                  </label>
+                  {hasMatriz ? (
+                    <details className="sm:col-span-2 text-sm text-muted">
+                      <summary className="min-h-11 cursor-pointer py-2 font-semibold text-ink">
+                        Detalhes opcionais <span className="font-normal text-muted">(endereço da secretaria)</span>
+                      </summary>
+                      <label className={`${labelClassName} pb-1 pt-2`}>
+                        Endereço <span className="font-normal text-muted">(opcional)</span>
+                        <input
+                          name="endereco"
+                          value={form.endereco ?? ""}
+                          onChange={(event) => setForm({ ...form, endereco: event.target.value })}
+                          className={fieldClassName}
+                        />
+                      </label>
+                    </details>
+                  ) : (
+                    <label className={`${labelClassName} sm:col-span-2`}>
+                      Endereço <span className="font-normal text-muted">(opcional)</span>
+                      <input
+                        name="endereco"
+                        value={form.endereco ?? ""}
+                        onChange={(event) => setForm({ ...form, endereco: event.target.value })}
+                        className={fieldClassName}
+                      />
+                    </label>
+                  )}
                 </div>
               </AdminFormSection>
               <AdminSaveBar

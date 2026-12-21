@@ -279,8 +279,9 @@ describe("AdminCalendarPage", () => {
     // 05/08/2026 é quarta-feira: já vem marcada.
     expect(screen.getByRole("checkbox", { name: "quarta-feira" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "sexta-feira" }));
+    fireEvent.click(screen.getByRole("button", { name: "Escolher data" }));
     fireEvent.change(screen.getByLabelText("Repetir até"), { target: { value: "2026-08-31" } });
-    expect(screen.getByTestId("recurrence-summary")).toHaveTextContent("Repete às quartas e sextas às 18:00, até 31/08/2026 (8 ocorrências).");
+    expect(screen.getByTestId("recurrence-summary")).toHaveTextContent("8 ocorrências · às quartas e sextas às 18:00 até 31/08/2026.");
 
     fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
     await waitFor(() => expect(body).toBeDefined());
@@ -293,6 +294,7 @@ describe("AdminCalendarPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Semanal" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "quarta-feira" }));
+    fireEvent.click(screen.getByRole("button", { name: "Escolher data" }));
     fireEvent.change(screen.getByLabelText("Repetir até"), { target: { value: "2026-08-31" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar evento" }));
     expect(await screen.findByText("Escolha pelo menos um dia.")).toBeInTheDocument();

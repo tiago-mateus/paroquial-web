@@ -365,7 +365,7 @@ describe("áreas administrativas públicas", () => {
     expect(screen.getByRole("button", { name: "Cadastrar capela" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Retomar marcação no mapa" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar local" }));
-    expect(screen.getByText("Local marcado no mapa")).toBeInTheDocument();
+    expect(screen.getByText("Local marcado · ajuste o pino se precisar")).toBeInTheDocument();
     expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Praça José Bonifácio, 100 - Centro, Campinas - SP");
 
     expect(screen.getByRole("button", { name: "Cadastrar capela" })).toBeEnabled();
@@ -390,7 +390,7 @@ describe("áreas administrativas públicas", () => {
 
     expect(screen.queryByRole("dialog", { name: "Marcar local da capela" })).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Nova capela" })).toBeInTheDocument();
-    expect(screen.getByText("Local marcado no mapa")).toBeInTheDocument();
+    expect(screen.getByText("Local marcado · ajuste o pino se precisar")).toBeInTheDocument();
     expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Rua das Flores, 10, Campinas - SP");
     await waitFor(() => expect(screen.getByLabelText("Endereço exibido no site")).toHaveFocus());
   });

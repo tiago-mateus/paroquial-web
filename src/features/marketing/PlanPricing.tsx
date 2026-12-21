@@ -106,7 +106,9 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
               ? freeAvailable
                 ? "/assinar/gratuito"
                 : commercialRequestPath("free", "monthly")
-              : commercialRequestPath(plan.id, cycle);
+              : freeAvailable
+                ? `/assinar/gratuito?plano=${plan.id}&ciclo=${cycle}`
+                : commercialRequestPath(plan.id, cycle);
 
             const ctaLabel = isFree
               ? freeAvailable

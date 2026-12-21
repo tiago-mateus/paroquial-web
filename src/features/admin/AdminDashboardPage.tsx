@@ -75,6 +75,7 @@ export function AdminDashboardPage() {
       ? `${todayCount} ${todayCount === 1 ? 'atividade' : 'atividades'} na agenda de hoje${urgent ? ' · 1 precisa de atenção' : '.'}`
       : 'Nenhuma atividade programada para hoje.';
 
+  const isEmptySetup = !loadingOverview && !featuredEvent && (churches.data?.length ?? 0) === 0;
   return (
     <AdminPage>
       <AdminPageContent width="wide" className="gap-5 pt-4 md:gap-6 md:pt-6">
@@ -86,7 +87,11 @@ export function AdminDashboardPage() {
             aria-hidden="true"
             className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-primary/35 blur-3xl"
           />
-          <div className="relative grid min-w-0 items-end gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(18.5rem,1fr)] lg:gap-10">
+          <div
+            className={`relative grid min-w-0 items-end gap-5 ${
+              isEmptySetup ? '' : 'lg:grid-cols-[minmax(0,1.4fr)_minmax(18.5rem,1fr)] lg:gap-10'
+            }`}
+          >
             <div className="min-w-0">
               <p className="m-0 text-xs font-semibold uppercase tracking-[0.08em] text-white/65 first-letter:uppercase">
                 {todayLabel}
@@ -128,56 +133,58 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="min-w-0 rounded-2xl bg-white/[0.08] p-4 backdrop-blur-[2px] sm:p-5">
-              {loadingOverview ? (
-                <div className="space-y-2.5 motion-safe:animate-pulse" aria-hidden="true">
-                  <span className="block h-3.5 w-28 rounded bg-white/15" />
-                  <span className="block h-7 w-2/3 rounded bg-white/20" />
-                  <span className="block h-4 w-1/2 rounded bg-white/15" />
-                </div>
-              ) : featuredEvent ? (
-                <Link
-                  to={dashboardEventHref(base, featuredEvent)}
-                  className="group block touch-manipulation rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
-                      {featuredEvent.state === 'now'
-                        ? 'Acontecendo agora'
-                        : featuredEvent.dayKey === todayKey
-                          ? 'Próxima celebração'
-                          : 'Próximo compromisso'}
-                    </span>
-                    <span className="inline-flex min-h-6 shrink-0 items-center rounded-md bg-accent px-2 text-xs font-bold tabular-nums text-accent-ink">
-                      {featuredEvent.dayKey === todayKey
-                        ? featuredEvent.allDay ? 'Hoje' : `Hoje · ${featuredEvent.startLabel}`
-                        : `${formatWallDate(featuredEvent.startMs, { day: 'numeric', month: 'short' }).replace('.', '')} · ${featuredEvent.allDay ? 'Dia todo' : featuredEvent.startLabel}`}
-                    </span>
+            {!isEmptySetup ? (
+              <div className="min-w-0 rounded-2xl bg-white/[0.08] p-4 backdrop-blur-[2px] sm:p-5">
+                {loadingOverview ? (
+                  <div className="space-y-2.5 motion-safe:animate-pulse" aria-hidden="true">
+                    <span className="block h-3.5 w-28 rounded bg-white/15" />
+                    <span className="block h-7 w-2/3 rounded bg-white/20" />
+                    <span className="block h-4 w-1/2 rounded bg-white/15" />
                   </div>
-                  <p className="m-0 mt-2.5 font-display text-xl font-medium leading-snug text-white group-hover:underline [overflow-wrap:anywhere] sm:text-2xl">
-                    {featuredEvent.event.title?.trim() || 'Sem título'}
-                  </p>
-                  <p className="m-0 mt-1 flex items-center gap-1.5 text-sm text-white/75">
-                    <MapPin size={14} aria-hidden="true" className="shrink-0 text-white/60" />
-                    <span className="min-w-0 truncate">{featuredEvent.event.location?.trim() || 'Local a definir'}</span>
-                  </p>
-                  {featuredEvent.dayKey === todayKey ? (
-                    <p className="m-0 mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-xs font-medium text-white/75 tabular-nums">
-                      <Clock size={13} aria-hidden="true" className="shrink-0 text-accent" />
-                      {formatStartsIn(featuredEvent, wallNowMs)}
+                ) : featuredEvent ? (
+                  <Link
+                    to={dashboardEventHref(base, featuredEvent)}
+                    className="group block touch-manipulation rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
+                        {featuredEvent.state === 'now'
+                          ? 'Acontecendo agora'
+                          : featuredEvent.dayKey === todayKey
+                            ? 'Próxima celebração'
+                            : 'Próximo compromisso'}
+                      </span>
+                      <span className="inline-flex min-h-6 shrink-0 items-center rounded-md bg-accent px-2 text-xs font-bold tabular-nums text-accent-ink">
+                        {featuredEvent.dayKey === todayKey
+                          ? featuredEvent.allDay ? 'Hoje' : `Hoje · ${featuredEvent.startLabel}`
+                          : `${formatWallDate(featuredEvent.startMs, { day: 'numeric', month: 'short' }).replace('.', '')} · ${featuredEvent.allDay ? 'Dia todo' : featuredEvent.startLabel}`}
+                      </span>
+                    </div>
+                    <p className="m-0 mt-2.5 font-display text-xl font-medium leading-snug text-white group-hover:underline [overflow-wrap:anywhere] sm:text-2xl">
+                      {featuredEvent.event.title?.trim() || 'Sem título'}
                     </p>
-                  ) : null}
-                </Link>
-              ) : (
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/65">
-                    Próxima celebração
-                  </span>
-                  <p className="m-0 mt-2 font-display text-xl font-medium text-white">Agenda livre</p>
-                  <p className="m-0 mt-1 text-sm text-white/70">Adicione uma missa ou evento para os fiéis consultarem.</p>
-                </div>
-              )}
-            </div>
+                    <p className="m-0 mt-1 flex items-center gap-1.5 text-sm text-white/75">
+                      <MapPin size={14} aria-hidden="true" className="shrink-0 text-white/60" />
+                      <span className="min-w-0 truncate">{featuredEvent.event.location?.trim() || 'Local a definir'}</span>
+                    </p>
+                    {featuredEvent.dayKey === todayKey ? (
+                      <p className="m-0 mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-xs font-medium text-white/75 tabular-nums">
+                        <Clock size={13} aria-hidden="true" className="shrink-0 text-accent" />
+                        {formatStartsIn(featuredEvent, wallNowMs)}
+                      </p>
+                    ) : null}
+                  </Link>
+                ) : (
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/65">
+                      Próxima celebração
+                    </span>
+                    <p className="m-0 mt-2 font-display text-xl font-medium text-white">Agenda livre</p>
+                    <p className="m-0 mt-1 text-sm text-white/70">Adicione uma missa ou evento para os fiéis consultarem.</p>
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
         </section>
 
@@ -231,7 +238,7 @@ export function AdminDashboardPage() {
                   base={base}
                 />
                 {!highlightsBlocked ? <DashboardCommunication base={base} banners={data.banners} /> : null}
-                <DashboardSummary base={base} data={data} />
+                {commercial.data?.plan !== 'free' ? <DashboardSummary base={base} data={data} /> : null}
               </aside>
             </div>
           </>

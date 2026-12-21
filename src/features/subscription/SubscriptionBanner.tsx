@@ -20,11 +20,11 @@ export function SubscriptionBanner() {
   if (!data || pathname === href) return null;
 
   const notice = data.status === "past_due"
-    ? { urgent: true, text: "O último pagamento não foi aprovado. Regularize para manter o site no ar.", action: "Regularizar" }
+    ? { urgent: true, text: data.gracePeriodEndsAt ? `Pagamento pendente. Regularize até ${formatDate(data.gracePeriodEndsAt)} para manter os recursos do plano.` : "O último pagamento não foi aprovado. Regularize para manter o plano ativo.", action: "Regularizar" }
     : data.status === "canceled"
       ? { urgent: true, text: "A assinatura foi encerrada.", action: "Ver assinatura" }
       : data.cancelAtPeriodEnd
-        ? { urgent: false, text: `A assinatura termina em ${formatDate(data.currentPeriodEnd)}.`, action: "Manter assinatura" }
+        ? { urgent: false, text: data.currentPeriodEnd ? `A assinatura termina em ${formatDate(data.currentPeriodEnd)}.` : "Cancelamento agendado.", action: "Manter assinatura" }
         : null;
   if (!notice) return null;
 

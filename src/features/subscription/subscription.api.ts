@@ -10,7 +10,7 @@ export const parishSchema = z.object({
   slug: z.string().min(3, "Use pelo menos 3 caracteres no endereço.").max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use letras minúsculas, números e hífens."),
 });
 export type ParishDraft = z.infer<typeof parishSchema>;
-export const priceSchema = z.object({ amount: z.number().int().positive(), currency: z.literal("BRL"), interval: z.literal("month"), version: z.string().min(1) });
+export const priceSchema = z.object({ amount: z.number().int().positive(), currency: z.literal("BRL"), interval: z.enum(["month", "year"]), version: z.string().min(1) });
 export const registrationInputSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome."),
   email: z.string().trim().email("Informe um e-mail válido."),
@@ -29,10 +29,13 @@ export const onboardingSchema = z.object({
 export type Onboarding = z.infer<typeof onboardingSchema>;
 export const subscriptionSchema = z.object({
   planId: planIdSchema,
+  cycle: z.enum(["monthly", "annual"]).optional(),
   price: priceSchema,
-  status: z.enum(["active", "past_due", "canceled"]),
-  currentPeriodEnd: z.string().datetime(),
+  status: z.enum(["pending", "active", "past_due", "canceled"]),
+  currentPeriodEnd: z.string().datetime().nullable(),
+  gracePeriodEndsAt: z.string().datetime().nullable().optional(),
   cancelAtPeriodEnd: z.boolean(),
+  lastInvoiceUrl: z.string().url().nullable().optional(),
   canManage: z.boolean(),
   demo: z.boolean().optional(),
 });
@@ -60,7 +63,14 @@ export function paymentDestination(url: string) {
   const destination = new URL(url, window.location.origin);
   const demo = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS === "true";
   if (demo && destination.origin === window.location.origin && destination.pathname === "/__demo/pagamento") return destination.href;
-  if (destination.protocol !== "https:" || destination.username || destination.password || !["checkout.stripe.com", "billing.stripe.com"].includes(destination.hostname)) {
+  const allowedHosts = [
+    "checkout.stripe.com",
+    "billing.stripe.com",
+    "www.asaas.com",
+    "asaas.com",
+    "sandbox.asaas.com",
+  ];
+  if (destination.protocol !== "https:" || destination.username || destination.password || !allowedHosts.includes(destination.hostname)) {
     throw new Error("Destino de pagamento inválido.");
   }
   return destination.href;
@@ -69,7 +79,16 @@ export async function createCheckout(quoteVersion: string) {
   const result = await apiFetch<unknown>("/api/v1/onboarding/checkout", { method: "POST", body: json({ quoteVersion }) });
   return paymentDestination(z.object({ url: z.string() }).parse(result).url);
 }
-export const getSubscription = (slug: string) => apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription`).then(subscriptionSchema.parse);
+export const getSubscription = (slug: string) => apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription`).then((data) => (data ? subscriptionSchema.parse(data) : null));
+export const createSubscriptionCheckout = async (
+  slug: string,
+  input: { planId: z.infer<typeof planIdSchema>; cycle: "monthly" | "annual"; cpfCnpj: string; phone?: string },
+) => {
+  const result = await apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription/checkout`, { method: "POST", body: json(input) });
+  const parsed = z.object({ subscriptionId: z.string(), status: z.enum(["pending", "active", "past_due", "canceled"]), invoiceUrl: z.string().nullable() }).parse(result);
+  return { ...parsed, invoiceUrl: parsed.invoiceUrl ? paymentDestination(parsed.invoiceUrl) : null };
+};
+export const cancelSubscription = (slug: string) => apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription/cancel`, { method: "POST" }).then(subscriptionSchema.parse);
 export async function createBillingPortal(slug: string) {
   const result = await apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription/portal`, { method: "POST" });
   return paymentDestination(z.object({ url: z.string() }).parse(result).url);

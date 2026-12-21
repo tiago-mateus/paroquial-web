@@ -88,7 +88,9 @@ describe("Destino do pagamento", () => {
   it("aceita apenas hosts HTTPS exatos da integração de pagamento", () => {
     vi.stubEnv("DEV", false);
     expect(paymentDestination("https://checkout.stripe.com/c/pay/test")).toBe("https://checkout.stripe.com/c/pay/test");
-    for (const value of ["javascript:alert(1)", "https://checkout.stripe.com.evil.test/pay", "http://checkout.stripe.com/pay", "https://evil.test/pay", "https://user:pass@checkout.stripe.com/pay", "/__demo/pagamento"]) {
+    expect(paymentDestination("https://www.asaas.com/i/test123")).toBe("https://www.asaas.com/i/test123");
+    expect(paymentDestination("https://sandbox.asaas.com/i/test123")).toBe("https://sandbox.asaas.com/i/test123");
+    for (const value of ["javascript:alert(1)", "https://checkout.stripe.com.evil.test/pay", "https://asaas.com.evil.test/i/1", "http://checkout.stripe.com/pay", "https://evil.test/pay", "https://user:pass@checkout.stripe.com/pay", "/__demo/pagamento"]) {
       expect(() => paymentDestination(value)).toThrow();
     }
   });

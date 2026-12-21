@@ -142,7 +142,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
           </div>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          <button ref={openButtonRef} type="button" onClick={() => setExpanded(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-primary">
+          <button ref={openButtonRef} type="button" onClick={() => setExpanded(true)} className={classNames("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-primary", registration && hasLocation && "w-full")}>
             <MapPin size={16} aria-hidden="true" />{openLabel}
           </button>
           {(!registration || !hasLocation) && <button type="button" onClick={locateMe} disabled={gpsStatus === "loading"} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-65">
@@ -167,11 +167,11 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
 
       {selectionError ? <p role="alert" className="col-span-full mb-0 mt-2 text-sm text-danger">{selectionError}</p> : null}
 
-      {hasLocation ? <p role="status" className={classNames("mb-0 flex items-start gap-2 text-sm font-semibold text-success", registration ? "mt-1" : "mt-3")}><CheckCircle2 size={17} aria-hidden="true" />Local marcado no mapa</p> : null}
+      {hasLocation ? <p role="status" className={classNames("mb-0 flex items-center gap-2 text-sm font-semibold text-success", registration ? "mt-1" : "mt-3")}><CheckCircle2 size={17} className="shrink-0" aria-hidden="true" /><span>{registration ? "Local marcado · ajuste o pino se precisar" : "Local marcado no mapa"}</span></p> : null}
 
       <div hidden={!hasLocation && !address.trim()}>
       <label className={`${labelClassName} mt-4`}>Endereço exibido no site
-        {registration ? <textarea ref={publicAddressRef} rows={2} value={address} onChange={(event) => { setAutoFilled(false); onAddressChange(event.target.value.replace(/[\r\n]+/g, " ")); }} placeholder="Rua, número, bairro e cidade" autoComplete="street-address" className={`${fieldClassName} resize-y py-2`} />
+        {registration ? <textarea ref={publicAddressRef} rows={2} value={address} onChange={(event) => { setAutoFilled(false); onAddressChange(event.target.value.replace(/[\r\n]+/g, " ")); }} placeholder="Rua, número, bairro e cidade" autoComplete="street-address" className={`${fieldClassName} resize-none py-2`} />
           : <input value={address} onChange={(event) => { setAutoFilled(false); onAddressChange(event.target.value); }} placeholder="Rua, número, bairro e cidade" autoComplete="street-address" className={fieldClassName} />}
       </label>
       {suggestion?.status === "loading" ? (
@@ -184,9 +184,9 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
             <button type="button" onClick={() => setSuggestion(null)} aria-label="Manter endereço atual" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted hover:bg-selection"><X size={16} aria-hidden="true" /></button>
           </span>
         </div>
-      ) : (
-        <p className="mb-0 mt-1.5 text-sm leading-5 text-muted">{autoFilled ? "Preenchido automaticamente. Confira o número e o bairro." : "É o texto que os fiéis veem. O pino indica o ponto exato."}</p>
-      )}
+      ) : autoFilled ? (
+        <p className="mb-0 mt-1.5 text-sm leading-5 text-muted">Preenchido automaticamente. Confira o número e o bairro.</p>
+      ) : null}
       </div>
     </section>
   );

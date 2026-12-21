@@ -68,7 +68,7 @@ const routes = [
     children: [
       { index: true, element: <AdminDashboardPage /> },
       { path: "boas-vindas", element: launchMode ? <Navigate to=".." replace /> : <WelcomePage /> },
-      { path: "assinatura", element: launchMode ? <Navigate to=".." replace /> : <SubscriptionPage /> },
+      { path: "assinatura", element: launchMode && !freemiumEnabled ? <Navigate to=".." replace /> : <SubscriptionPage /> },
       { path: "calendario", element: <AdminCalendarPage /> },
       { path: "igrejas", element: <AdminLegacyRedirect path="paroquia/igrejas" /> },
       { path: "paroquia/igrejas", element: <AdminChurchesPage /> },

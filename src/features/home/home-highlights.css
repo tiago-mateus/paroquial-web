@@ -8,7 +8,8 @@
 }
 
 .home-highlight-shortcuts__pair .home-prayer-card {
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-line));
   touch-action: manipulation;
 }
 
@@ -25,24 +26,19 @@
 @container (width < 560px) {
   .home-highlight-shortcuts__pair {
     grid-template-columns: minmax(0, 1fr);
-    overflow: hidden;
-    border: 1px solid var(--color-line);
-    border-radius: 14px;
-    background: var(--color-surface);
+    gap: 10px;
   }
 
   .home-highlight-shortcuts__pair .daily-liturgy,
   .home-highlight-shortcuts__pair .home-prayer-card {
-    border: 0;
-    border-radius: 0;
-    padding: 10px 14px;
+    border-radius: 14px;
+    padding: 12px 14px;
   }
 
   .home-highlight-shortcuts__pair .home-prayer-card {
-    min-height: 54px;
+    min-height: 56px;
     grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: 10px;
-    border-top: 1px solid var(--color-line);
   }
 
   .home-highlight-shortcuts__pair .home-prayer-card__icon {

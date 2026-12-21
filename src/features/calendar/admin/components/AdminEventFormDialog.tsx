@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { type FormEvent, type MouseEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useParams } from "react-router-dom";
 import type { PublicChurch } from "../../../../shared/api/churches";
 import type { CalendarEvent, CreateEventRequest, EventType, RepeatOption } from "../../../../shared/api/events";
 import { IconButton } from "../../../../shared/components/IconButton";
@@ -22,6 +24,7 @@ import { classNames } from "../../../../shared/lib/classNames";
 import { buttonClasses } from "../../../../shared/styles/controls";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "../../../admin/AdminFormStyles";
 import { AdminNotice } from "../../../admin/AdminNotice";
+import { useCommercialStatus } from "../../../admin/dashboard/useCommercialStatus";
 import { DiscardChangesDialog, UnsavedChanges } from "../../../admin/UnsavedChanges";
 
 type Values = {
@@ -66,6 +69,28 @@ const durationPresets = [
   { label: "1h30", minutes: 90 },
   { label: "Sem término", minutes: null },
 ] as const;
+
+type RepeatEndMode = "never" | "1m" | "3m" | "year_end" | "custom";
+
+function addMonthsIso(dateIso: string, months: number) {
+  const date = new Date(`${dateIso}T12:00:00`);
+  const targetDay = date.getDate();
+  date.setMonth(date.getMonth() + months);
+  if (date.getDate() !== targetDay) date.setDate(0);
+  return dateValue(date);
+}
+
+function yearEndIso(dateIso: string) {
+  return `${dateIso.slice(0, 4)}-12-31`;
+}
+
+function resolveRepeatEndPreset(mode: RepeatEndMode, startIso: string): string {
+  if (mode === "never") return "";
+  if (mode === "1m") return addMonthsIso(startIso, 1);
+  if (mode === "3m") return addMonthsIso(startIso, 3);
+  if (mode === "year_end") return yearEndIso(startIso);
+  return "";
+}
 
 const weekdayOptions: Array<{ value: number; short: string; long: string; plural: string }> = [
   { value: 1, short: "Seg", long: "segunda-feira", plural: "segundas" },
@@ -151,7 +176,7 @@ function validateStepOneFields(values: Values): FieldErrors {
   return next;
 }
 
-function validateStepTwoFields(values: Values): FieldErrors {
+function validateStepTwoFields(values: Values, repeatEndMode: RepeatEndMode = "never"): FieldErrors {
   const next: FieldErrors = {};
   if (values.locationChoice === "__other" && !values.location.trim()) {
     next.location = "Informe o local.";
@@ -159,8 +184,12 @@ function validateStepTwoFields(values: Values): FieldErrors {
   if (values.repeat === "weekly" && values.repeatWeekdays.length === 0) {
     next.repeatWeekdays = "Escolha pelo menos um dia.";
   }
-  if (values.repeat !== "none" && (!values.repeatUntil || values.repeatUntil < values.date)) {
-    next.repeatUntil = "Escolha uma data igual ou posterior ao evento.";
+  if (values.repeat !== "none") {
+    if (repeatEndMode === "custom" && !values.repeatUntil) {
+      next.repeatUntil = "Escolha a data de término.";
+    } else if (values.repeatUntil && values.repeatUntil < values.date) {
+      next.repeatUntil = "Escolha uma data igual ou posterior ao evento.";
+    }
   }
   return next;
 }
@@ -184,6 +213,10 @@ export function AdminEventFormDialog({
   onSubmit: (input: CreateEventRequest) => Promise<void>;
   onDelete: () => void;
 }) {
+  const { tenantSlug = "" } = useParams();
+  const commercial = useCommercialStatus(tenantSlug);
+  const eventsLimit = commercial.data?.limits.events;
+  const requiresEndDate = eventsLimit !== null && eventsLimit !== undefined;
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -205,6 +238,9 @@ export function AdminEventFormDialog({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [createStep, setCreateStep] = useState<"details" | "schedule">("details");
+  const [repeatEndMode, setRepeatEndMode] = useState<RepeatEndMode>(() =>
+    initialValues.repeatUntil ? "custom" : "never",
+  );
 
   const isDirty = useMemo(() => !areValuesEqual(values, initialValues), [values, initialValues]);
   requestCloseRef.current = () => {
@@ -229,6 +265,7 @@ export function AdminEventFormDialog({
       previousStartRef.current = nextInitial.startTime;
       setDetailsOpen(Boolean(nextInitial.description));
       setCreateStep("details");
+      setRepeatEndMode(nextInitial.repeatUntil ? "custom" : "never");
     } else {
       setInitialValues(nextInitial);
       if (!locationTouched) {
@@ -342,7 +379,7 @@ export function AdminEventFormDialog({
   }
 
   async function submitForm() {
-    const allErrors = { ...validateStepOneFields(values), ...validateStepTwoFields(values) };
+    const allErrors = { ...validateStepOneFields(values), ...validateStepTwoFields(values, repeatEndMode) };
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors);
       if (allErrors.title || allErrors.date || allErrors.startTime || allErrors.endTime) {
@@ -437,7 +474,7 @@ export function AdminEventFormDialog({
   const currentDurationMinutes =
     values.startTime && values.endTime ? minutesOf(values.endTime) - minutesOf(values.startTime) : null;
   const durationLabel = formatDuration(values.startTime, values.endTime);
-  const recurrenceSummary = describeRecurrence(values);
+  const recurrenceSummary = describeRecurrence(values, currentTypeOption.label);
   const generalError = error
     ? hasMappedFieldErrors(error)
       ? "Revise os campos indicados e tente novamente."
@@ -475,12 +512,14 @@ export function AdminEventFormDialog({
                   ? "Duplicar evento"
                   : "Novo evento"}
             </h2>
-            <p className="m-0 mt-0.5 text-sm text-muted tabular-nums">
-              {formatDateLabel(values.date)}
-              {values.startTime
-                ? ` · ${values.startTime}${values.endTime && values.endTime > values.startTime ? ` às ${values.endTime}` : ""}`
-                : ""}
-            </p>
+            {!(isGuidedCreate && createStep === "schedule") ? (
+              <p className="m-0 mt-0.5 text-sm text-muted tabular-nums">
+                {formatDateLabel(values.date)}
+                {values.startTime
+                  ? ` · ${values.startTime}${values.endTime && values.endTime > values.startTime ? ` às ${values.endTime}` : ""}`
+                  : ""}
+              </p>
+            ) : null}
           </div>
           <IconButton
             ref={closeButtonRef}
@@ -752,7 +791,20 @@ export function AdminEventFormDialog({
                           name="event-repeat"
                           value={value}
                           checked={repeat === value}
-                          onChange={() => setValues((current) => ({ ...current, repeat: value }))}
+                          onChange={() =>
+                            setValues((current) => {
+                              if (value === "none") return { ...current, repeat: value };
+                              if (requiresEndDate && (!current.repeatUntil || repeatEndMode === "never")) {
+                                setRepeatEndMode("3m");
+                                return {
+                                  ...current,
+                                  repeat: value,
+                                  repeatUntil: resolveRepeatEndPreset("3m", current.date),
+                                };
+                              }
+                              return { ...current, repeat: value };
+                            })
+                          }
                           className="sr-only"
                         />
                         {label}
@@ -808,25 +860,75 @@ export function AdminEventFormDialog({
                   ) : null}
 
                   {repeat !== "none" ? (
-                    <label className={labelClass}>
-                      <span id="event-repeat-label">Repetir até</span>
-                      <input
-                        type="date"
-                        min={values.date}
-                        value={values.repeatUntil}
-                        onChange={(event) => {
-                          setValues((current) => ({ ...current, repeatUntil: event.target.value }));
-                          clearError("repeatUntil");
-                        }}
-                        aria-labelledby="event-repeat-label"
-                        aria-invalid={Boolean(errors.repeatUntil)}
-                        aria-describedby={errors.repeatUntil ? "event-repeat-error" : undefined}
-                        className={`${fieldClass} tabular-nums`}
-                      />
-                      {errors.repeatUntil ? (
-                        <FieldError id="event-repeat-error">{errors.repeatUntil}</FieldError>
+                    <div className="grid gap-2.5">
+                      <p className="m-0 text-sm font-semibold text-ink">Quando termina?</p>
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Término da repetição">
+                        {(
+                          [
+                            ...(!requiresEndDate ? ([["never", "Sem data de fim"]] as const) : []),
+                            ["1m", "1 mês"],
+                            ["3m", "3 meses"],
+                            ["year_end", "Fim do ano"],
+                            ["custom", "Escolher data"],
+                          ] as const
+                        ).map(([mode, label]) => {
+                          const active = repeatEndMode === mode;
+                          return (
+                            <button
+                              key={mode}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setRepeatEndMode(mode);
+                                clearError("repeatUntil");
+                                if (mode !== "custom") {
+                                  setValues((current) => ({
+                                    ...current,
+                                    repeatUntil: resolveRepeatEndPreset(mode, current.date),
+                                  }));
+                                }
+                              }}
+                              className={classNames(
+                                "min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none",
+                                active
+                                  ? "border-primary bg-selection text-primary"
+                                  : "border-line bg-surface text-ink hover:bg-selection/45",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {requiresEndDate ? (
+                        <p className="m-0 text-xs text-muted">
+                          No plano Gratuito, repita por até 1 ano.
+                        </p>
                       ) : null}
-                    </label>
+
+                      {repeatEndMode === "custom" ? (
+                        <label className={labelClass}>
+                          <span id="event-repeat-label">Repetir até</span>
+                          <input
+                            type="date"
+                            min={values.date}
+                            value={values.repeatUntil}
+                            onChange={(event) => {
+                              setValues((current) => ({ ...current, repeatUntil: event.target.value }));
+                              clearError("repeatUntil");
+                            }}
+                            aria-labelledby="event-repeat-label"
+                            aria-invalid={Boolean(errors.repeatUntil)}
+                            aria-describedby={errors.repeatUntil ? "event-repeat-error" : undefined}
+                            className={`${fieldClass} tabular-nums`}
+                          />
+                          {errors.repeatUntil ? (
+                            <FieldError id="event-repeat-error">{errors.repeatUntil}</FieldError>
+                          ) : null}
+                        </label>
+                      ) : null}
+                    </div>
                   ) : null}
 
                   {recurrenceSummary ? (
@@ -835,9 +937,6 @@ export function AdminEventFormDialog({
                       aria-live="polite"
                       data-testid="recurrence-summary"
                     >
-                      <span className="block font-semibold text-primary">
-                        Início da série: {formatShortDate(values.date)}
-                      </span>
                       {recurrenceSummary}
                     </p>
                   ) : null}
@@ -921,15 +1020,17 @@ export function AdminEventFormDialog({
                 Voltar
               </button>
             ) : null}
-            <button
-              key="step-cancel"
-              type="button"
-              onClick={() => requestCloseRef.current()}
-              disabled={pending}
-              className={`${buttonClasses.secondary.md} ${isGuidedCreate && createStep === "schedule" ? "hidden sm:inline-flex" : ""} md:ml-auto`}
-            >
-              Cancelar
-            </button>
+            {!(isGuidedCreate && createStep === "schedule") ? (
+              <button
+                key="step-cancel"
+                type="button"
+                onClick={() => requestCloseRef.current()}
+                disabled={pending}
+                className={`${buttonClasses.secondary.md} md:ml-auto`}
+              >
+                Cancelar
+              </button>
+            ) : null}
             {isGuidedCreate && createStep === "details" ? (
               <button
                 key="step-continue"
@@ -1073,9 +1174,9 @@ function SelectSheet({
         <ChevronDown size={16} aria-hidden="true" className="flex-none text-muted" />
       </button>
 
-      {open ? (
+      {open ? createPortal(
         <div
-          className="fixed inset-0 z-[85] flex items-end justify-center bg-ink/35 backdrop-blur-[2px] md:items-center md:p-5"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/35 backdrop-blur-[2px] md:items-center md:p-5"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
         >
           <section
@@ -1152,7 +1253,8 @@ function SelectSheet({
               })}
             </ul>
           </section>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
@@ -1195,27 +1297,31 @@ function formatDuration(start?: string, end?: string) {
   return `Duração: ${label}`;
 }
 
-function describeRecurrence(values: Pick<Values, "repeat" | "date" | "startTime" | "repeatUntil" | "repeatWeekdays">) {
+function describeRecurrence(
+  values: Pick<Values, "repeat" | "date" | "startTime" | "repeatUntil" | "repeatWeekdays">,
+  categoryLabel = "Evento",
+) {
   if (values.repeat === "none" || !values.date) return "";
   const until = values.repeatUntil && values.repeatUntil >= values.date ? values.repeatUntil : "";
   const time = values.startTime ? ` às ${values.startTime}` : "";
   const day = new Date(`${values.date}T12:00:00`).getDate();
-  let rule: string;
+  let schedule: string;
   if (values.repeat === "weekly") {
     const selected = weekdayOptions.filter((option) => values.repeatWeekdays?.includes(option.value));
     if (!selected.length) return "";
-    rule =
-      selected.length === 7
-        ? `Repete todos os dias${time}`
-        : `Repete às ${new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(selected.map((option) => option.plural))}${time}`;
+    const list = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(selected.map((option) => option.plural));
+    const isMasculine = selected[0].value === 0 || selected[0].value === 6;
+    const preposition = isMasculine ? "aos" : "às";
+    schedule = selected.length === 7 ? `todos os dias${time}` : `${preposition} ${list}${time}`;
   } else {
-    rule = `Repete todo dia ${day} de cada mês${time}`;
+    schedule = `todo dia ${day} de cada mês${time}`;
   }
-  if (!until) return `${rule}. Escolha até quando repetir.`;
+  if (!until) return `Repete ${schedule} · sem data de fim.`;
   const count = countOccurrences(values.repeat, values.date, until, values.repeatWeekdays ?? []);
-  const countLabel = count === 1 ? "1 ocorrência" : `${count} ocorrências`;
+  const noun = categoryLabel.toLocaleLowerCase("pt-BR");
+  const countLabel = count === 1 ? `1 ${noun}` : `${count} ocorrências`;
   const shortMonthsHint = values.repeat === "monthly" && day > 28 ? " Meses sem esse dia ficam sem o evento." : "";
-  return `${rule}, até ${formatShortDate(until)} (${countLabel}).${shortMonthsHint}`;
+  return `${countLabel} · ${schedule} até ${formatShortDate(until)}.${shortMonthsHint}`;
 }
 
 function countOccurrences(repeat: RepeatOption, start: string, until: string, weekdays: number[]) {

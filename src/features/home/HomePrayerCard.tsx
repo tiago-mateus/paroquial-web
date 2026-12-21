@@ -22,7 +22,7 @@ export function HomePrayerCard({ href }: { href: string }) {
       </span>
       <span className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">
         <span className="home-prayer-card__title text-sm font-bold leading-tight">Intenções de oração</span>
-        <span className="home-prayer-card__subtitle text-xs font-normal leading-5">Peça ou reze pela comunidade</span>
+        <span className="home-prayer-card__subtitle text-xs font-normal leading-5">Deixe seu pedido ou reze com a comunidade</span>
       </span>
       <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
     </Link>

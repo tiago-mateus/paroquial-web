@@ -56,7 +56,7 @@ describe("PublicHomePage", () => {
     expect(liturgy?.nextElementSibling).toBe(mural);
     const announcements = await screen.findByRole("region", { name: "Comunicados da comunidade" });
     expect(mural.compareDocumentPosition(announcements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(mural).toHaveTextContent("Peça ou reze pela comunidade");
+    expect(mural).toHaveTextContent("Deixe seu pedido ou reze com a comunidade");
     expect(screen.getByRole("link", { name: /Evangelho do dia/ })).toHaveAttribute("href", "https://liturgiadiaria.edicoescnbb.com.br");
     expect(navigation.getAllByRole("link").map(link => link.textContent)).toEqual(["Início", "Agenda", "Igrejas", "Links"]);
   });

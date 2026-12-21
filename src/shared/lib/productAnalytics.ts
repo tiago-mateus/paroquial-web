@@ -1,0 +1,58 @@
+export type ProductEventName =
+  | "signup_started"
+  | "account_created"
+  | "email_verified"
+  | "parish_created"
+  | "onboarding_step_completed"
+  | "onboarding_dismissed"
+  | "onboarding_resumed"
+  | "onboarding_completed"
+  | "parish_published"
+  | "upgrade_offer_viewed"
+  | "upgrade_started"
+  | "plan_converted";
+
+export type ProductEventProps = Record<string, string | number | boolean | null | undefined>;
+
+export interface ProductEventPayload {
+  event: ProductEventName;
+  timestamp: string;
+  props: ProductEventProps;
+}
+
+const MAX_RECENT_EVENTS = 50;
+const recentEvents: ProductEventPayload[] = [];
+
+/**
+ * Lightweight, PII-free product analytics dispatcher.
+ * Emits a browser CustomEvent so any provider (PostHog, Vercel Analytics, custom API)
+ * can subscribe without coupling product components to a specific vendor.
+ */
+export function trackProductEvent(event: ProductEventName, props: ProductEventProps = {}) {
+  const payload: ProductEventPayload = {
+    event,
+    timestamp: new Date().toISOString(),
+    props,
+  };
+
+  recentEvents.push(payload);
+  if (recentEvents.length > MAX_RECENT_EVENTS) {
+    recentEvents.shift();
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<ProductEventPayload>("paroquial:analytics", { detail: payload }));
+  }
+
+  if (import.meta.env.DEV && import.meta.env.MODE !== "test") {
+    console.debug("[analytics]", payload.event, payload.props);
+  }
+}
+
+export function getRecentProductEvents(): readonly ProductEventPayload[] {
+  return recentEvents;
+}
+
+export function clearRecentProductEvents() {
+  recentEvents.length = 0;
+}

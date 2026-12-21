@@ -10,7 +10,7 @@ import { getTenant } from "../../shared/api/tenants";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { buttonClasses } from "../../shared/styles/controls";
 import { AdminPage, AdminPageContent, AdminSurface, AdminSurfaceHeader } from "./AdminPage";
-import { AdminPageHeader } from "./AdminPageHeader";
+import { AdminSectionTabs } from "./AdminSectionTabs";
 import { AdminTenantAddress } from "./AdminTenantAddress";
 
 export function AdminSettingsPage() {
@@ -27,10 +27,10 @@ export function AdminSettingsPage() {
   const base = `/${tenantSlug}/admin`;
 
   const rows = [
-    { label: "Identidade da paróquia", icon: ShieldCheck, query: tenant, ready: hasIdentity, value: hasIdentity ? "Nome e contato disponíveis" : "Dados de identificação ou contato incompletos", path: "paroquia/dados", action: "Editar dados e contato" },
-    { label: "Igrejas e capelas", icon: Building2, query: churches, ready: churchesCount > 0, value: churchesCount ? `${churchesCount} ${churchesCount === 1 ? "local cadastrado" : "locais cadastrados"}` : "Sem locais cadastrados", path: "paroquia/igrejas", action: "Gerenciar igrejas e capelas" },
-    { label: "Destaques da página inicial", icon: Image, query: banners, ready: highlightsCount > 0, value: highlightsCount ? `${highlightsCount} ${highlightsCount === 1 ? "destaque publicado" : "destaques publicados"}` : "Sem destaques publicados", path: "site/destaques", action: "Gerenciar destaques" },
-    { label: "Canais oficiais", icon: Link2, query: links, ready: activeLinks > 0, value: activeLinks ? `${activeLinks} ${activeLinks === 1 ? "canal ativo" : "canais ativos"}` : "Sem canais ativos", path: "site/canais", action: "Gerenciar canais" },
+    { label: "Identidade da paróquia", icon: ShieldCheck, query: tenant, ready: hasIdentity, value: hasIdentity ? "Nome e contato preenchidos" : "Dados ou contato incompletos", path: "paroquia/dados", action: "Editar" },
+    { label: "Igrejas e capelas", icon: Building2, query: churches, ready: churchesCount > 0, value: churchesCount ? `${churchesCount} ${churchesCount === 1 ? "local cadastrado" : "locais cadastrados"}` : "Sem locais", path: "paroquia/igrejas", action: "Gerenciar" },
+    { label: "Destaques", icon: Image, query: banners, ready: highlightsCount > 0, value: highlightsCount ? `${highlightsCount} ${highlightsCount === 1 ? "publicado" : "publicados"}` : "Sem destaques", path: "site/destaques", action: "Gerenciar" },
+    { label: "Canais oficiais", icon: Link2, query: links, ready: activeLinks > 0, value: activeLinks ? `${activeLinks} ${activeLinks === 1 ? "ativo" : "ativos"}` : "Sem canais", path: "site/canais", action: "Gerenciar" },
   ];
 
   async function copyUrl(page: "home" | "links", path: string) {
@@ -52,13 +52,10 @@ export function AdminSettingsPage() {
   return (
     <AdminPage
       header={
-        <AdminPageHeader
-          title="Publicação"
-          description="Compartilhe os endereços públicos, acompanhe a prontidão do site e gerencie o identificador da paróquia."
-          publicHref={portalPath}
-          publicLabel="Ver site público"
-          publicShortLabel="Ver site"
-        />
+        <>
+          <AdminSectionTabs compact />
+          <h1 className="sr-only">Publicação</h1>
+        </>
       }
     >
       <AdminPageContent width="narrow">
@@ -66,7 +63,7 @@ export function AdminSettingsPage() {
           <AdminSurfaceHeader
             id="public-addresses-title"
             title="Endereços públicos"
-            description="Compartilhe estes links com os fiéis nas redes sociais, avisos e grupos da paróquia."
+            description="Compartilhe com os fiéis nas redes sociais e grupos."
           />
           <dl className="m-0 mt-4 divide-y divide-line">
             {([
@@ -74,17 +71,20 @@ export function AdminSettingsPage() {
               { page: "links", label: "Página de canais oficiais" },
             ] as const).map(({ page, label }) => {
               const path = publicParishPath(page, tenantSlug);
+              const fullUrl = `${window.location.origin}${path}`;
+              const displayUrl = `paroquial.app${path}`;
+              const pageShareMessage = `${tenant.data?.name ? `${tenant.data.name}: ` : ""}${fullUrl}`;
               const isCopied = copiedPage === page;
               return (
-                <div key={page} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0 flex-1 basis-52">
+                <div key={page} className="grid gap-2.5 py-4 first:pt-0 last:pb-0">
+                  <div>
                     <dt className="text-sm font-semibold text-ink">{label}</dt>
                     <dd className="m-0 mt-0.5">
                       <Link
                         to={path}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-focus"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline underline-offset-4 break-all focus-visible:outline-2 focus-visible:outline-focus"
                       >
-                        {path}
+                        {displayUrl}
                         <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
                       </Link>
                     </dd>
@@ -98,18 +98,16 @@ export function AdminSettingsPage() {
                       {isCopied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                       {isCopied ? "Copiado" : "Copiar link"}
                     </button>
-                    {page === "home" ? (
-                      <a
-                        href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={buttonClasses.ghost.sm}
-                      >
-                        <MessageCircleMore size={15} aria-hidden="true" />
-                        WhatsApp
-                        <span className="sr-only"> (abre em nova aba)</span>
-                      </a>
-                    ) : null}
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(page === "home" ? shareMessage : pageShareMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonClasses.ghost.sm}
+                    >
+                      <MessageCircleMore size={15} aria-hidden="true" />
+                      WhatsApp
+                      <span className="sr-only"> (abre em nova aba)</span>
+                    </a>
                   </div>
                 </div>
               );
@@ -121,7 +119,6 @@ export function AdminSettingsPage() {
           <AdminSurfaceHeader
             id="publication-status-title"
             title="Prontidão do site"
-            description="Confira as informações disponíveis aos visitantes e acesse a área responsável."
           />
           <ul className="m-0 list-none divide-y divide-line p-0">
             {rows.map(({ label, icon: Icon, query, ready, value, path, action }) => (

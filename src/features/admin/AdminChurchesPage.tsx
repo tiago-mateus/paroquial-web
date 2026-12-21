@@ -1,4 +1,3 @@
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { toast } from "sonner";
 import { AdminNotice } from "./AdminNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,12 +6,15 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type CSSPropertie
 import { useParams, useSearchParams } from "react-router-dom";
 import { createChurch, deleteChurch, getTenantChurches, hasValidChurchCoordinates, updateChurch, type PublicChurch, type UpsertChurchRequest } from "../../shared/api/churches";
 import { ErrorState } from "../../shared/components/PageState";
+import { buttonClasses } from "../../shared/styles/controls";
+import { ContextualUpsellCard } from "../subscription/UpsellNotice";
 import { AdminChoiceGroup } from "./AdminChoiceGroup";
 import { AdminFormDialog } from "./AdminFormDialog";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "./AdminFormStyles";
 import { formatBrazilianPhone, isValidBrazilianPhone } from "../../shared/lib/phone";
-import { AdminPageHeader } from "./AdminPageHeader";
 import { AdminPage } from "./AdminPage";
+import { AdminSectionTabs } from "./AdminSectionTabs";
+import { useCommercialStatus } from "./dashboard/useCommercialStatus";
 import { ChurchLocationPicker } from "./ChurchLocationPicker";
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import { normalizeChurchSearch } from "../churches/churches.utils";
@@ -61,6 +63,12 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const query = useQuery({ queryKey: ["churches", tenantSlug], queryFn: () => getTenantChurches(tenantSlug), enabled: Boolean(tenantSlug), retry: false });
+  const commercial = useCommercialStatus(tenantSlug);
+  const churchesCount = query.data?.length ?? 0;
+  const isEmpty = query.isSuccess && churchesCount === 0;
+  const churchesLimit = commercial.data?.limits.churches ?? null;
+  const atChurchLimit = churchesLimit !== null && churchesLimit > 0 && churchesCount >= churchesLimit;
+  const showSearch = churchesCount >= 4 || Boolean(search.trim());
   const selectedId = selectionId === undefined ? (query.data?.find(church => church.tipo === "matriz") ?? query.data?.[0])?.id : selectionId ?? undefined;
   const refresh = async () => queryClient.invalidateQueries({ queryKey: ["churches", tenantSlug] });
   const createMutation = useMutation({ mutationFn: (input: UpsertChurchRequest) => createChurch(tenantSlug, input), onSuccess: refresh });
@@ -135,16 +143,85 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
   async function remove() { if (editor?.kind !== "edit") return; await deleteMutation.mutateAsync(editor.church.id); setDeleteOpen(false); setEditor(null); toast.success("Igreja excluída"); }
 
   return (
-    <AdminPage header={<div ref={headerRef} style={{ "--admin-create-bottom": !listOpen && !editor && !mapStyleOpen && filtered.length ? `calc(var(--admin-nav-offset) + ${carouselHeight}px + 3rem)` : undefined } as CSSProperties}><AdminPageHeader title="Igrejas e capelas" density="compact" compactActions  publicHref={publicParishPath("churches", tenantSlug)} publicLabel="Ver mapa público" publicShortLabel="Mapa público" primaryAction={{ kind: "create", label: "Nova Igreja", showMobileLabel: true, icon: Plus, onClick: openCreate, buttonRef: createRef, accessibleLabel: "Cadastrar nova igreja", mobileHidden: listOpen }} /></div>}>
+    <AdminPage
+      header={
+        <div
+          ref={headerRef}
+          style={{ "--admin-create-bottom": !listOpen && !editor && !mapStyleOpen && filtered.length ? `calc(var(--admin-nav-offset) + ${carouselHeight}px + 3rem)` : undefined } as CSSProperties}
+        >
+          <AdminSectionTabs compact />
+          <h1 className="sr-only">Igrejas e capelas</h1>
+          {!isEmpty && !atChurchLimit ? (
+            <div className="mx-auto flex max-w-316 justify-end px-4 pt-3 md:px-6 xl:px-8">
+              <button
+                ref={createRef}
+                type="button"
+                onClick={openCreate}
+                aria-label="Cadastrar nova igreja"
+                className={buttonClasses.primary.sm}
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Nova Igreja</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      }
+    >
+
+      {atChurchLimit ? (
+        <div className="mx-auto mt-3 max-w-316 px-4 md:px-6 xl:px-8">
+          <ContextualUpsellCard
+            compact
+            resource="churches"
+            slug={tenantSlug}
+            currentUsage={churchesCount}
+            limit={churchesLimit}
+          />
+        </div>
+      ) : null}
+
+      {isEmpty ? (
+        <div className="mx-auto mt-4 max-w-xl px-4 pb-8 md:px-6">
+          <div className="rounded-2xl border border-line bg-surface px-6 py-10 text-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-selection text-primary">
+              <Church size={26} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <h2 className="m-0 mt-4 font-display text-2xl font-medium text-ink">
+              Cadastre a primeira igreja
+            </h2>
+            <p className="mx-auto mb-0 mt-2 max-w-sm text-sm leading-6 text-muted">
+              Adicione a Igreja Matriz com endereço e localização para aparecer no mapa público da sua comunidade.
+            </p>
+            <button
+              ref={createRef}
+              type="button"
+              onClick={() => {
+                resetErrors();
+                setForm({ ...emptyChurch, tipo: "matriz" });
+                setRegistrationStep("details");
+                setDetailsOpen(false);
+                setEditor({ kind: "create" });
+              }}
+              className={`${buttonClasses.primary.md} mt-6 w-full sm:w-auto`}
+            >
+              <Plus size={17} aria-hidden="true" />
+              Cadastrar a Matriz
+            </button>
+          </div>
+        </div>
+      ) : (
       <div ref={mapFrameRef} className="admin-church-map relative isolate mt-3 min-h-80 overflow-hidden border-y border-line bg-map-background" style={{ height: "calc(100dvh - var(--church-map-top, 12rem) - var(--admin-nav-offset, 4.5rem))" }}>
         <h2 className="sr-only">Mapa das igrejas e capelas</h2>
         <AdminChurchesMap churches={filtered} selectedId={selectedId} overviewKey={overviewKey} carouselHeight={listOpen || editor || mapStyleOpen ? 0 : carouselHeight} mapStyle={mapStyle} onSelect={(church) => { setSelectedId(church.id); setListOpen(false); }} onSelectGroup={() => setListOpen(true)} />
         {!listOpen ? <button type="button" onClick={() => setListOpen(true)} aria-expanded={false} aria-controls="admin-church-search-panel" className="absolute left-3 right-16 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus xl:hidden"><Search size={17} aria-hidden="true" />Buscar igrejas</button> : null}
         <div className={listOpen ? "hidden xl:block" : ""}><ChurchMapStylePicker value={mapStyle} open={mapStyleOpen} onChange={setMapStyle} onOpenChange={setMapStyleOpen} /></div>
-        <section id="admin-church-search-panel" aria-labelledby="churches-list-title" className={`absolute left-3 top-3 z-20 max-h-[calc(100%-6rem)] w-[calc(100%-1.5rem)] max-w-80 flex-col overflow-hidden rounded-2xl border border-line bg-surface ${listOpen || query.isError || query.isLoading || query.data?.length === 0 ? "flex" : "hidden xl:flex"}`}>
-        <div className="border-b border-line px-4 pb-4 pt-3">
-          <div className="mb-2 flex min-h-11 items-center justify-between gap-2"><h2 id="churches-list-title" className="m-0 text-base font-bold">Locais cadastrados</h2><button type="button" aria-label="Fechar busca de igrejas" onClick={() => setListOpen(false)} className={`h-11 w-11 place-items-center rounded-lg text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus ${query.isLoading || query.isError || query.data?.length === 0 ? "hidden" : "grid xl:hidden"}`}><X size={18} aria-hidden="true" /></button></div>
-          <label className="relative block min-w-0"><span className="sr-only">Buscar igreja ou endereço</span><Search size={17} className="absolute left-3 top-4 text-muted" aria-hidden="true" /><input ref={searchRef} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedId(null); }} placeholder="Nome ou endereço" className={`${fieldClassName} mt-0 pl-10`} /></label>
+        <section id="admin-church-search-panel" aria-labelledby="churches-list-title" className={`absolute left-3 top-3 z-20 max-h-[calc(100%-6rem)] w-[calc(100%-1.5rem)] max-w-80 flex-col overflow-hidden rounded-2xl border border-line bg-surface ${listOpen || query.isError || query.isLoading ? "flex" : "hidden xl:flex"}`}>
+        <div className="border-b border-line px-4 pb-3 pt-3">
+          <div className={`flex min-h-11 items-center justify-between gap-2 ${showSearch ? "mb-2" : ""}`}><h2 id="churches-list-title" className="m-0 text-base font-bold">Locais cadastrados</h2><button type="button" aria-label="Fechar busca de igrejas" onClick={() => setListOpen(false)} className={`h-11 w-11 place-items-center rounded-lg text-muted hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus ${query.isLoading || query.isError ? "hidden" : "grid xl:hidden"}`}><X size={18} aria-hidden="true" /></button></div>
+          {showSearch ? (
+            <label className="relative block min-w-0"><span className="sr-only">Buscar igreja ou endereço</span><Search size={17} className="absolute left-3 top-4 text-muted" aria-hidden="true" /><input ref={searchRef} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedId(null); }} placeholder="Nome ou endereço" className={`${fieldClassName} mt-0 pl-10`} /></label>
+          ) : null}
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
         {query.isLoading ? <ChurchListSkeleton /> : query.isError ? <div className="px-4 py-8"><ErrorState title="Não foi possível carregar os locais" description="Tente novamente em instantes." /><button type="button" onClick={() => void query.refetch()} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-white">Tentar novamente</button></div> : (
@@ -161,6 +238,7 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
           <button type="button" aria-label="Ver todas as igrejas no mapa" onClick={() => { setSearch(""); setSelectedId(null); setOverviewKey((key) => key + 1); setListOpen(false); }} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"><Scan size={20} aria-hidden="true" /></button>
         </div>
       </div>
+      )}
       <AdminFormDialog open={Boolean(editor)} eyebrow="" title={editor?.kind === "edit" ? "Editar igreja" : `Nova ${placeLabel}`} submitLabel={editor?.kind === "edit" ? "Salvar alterações" : registrationStep === "details" ? "Continuar" : `Cadastrar ${placeLabel}`} initialFocusRef={openedFromCreate ? nameRef : undefined} returnFocusRef={openedFromCreate ? createRef : undefined} pending={pending} dirty={formDirty} onBack={editor?.kind === "create" && registrationStep === "location" ? () => setRegistrationStep("details") : undefined} submitDisabled={editor?.kind === "create" ? registrationStep === "details" ? !form.nome.trim() : locationMissing || Boolean(registrationError) : locationMissing || Boolean(phoneError) || !formDirty} submitHint={registrationError ?? phoneError ?? (editor?.kind === "create" && registrationStep === "location" && locationMissing ? "Escolha o local para cadastrar." : undefined)} onClose={closeEditor} onSubmit={(event) => { void submit(event).catch(() => undefined); }} onDelete={editor?.kind === "edit" ? () => { deleteMutation.reset(); setDeleteOpen(true); } : undefined}>
         {saveError && <AdminNotice className="mb-4">{planError ? saveError.message : "Não foi possível salvar. Seus dados foram mantidos. Tente novamente."}</AdminNotice>}
         {editor?.kind === "create" ? <ChurchRegistrationForm step={registrationStep} form={form} setForm={setForm} center={viewport.center} centerZoom={viewport.zoom} searchNear={knownChurch} churches={query.data ?? []} nameRef={nameRef} onOpenExisting={setDuplicateToOpen} onLocationChange={(location) => setForm((current) => ({ ...current, ...location }))} /> : <div className="grid gap-4 sm:grid-cols-2">

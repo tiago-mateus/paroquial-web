@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ChevronRight, Plus } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatWallDate, shiftDateKey } from '../../../shared/lib/parishTime';
@@ -96,20 +96,13 @@ export function TodayAgenda({ overview, wallNowMs, loading, error, onRetry, agen
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-selection/60 text-primary" aria-hidden="true">
-              <CalendarClock size={18} />
-            </span>
-            <div>
-              <p className="m-0 text-sm font-semibold text-ink">Nenhuma atividade cadastrada para hoje.</p>
-              <p className="m-0 mt-0.5 text-sm text-muted">Adicione missas, novenas ou encontros para os fiéis consultarem.</p>
-            </div>
-          </div>
-          <Link to={`${agendaHref}&action=new`} className={`${buttonClasses.secondary.md} shrink-0`}>
-            <Plus size={16} aria-hidden="true" />
-            Cadastrar atividade
-          </Link>
+        <div className="flex items-center gap-3 py-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-selection/60 text-primary" aria-hidden="true">
+            <CalendarClock size={17} />
+          </span>
+          <p className="m-0 text-sm text-muted">
+            Nenhuma atividade cadastrada para hoje.
+          </p>
         </div>
       )}
     </AdminSurface>
