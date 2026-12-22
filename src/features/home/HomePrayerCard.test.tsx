@@ -47,7 +47,7 @@ describe("HomePrayerCard", () => {
   });
 
   function show() {
-    const result = render(<MemoryRouter><HomePrayerCard href="/comunidade/paroquia" /></MemoryRouter>);
+    const result = render(<MemoryRouter><HomePrayerCard href="/paroquia/comunidade" /></MemoryRouter>);
     const card = screen.getByRole("link", { name: /^Intenções de oração/ });
     return { ...result, card };
   }
@@ -65,7 +65,7 @@ describe("HomePrayerCard", () => {
   it("balança ao entrar na tela e uma segunda vez após dez segundos", () => {
     const { card, unmount } = show();
     expect(observe).toHaveBeenCalledWith(card);
-    expect(card).toHaveAttribute("href", "/comunidade/paroquia");
+    expect(card).toHaveAttribute("href", "/paroquia/comunidade");
     intersection(0.2);
     tick(40_000);
     expect(card).not.toHaveAttribute("data-swaying");

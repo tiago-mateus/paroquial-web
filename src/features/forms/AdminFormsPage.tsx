@@ -19,6 +19,7 @@ import {
   updateAdminForm,
   type ParishForm,
 } from "./forms";
+import { publicFormPath } from "../../shared/lib/publicParishRoutes";
 import { emptyForm, type FormDraft } from "./formDraft";
 import { FormEditorDialog } from "./FormEditorDialog";
 
@@ -77,7 +78,7 @@ export default function AdminFormsPage() {
   });
 
   const copyLink = async (form: ParishForm) => {
-    const url = `${window.location.origin}/formularios/${tenantSlug}/${form.slug}`;
+    const url = `${window.location.origin}${publicFormPath(tenantSlug, form.slug)}`;
     await navigator.clipboard.writeText(url);
     setCopiedId(form.id);
     toast.success("Link copiado");
@@ -213,7 +214,7 @@ export default function AdminFormsPage() {
                       </div>
                       <p className="m-0 mt-0.5 text-xs text-muted tabular-nums">
                         {form.responsesCount} {form.responsesCount === 1 ? "resposta" : "respostas"}
-                        {form.maxResponses ? ` de ${form.maxResponses}` : ""} · /formularios/{tenantSlug}/{form.slug}
+                        {form.maxResponses ? ` de ${form.maxResponses}` : ""} · {publicFormPath(tenantSlug, form.slug)}
                       </p>
                     </div>
                   </div>
@@ -229,7 +230,7 @@ export default function AdminFormsPage() {
                       Copiar link
                     </button>
                     <a
-                      href={`/formularios/${tenantSlug}/${form.slug}`}
+                      href={publicFormPath(tenantSlug, form.slug)}
                       target="_blank"
                       rel="noreferrer"
                       className={buttonClasses.ghost.sm}

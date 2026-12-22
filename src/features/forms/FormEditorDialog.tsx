@@ -4,6 +4,7 @@ import { AdminFormDialog } from "../admin/AdminFormDialog";
 import { type FormField, type ParishForm } from "./forms";
 import { emptyForm, findFieldIssue, prepareFields, slugify, type FieldIssue, type FormDraft } from "./formDraft";
 import { FormQuestionsEditor } from "./FormQuestionsEditor";
+import { publicFormPath } from "../../shared/lib/publicParishRoutes";
 
 const FORM_TEMPLATES: ReadonlyArray<{
   key: string;
@@ -239,7 +240,7 @@ export function FormEditorDialog({ draft, setDraft, tenantSlug, pending, failed,
                   placeholder="catequese-2027"
                 />
                 <span className="text-xs font-normal text-muted [overflow-wrap:anywhere]">
-                  /formularios/{tenantSlug}/{draft.slug || slugify(draft.title) || "…"}
+                  {publicFormPath(tenantSlug, draft.slug || slugify(draft.title) || "…")}
                 </span>
               </label>
             </div>

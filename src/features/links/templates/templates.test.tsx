@@ -25,9 +25,9 @@ describe.each(LINKS_TEMPLATE_IDS)("modelo %s", (template) => {
     renderView(template, [link(1), link(2)]);
     expect(screen.getByRole("heading", { level: 1, name: tenant.name })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Mais da paróquia" });
-    expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/calendario/itaitinga");
-    expect(within(nav).getByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/igrejas/itaitinga");
-    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/inicio/itaitinga");
+    expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/itaitinga/agenda");
+    expect(within(nav).getByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/itaitinga/igrejas");
+    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/itaitinga");
   });
 
   it("mostra o estado vazio sem links e mantém os atalhos", () => {
@@ -92,7 +92,7 @@ describe("composições próprias", () => {
   it("mostra a quantidade de locais disponíveis no atalho institucional", () => {
     renderView("institutional", [link(1)], { churches: [...churches, { ...churches[0], id: "c2" }] });
     const item = screen.getByRole("link", { name: /Igrejas.*2 locais no mapa/ });
-    expect(item).toHaveAttribute("href", "/igrejas/itaitinga");
+    expect(item).toHaveAttribute("href", "/itaitinga/igrejas");
   });
 
   it("Destaque separa os links destacados e usa a imagem do destaque", () => {

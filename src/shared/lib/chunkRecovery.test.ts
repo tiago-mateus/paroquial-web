@@ -3,7 +3,7 @@ import { recoverChunkLoad } from "./chunkRecovery";
 function setup() {
   const values = new Map<string, string>();
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
-  return { storage, reload: vi.fn(), now: 100_000, online: true, pathname: "/igrejas/sao-jose" };
+  return { storage, reload: vi.fn(), now: 100_000, online: true, pathname: "/sao-jose/igrejas" };
 }
 it("recupera um módulo antigo uma vez sem entrar em ciclo de recarga", () => {
   const context = setup();

@@ -276,13 +276,13 @@ function CalendarAddress() {
 
 function renderCalendar(date = toDateKey(new Date()), query = "") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const path = `/calendario/sao-jose?date=${date}${query}`;
+  const path = `/sao-jose/agenda?date=${date}${query}`;
 
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/calendario/:tenantSlug" element={<><PublicCalendarPage />{query ? <CalendarAddress /> : null}</>} />
+          <Route path="/:tenantSlug/agenda" element={<><PublicCalendarPage />{query ? <CalendarAddress /> : null}</>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

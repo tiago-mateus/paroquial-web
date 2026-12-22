@@ -19,9 +19,9 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/comunidade/teste"]}>
+      <MemoryRouter initialEntries={["/teste/comunidade"]}>
         <Routes>
-          <Route path="/comunidade/:tenantSlug" element={<CommunityPage />} />
+          <Route path="/:tenantSlug/comunidade" element={<CommunityPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

@@ -51,7 +51,7 @@ describe("PublicHomePage", () => {
     const navigation = within(screen.getByRole("navigation", { name: "Navegação principal da paróquia" }));
     const mural = await screen.findByRole("link", { name: /^Intenções de oração/ });
     const liturgy = screen.getByRole("link", { name: /Evangelho do dia/ }).closest("article");
-    expect(mural).toHaveAttribute("href", "/comunidade/sao-jose");
+    expect(mural).toHaveAttribute("href", "/sao-jose/comunidade");
     expect(liturgy).not.toContainElement(mural);
     expect(liturgy?.nextElementSibling).toBe(mural);
     const announcements = await screen.findByRole("region", { name: "Comunicados da comunidade" });
@@ -91,7 +91,7 @@ describe("PublicHomePage", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(cards[0]).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/calendario/sao-jose");
+    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/sao-jose/agenda");
   });
 
   it("abre também os detalhes do próximo evento quando hoje não tem programação", async () => {
@@ -105,7 +105,7 @@ describe("PublicHomePage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Encontro da comunidade.*19:00/ }));
     expect(screen.getByRole("dialog", { name: "Encontro da comunidade" })).toHaveTextContent("Sexta-feira, 4 de dezembro");
-    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/calendario/sao-jose");
+    expect(screen.getByRole("link", { name: "Ver agenda" })).toHaveAttribute("href", "/sao-jose/agenda");
   });
 
   it("mantém os textos das ações fixos mesmo com valores legados", async () => {

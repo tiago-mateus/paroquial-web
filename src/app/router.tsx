@@ -2,9 +2,9 @@ import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { RouteErrorPage } from "./RouteErrorPage";
 import { RouteLoading } from "./RouteLoading";
-import { LegacyPublicParishRedirect, PublicLayout } from "./routes";
+import { LegacyPublicFormRedirect, LegacyPublicParishRedirect, PublicLayout } from "./routes";
 import { AdminSitePage, AdminParishHubPage, AdminLegacyRedirect } from "../features/admin/AdminTaskHubs";
-import { legacyParishPatterns, matchPublicParishPage, publicParishPages, publicParishPattern } from "../shared/lib/publicParishRoutes";
+import { legacyParishPatterns, legacyPublicFormPattern, matchPublicParishPage, publicFormPattern, publicParishPages, publicParishPattern, type PublicParishPage } from "../shared/lib/publicParishRoutes";
 import { demoMode, freemiumEnabled, launchMode } from "../shared/launchMode";
 
 const LandingPage = lazy(() => import("../features/marketing/LandingPage").then(m => ({ default: m.LandingPage })));
@@ -59,7 +59,8 @@ const routes = [
   { path: "/privacidade", element: <LegalPage kind="privacy" /> },
   { path: "/cadastro/termos", element: <RegistrationLegalPage kind="terms" /> },
   { path: "/cadastro/privacidade", element: <RegistrationLegalPage kind="privacy" /> },
-  { path: "/formularios/:tenantSlug/:formSlug", element: <PublicFormPage /> },
+  { path: publicFormPattern, element: <PublicFormPage /> },
+  { path: legacyPublicFormPattern, element: <LegacyPublicFormRedirect /> },
   { path: "/recuperar-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage /> },
   { path: "/redefinir-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),
@@ -104,7 +105,7 @@ const routes = [
     }),
   },
   ...publicParishPages.flatMap(page => legacyParishPatterns(page).map(path => ({
-    id: page === "links" ? `legacy-links:${path}` : undefined,
+    id: `legacy:${page}:${path}`,
     path,
     element: <LegacyPublicParishRedirect page={page} />,
   }))),
@@ -121,8 +122,11 @@ export function preloadPublicPage(page: keyof typeof publicPageLoaders) {
 }
 
 export function initialPublicPage(matches: typeof router.state.matches, pathname: string) {
-  const legacyLinks = matches.find(match => match.route.id.startsWith("legacy-links:"));
-  if (legacyLinks) return { tenant: legacyLinks.params.tenantSlug, page: "links" as const };
+  const legacy = matches.find(match => match.route.id.startsWith("legacy:"));
+  if (legacy) {
+    const page = legacy.route.id.split(":")[1] as PublicParishPage;
+    return { tenant: legacy.params.tenantSlug, page };
+  }
 
   const publicMatch = matches.find(match => match.route.id === "public-parish");
   return { tenant: publicMatch?.params.tenantSlug, page: publicMatch && matchPublicParishPage(pathname) };

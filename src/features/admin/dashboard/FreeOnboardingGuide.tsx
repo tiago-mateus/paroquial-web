@@ -8,6 +8,7 @@ import { createInitialContact } from "../../../shared/api/links";
 import { imageUrlError } from "../../../shared/api/linksPage";
 import { getTenant, updateTenant } from "../../../shared/api/tenants";
 import { SchedulePickers } from "./SchedulePickers";
+import { publicParishRootPath } from "../../../shared/lib/publicParishRoutes";
 import { buttonClasses } from "../../../shared/styles/controls";
 import { IconButton } from "../../../shared/components/IconButton";
 import { defaultTheme, parseTheme, sameTheme, themeTokens } from "../../../shared/theme/palette";
@@ -264,7 +265,7 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
               <ReviewRow label={verified ? "E-mail confirmado" : "E-mail ainda não confirmado"} complete={verified} />
             </ul>
             {(!tasks[0].done || !tasks[1].done) && <div className="flex items-start gap-3 rounded-xl bg-selection px-4 py-3 text-sm leading-6 text-ink"><CircleAlert size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><p className="m-0">Recomendamos cadastrar a Matriz e pelo menos uma missa para que o site já seja útil aos fiéis. Você ainda pode completar as informações depois.</p></div>}
-            <a className={`${buttonClasses.secondary.lg} w-full`} href={`/inicio/${slug}?previa=painel`} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" /> Visualizar meu site <span className="sr-only">(abre em nova aba)</span></a>
+            <a className={`${buttonClasses.secondary.lg} w-full`} href={`${publicParishRootPath(slug)}?previa=painel`} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" /> Visualizar meu site <span className="sr-only">(abre em nova aba)</span></a>
             {!verified && <EmailVerificationNotice slug={slug} email={email}/>}
             {failed && <p role="alert" className="m-0 rounded-xl bg-danger/10 p-3 text-sm text-danger">Não foi possível publicar. Confira os dados e tente novamente.</p>}
           </div>

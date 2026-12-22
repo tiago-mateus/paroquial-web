@@ -42,9 +42,9 @@ describe("PublicLinksPage", () => {
     renderPage("sao-jose");
 
     const nav = await screen.findByRole("navigation", { name: "Mais da paróquia" });
-    expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/calendario/sao-jose");
-    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/inicio/sao-jose");
-    expect(await within(nav).findByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/igrejas/sao-jose");
+    expect(within(nav).getByRole("link", { name: /Agenda/ })).toHaveAttribute("href", "/sao-jose/agenda");
+    expect(within(nav).getByRole("link", { name: /Início/ })).toHaveAttribute("href", "/sao-jose");
+    expect(await within(nav).findByRole("link", { name: /Igrejas/ })).toHaveAttribute("href", "/sao-jose/igrejas");
   });
 
   it("não oferece o atalho de igrejas quando o mapa está bloqueado", async () => {

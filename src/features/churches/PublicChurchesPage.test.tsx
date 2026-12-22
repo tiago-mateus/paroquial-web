@@ -53,7 +53,7 @@ function renderPage(tenantSlug: string) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/igrejas/${tenantSlug}`]}>
         <Routes>
-          <Route path="/igrejas/:tenantSlug" element={<PublicChurchesPage />} />
+          <Route path="/:tenantSlug/igrejas" element={<PublicChurchesPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

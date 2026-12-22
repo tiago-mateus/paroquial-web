@@ -136,11 +136,11 @@ describe("Página de apresentação", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(zoomButton).toHaveFocus();
 
-    expect(screen.getByRole("link", { name: "Abrir agenda de demonstração" })).toHaveAttribute("href", "/calendario/paroquiaitaitinga?origem=demonstracao");
-    expect(screen.getByRole("link", { name: "Abrir mapa de demonstração" })).toHaveAttribute("href", "/igrejas/paroquiaitaitinga");
-    expect(screen.getByRole("link", { name: "Abrir canais de demonstração" })).toHaveAttribute("href", "/paroquiaitaitinga");
-    expect(screen.getByRole("link", { name: "Ver uma paróquia funcionando" })).toHaveAttribute("href", "/inicio/paroquiaitaitinga");
-    expect(screen.getByRole("link", { name: "Explorar paróquia de exemplo" })).toHaveAttribute("href", "/inicio/paroquiaitaitinga");
+    expect(screen.getByRole("link", { name: "Abrir agenda de demonstração" })).toHaveAttribute("href", "/paroquiaitaitinga/agenda?origem=demonstracao");
+    expect(screen.getByRole("link", { name: "Abrir mapa de demonstração" })).toHaveAttribute("href", "/paroquiaitaitinga/igrejas");
+    expect(screen.getByRole("link", { name: "Abrir canais de demonstração" })).toHaveAttribute("href", "/paroquiaitaitinga/links");
+    expect(screen.getByRole("link", { name: "Ver uma paróquia funcionando" })).toHaveAttribute("href", "/paroquiaitaitinga");
+    expect(screen.getByRole("link", { name: "Explorar paróquia de exemplo" })).toHaveAttribute("href", "/paroquiaitaitinga");
     expect(screen.getByLabelText("Vídeo de apresentação do Paroquial")).toBeInTheDocument();
     const href = screen.getByRole("link", { name: "Conversar sobre o Institucional" }).getAttribute("href")!;
     expect(new URL(href).searchParams.get("text")).toContain("solução institucional");

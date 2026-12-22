@@ -20,7 +20,7 @@ const launchData = tenant ? prepareLaunchData(tenant) : undefined;
 if (publicPage) preloadPublicPage(publicPage);
 if (publicTenant) {
   if (launchMode) void queryClient.prefetchQuery(parishThemeOptions(publicTenant));
-  if (publicPage === "links" || (launchMode && publicPage === "home")) {
+  if (publicPage === "links" || publicPage === "home") {
     const prefetchContent = () => {
       void queryClient.prefetchQuery(publicTenantOptions(publicTenant));
       if (publicPage === "links") void queryClient.prefetchQuery(publicLinksOptions(publicTenant));
