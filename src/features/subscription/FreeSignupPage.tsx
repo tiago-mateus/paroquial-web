@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { SignupJourney, SignupPayment } from "./SignupJourney";
-import { commercialPlans } from "../marketing/commercialCatalog";
+import { commercialPlans, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
 import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
@@ -18,6 +18,7 @@ import { suggestSlug } from "./subscription.api";
 import { bigButtonClass, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
 import { accountDraftKey, clearSignupDraft, parishDraftKey, readAccountDraft, readParishDraft, saveAccountDraft, saveParishDraft } from "./signupDraft";
 import { EmailVerificationNotice } from "./EmailVerificationNotice";
+import { SignupPlanDialog } from "./SignupPlanDialog";
 
 type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean; linkedParishVerificationRequired?: boolean };
 type SlugStatus =
@@ -96,6 +97,10 @@ export function FreeSignupPage() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<unknown>();
   const [showPassword, setShowPassword] = useState(false);
+  const [showPlanDialog, setShowPlanDialog] = useState(() => {
+    const draft = readAccountDraft();
+    return !requestedPlan && !draft?.name && !draft?.email;
+  });
   const [accountName, setAccountName] = useState(() => readAccountDraft()?.name ?? "");
   const [accountEmail, setAccountEmail] = useState(() => readAccountDraft()?.email ?? "");
   const [password, setPassword] = useState("");
@@ -150,6 +155,12 @@ export function FreeSignupPage() {
   const offers = commercialPlans.map(plan => ({ ...plan, ...catalog.data?.plans[plan.id] }));
   const selection = { plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null };
   const heading = useRef<HTMLHeadingElement>(null);
+
+  function changePlan(plan: CommercialPlan["id"], cycle: CommercialCycle) {
+    setShowPlanDialog(false);
+    setSearchParams(plan === "free" ? {} : { plano: plan, ciclo: cycle }, { replace: true });
+    trackProductEvent("plan_selected", { plan, cycle: plan === "free" ? null : cycle });
+  }
 
   useEffect(() => {
     if (session.isSuccess && !account) saveAccountDraft({ name: accountName, email: accountEmail, step: 0 });
@@ -225,9 +236,9 @@ export function FreeSignupPage() {
   }
   if (parish && !createdParish) return <Navigate to={`/${parish.slug}/admin`} replace />;
   if (account?.platformAdmin && !parish) return <Navigate to="/gestao" replace />;
-  if (account?.linkedParishVerificationRequired) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
+  if (account?.linkedParishVerificationRequired || (account?.platformAdminEligible && !account.emailVerified)) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
     <h1 className="font-display text-3xl">Confirme seu e-mail</h1>
-    <p className="text-sm leading-6 text-muted">Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel.</p>
+    <p className="text-sm leading-6 text-muted">{account.platformAdminEligible ? "Confirme o e-mail autorizado para acessar a gestão central." : "Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel."}</p>
     <EmailVerificationNotice email={account.user.email} allowCorrection={false}/>
   </SignupJourney>;
 
@@ -330,10 +341,7 @@ export function FreeSignupPage() {
   return (
     <SignupJourney
       login={account ? undefined : login}
-      changePlan={(plan, cycle) => {
-        setSearchParams(plan === "free" ? {} : { plano: plan, ciclo: cycle }, { replace: true });
-        trackProductEvent("plan_selected", { plan, cycle: plan === "free" ? null : cycle });
-      }}
+      changePlan={changePlan}
       offers={offers}
       plan={activeStep < 2 && catalog.data ? offers.find(plan => plan.id === (requestedPlan ?? "free")) : undefined}
       cycle={requestedCycle}
@@ -341,6 +349,9 @@ export function FreeSignupPage() {
       city={[city, parishState].filter(Boolean).join(" · ")}
       preview={activeStep === 1}
     >
+      {showPlanDialog && session.isSuccess && !account && !requestedPlan && terms && (
+        <SignupPlanDialog offers={offers} onClose={() => setShowPlanDialog(false)} onSelect={plan => changePlan(plan, "monthly")} />
+      )}
       {activeStep < 3 ? (
         <ol aria-label="Etapas do cadastro" className="mb-6 mt-0 flex flex-wrap items-center gap-1 p-0 text-xs sm:gap-2 sm:text-sm">
           {steps.map((label, index) => {

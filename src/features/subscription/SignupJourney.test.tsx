@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "../../shared/api/http";
@@ -25,7 +25,7 @@ vi.mock("../../shared/api/liturgy", () => ({
 const session = { user: { name: "Exemplo", id: "1", email: "teste@example.invalid" }, emailVerified: false,
   adminTenants: [{ name: "Paróquia de Exemplo", slug: "exemplo", role: "admin", id: "1" }] };
 const pending = {
-  planId: "pro", status: "pending", cycle: "monthly", price: { amount: 8990, currency: "BRL", interval: "month", version: "test" },
+  planId: "pro", status: "pending", cycle: "monthly", price: { amount: 4990, currency: "BRL", interval: "month", version: "test" },
   currentPeriodEnd: null, cancelAtPeriodEnd: false, canManage: true, lastInvoiceUrl: "https://sandbox.asaas.com/i/exemplo",
 };
 const catalog = {
@@ -55,14 +55,39 @@ beforeEach(() => {
   });
 });
 
-function show(content = <FreeSignupPage />) {
+function show(content = <FreeSignupPage />, entry = "/assinar/gratuito?plano=pro&ciclo=monthly") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/assinar/gratuito?plano=pro&ciclo=monthly"]}>
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}>
     {content}
   </MemoryRouter></QueryClientProvider>);
 }
 
 describe("Jornada de contratação", () => {
+  it("apresenta os planos no cadastro gratuito e permite continuar sem cobrança", async () => {
+    current = null;
+    show(<FreeSignupPage />, "/assinar/gratuito");
+    const dialog = await screen.findByRole("dialog", { name: "Escolha como começar" });
+    expect(within(dialog).getByText("Gratuito")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: /Escolher plano Essencial, R\$\s29,90 por mês/ })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: /Escolher plano Pro, R\$\s49,90 por mês/ })).toBeVisible();
+    expect(within(dialog).getByText(/299,00\/ano/)).toBeVisible();
+    expect(within(dialog).getByText(/499,00\/ano/)).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continuar gratuitamente" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Seu nome")).toBeVisible();
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("permite escolher o Essencial pelo modal e mantém a jornada de cadastro", async () => {
+    current = null;
+    show(<FreeSignupPage />, "/assinar/gratuito");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Escolher plano Essencial, R\$\s29,90 por mês/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=monthly");
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
   it("mantém o formulário e o link de login ao mudar o plano e o ciclo", async () => {
     current = null;
     show();

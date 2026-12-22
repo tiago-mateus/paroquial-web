@@ -22,6 +22,8 @@ import { useCommercialCatalog } from "./catalog.api";
 import { DemoBentoGrid, HeroPhonePreview } from "./LandingShowcase";
 import { subscriptionHref } from "./offer";
 import { PlanPricing } from "./PlanPricing";
+import { ParishRoutineSection } from "./ParishRoutineSection";
+import { useLandingScrollReveal } from "./useLandingScrollReveal";
 import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
 import { trackProductEvent } from "../../shared/lib/productAnalytics";
 import { demoParishPath, illustrativeDemo } from "./demoParish";
@@ -89,6 +91,10 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuToggleRef = useRef<HTMLButtonElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const benefitsRef = useRef<HTMLElement>(null);
+  const proofRef = useRef<HTMLElement>(null);
+  useLandingScrollReveal(benefitsRef);
+  useLandingScrollReveal(proofRef);
   const pricingRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLElement>(null);
   const [showMobileCta, setShowMobileCta] = useState(false);
@@ -264,8 +270,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-label="Paróquia de demonstração" className="border-b border-line bg-selection py-5">
-          <div className={`${LANDING_CONTAINER} flex flex-wrap items-center justify-between gap-3`}>
+        <section ref={proofRef} aria-label="Paróquia de demonstração" className="border-b border-line bg-selection py-5">
+          <div className={`${LANDING_CONTAINER} landing-reveal landing-hero-proof flex flex-wrap items-center justify-between gap-3`}>
             <div className="flex items-center gap-3">
               <Church size={28} className="shrink-0 text-primary" aria-hidden="true" />
               <div><p className="m-0 font-bold">Paróquia Santo Antônio de Pádua</p><p className="m-0 text-sm text-muted">Itaitinga, CE · {illustrativeDemo ? "Exemplo interativo com dados demonstrativos" : "Conheça o site em funcionamento"}</p></div>
@@ -274,28 +280,23 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="rotina-paroquial" className="landing-section bg-surface">
-          <div className={`${LANDING_CONTAINER} grid items-center gap-7 lg:grid-cols-2 lg:gap-12`}>
-            <div>
-              <h2 id="rotina-paroquial" className={LANDING_TITLE}>Sua paróquia também vive essas situações?</h2>
-              <ul className="my-5 grid list-none gap-3 p-0 text-muted">
-                {['A secretaria responde às mesmas perguntas sobre horários todos os dias.', 'Avisos importantes se perdem nos grupos de WhatsApp.', 'Os horários publicados nas redes sociais ficam desatualizados.', 'Os fiéis têm dificuldade para encontrar algumas capelas.'].map(text => <li key={text} className="flex gap-3"><span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />{text}</li>)}
-              </ul>
-              <p className="m-0 font-semibold text-ink">Com o Paroquial, a equipe atualiza as informações em um só lugar e compartilha sempre o mesmo endereço com a comunidade.</p>
-            </div>
-            <img src="/marketing/comunidade-paroquial.webp" alt="Comunidade paroquial reunida" loading="lazy" decoding="async" className="aspect-[16/9] w-full rounded-2xl object-cover" />
-          </div>
-        </section>
+        <ParishRoutineSection />
 
-        <section aria-labelledby="beneficios" className="landing-section border-y border-line bg-[var(--color-canvas)]">
+        <section ref={benefitsRef} aria-labelledby="beneficios" className="landing-section border-y border-line bg-[var(--color-canvas)]">
           <div className={LANDING_CONTAINER}>
             <h2 id="beneficios" className={LANDING_TITLE}>Uma solução para toda a comunidade paroquial</h2>
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-5">
               {[
-                { icon: CalendarDays, title: 'Para a secretaria', text: 'Organize missas, confissões e contatos em um só painel e facilite o atendimento aos fiéis.' },
-                { icon: UsersRound, title: 'Para a PASCOM', text: 'Compartilhe avisos e canais oficiais. Nos planos pagos, divulgue festas e campanhas em destaque.' },
-                { icon: MapPin, title: 'Para os fiéis', text: 'Encontre celebrações, locais e informações oficiais diretamente pelo celular, sem instalar aplicativo.' },
-              ].map(({ icon: Icon, title, text }) => <article key={title} className="rounded-2xl border border-line bg-surface p-5"><Icon size={26} className="text-primary" aria-hidden="true" /><h3 className="mb-2 mt-3 font-display text-2xl text-ink">{title}</h3><p className="m-0 text-sm leading-6 text-muted">{text}</p></article>)}
+                { kind: 'calendar', icon: CalendarDays, title: 'Para a secretaria', text: 'Organize missas, confissões e contatos em um só painel e facilite o atendimento aos fiéis.' },
+                { kind: 'community', icon: UsersRound, title: 'Para a PASCOM', text: 'Compartilhe avisos e canais oficiais. Nos planos pagos, divulgue festas e campanhas em destaque.' },
+                { kind: 'location', icon: MapPin, title: 'Para os fiéis', text: 'Encontre celebrações, locais e informações oficiais diretamente pelo celular, sem instalar aplicativo.' },
+              ].map(({ kind, icon: Icon, title, text }) => (
+                <article key={title} data-benefit={kind} className="landing-reveal landing-benefit rounded-2xl border border-line bg-surface p-5 transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm">
+                  <span className="landing-benefit-icon inline-flex size-12 items-center justify-center rounded-xl bg-selection text-primary"><Icon size={26} aria-hidden="true" /></span>
+                  <h3 className="mb-2 mt-3 font-display text-2xl text-ink">{title}</h3>
+                  <p className="m-0 text-sm leading-6 text-muted">{text}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -315,7 +316,7 @@ export function LandingPage() {
                     playsInline
                     preload="none"
                     onPlay={() => trackProductEvent("landing_video_played", {})}
-                    poster="/marketing/comunidade-paroquial.webp"
+                    poster="/marketing/screenshots/itaitinga-inicio-desktop.png"
                     aria-label="Vídeo de apresentação do Paroquial"
                     aria-describedby="video-demonstracao-descricao"
                   >
@@ -561,7 +562,16 @@ export function LandingPage() {
           </Link>
         </div>
       </footer>
-      {showMobileCta && !mobileMenuOpen && <div className="landing-mobile-action md:hidden"><StartSite freeAvailable={freeAvailable} placement="mobile_sticky" /></div>}
+      {showMobileCta && !mobileMenuOpen && (
+        <div className="landing-mobile-action md:hidden">
+          <StartSite freeAvailable={freeAvailable} placement="mobile_sticky" />
+          {freeAvailable && (
+            <a className="landing-mobile-plans" href="#planos">
+              Ver planos
+            </a>
+          )}
+        </div>
+      )}
     </div>
   );
 }

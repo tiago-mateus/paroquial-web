@@ -68,5 +68,5 @@ export function PublicDialog({ open, onClose, title, description, closeLabel = "
         {children}
       </div>
     </section>
-  </div>, document.querySelector(".public-home-theme") ?? document.body);
+  </div>, document.querySelector(".public-home-theme, .landing-theme") ?? document.body);
 }

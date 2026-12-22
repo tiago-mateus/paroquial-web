@@ -6,6 +6,8 @@ import {
   Link2,
   MapPin,
   Maximize2,
+  Pause,
+  Play,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -14,6 +16,7 @@ import { demoParishPath } from "./demoParish";
 
 type ScreenshotItem = {
   src: string;
+  desktopSrc?: string;
   width: number;
   height: number;
   alt: string;
@@ -31,24 +34,27 @@ const heroScreens: Record<
     label: "Início",
     icon: Home,
     src: "/marketing/screenshots/itaitinga-inicio-atual.png",
+    desktopSrc: "/marketing/screenshots/itaitinga-inicio-desktop.png",
     width: 390,
     height: 844,
-    alt: "Tela inicial atual da Paróquia Santo Antônio de Pádua em Itaitinga com capa fotográfica, Secretaria, Confissões, Evangelho do dia, Mural de Orações e banner em destaque",
+    alt: "Tela inicial da Paróquia Santo Antônio de Pádua em Itaitinga com Secretaria, Confissões, Evangelho do dia, intenções de oração e destaques",
     caption: "Página inicial atual · Paróquia Santo Antônio de Pádua (Itaitinga, CE)",
   },
   agenda: {
     label: "Agenda",
     icon: CalendarDays,
     src: "/marketing/screenshots/itaitinga-agenda-atual.png",
+    desktopSrc: "/marketing/screenshots/itaitinga-agenda-desktop.png",
     width: 390,
     height: 844,
-    alt: "Tela atual da Agenda de Itaitinga no celular com calendário da semana e horários de missas na Matriz e capelas",
+    alt: "Agenda de Itaitinga com o calendário semanal e horários de missas nas comunidades",
     caption: "Agenda pública atual · Paróquia Santo Antônio de Pádua (Itaitinga, CE)",
   },
   igrejas: {
     label: "Igrejas",
     icon: MapPin,
     src: "/marketing/screenshots/itaitinga-igrejas-atual.png",
+    desktopSrc: "/marketing/screenshots/itaitinga-igrejas-desktop.png",
     width: 390,
     height: 844,
     alt: "Mapa atual das igrejas e capelas de Itaitinga com 7 locais cadastrados, marcadores da Matriz e botão Como chegar",
@@ -58,6 +64,7 @@ const heroScreens: Record<
     label: "Canais",
     icon: Link2,
     src: "/marketing/screenshots/itaitinga-canais-atual.png",
+    desktopSrc: "/marketing/screenshots/itaitinga-canais-desktop.png",
     width: 390,
     height: 844,
     alt: "Página atual de canais oficiais da Paróquia Santo Antônio de Pádua com inscrições, YouTube, Instagram, Facebook e atalhos da paróquia",
@@ -163,37 +170,77 @@ function ScreenshotLightbox({
           </button>
         </div>
         <div className="overflow-auto bg-[var(--color-stone)] p-3 sm:p-6">
-          <img
-            src={item.src}
-            alt={item.alt}
-            width={item.width}
-            height={item.height}
-            className="mx-auto block h-auto max-h-[76dvh] w-auto max-w-full rounded-xl border border-line shadow-md"
-          />
+          <picture>
+            {item.desktopSrc && <source media="(min-width: 768px)" srcSet={item.desktopSrc} width={1440} height={900} />}
+            <img
+              src={item.src}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              className="mx-auto block h-auto max-h-[76dvh] w-auto max-w-full rounded-xl border border-line shadow-md object-contain"
+            />
+          </picture>
         </div>
       </div>
     </div>
   );
 }
 
+const heroTabIds = Object.keys(heroScreens) as HeroScreenId[];
+const heroDescriptions: Record<HeroScreenId, string> = {
+  inicio: "Informações da paróquia sempre atualizadas.",
+  agenda: "Encontre os horários de missa em segundos.",
+  igrejas: "Localize a Igreja Matriz e as capelas no mapa.",
+  canais: "Acesse os contatos e canais oficiais em um só lugar.",
+};
+
 export function HeroPhonePreview() {
   const [tab, setTab] = useState<HeroScreenId>("inicio");
   const [autoPlay, setAutoPlay] = useState(true);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   const [zoomState, setZoomState] = useState<{ item: ScreenshotItem; trigger: HTMLElement } | null>(null);
   const tabRefs = useRef<Partial<Record<HeroScreenId, HTMLButtonElement | null>>>({});
-  const tabIds = Object.keys(heroScreens) as HeroScreenId[];
+  const stageRef = useRef<HTMLDivElement>(null);
+  const tabIds = heroTabIds;
   const current = heroScreens[tab];
+  const running = autoPlay && inView && pageVisible && !hovered && !focused && !zoomState && !reducedMotion;
 
   useEffect(() => {
-    if (!autoPlay || paused || zoomState) return;
-    if (typeof window === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => {
-      setTab((prev) => tabIds[(tabIds.indexOf(prev) + 1) % tabIds.length]);
+    const stage = stageRef.current;
+    if (!stage || typeof IntersectionObserver === "undefined") { setInView(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      const visible = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+      setInView(visible);
+      if (visible) stage.setAttribute("data-entered", "true");
+    }, { threshold: 0.35 });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const updateMotion = () => setReducedMotion(preference?.matches ?? false);
+    const updateVisibility = () => setPageVisible(!document.hidden);
+    preference?.addEventListener?.("change", updateMotion);
+    document.addEventListener("visibilitychange", updateVisibility);
+    updateVisibility();
+    return () => {
+      preference?.removeEventListener?.("change", updateMotion);
+      document.removeEventListener("visibilitychange", updateVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setTimeout(() => {
+      setTab(prev => heroTabIds[(heroTabIds.indexOf(prev) + 1) % heroTabIds.length]);
     }, 5000);
-    return () => window.clearInterval(timer);
-  }, [autoPlay, paused, zoomState, tabIds]);
+    return () => window.clearTimeout(timer);
+  }, [running, tab]);
 
   function selectTab(nextId: HeroScreenId, focus = false) {
     setAutoPlay(false);
@@ -205,11 +252,12 @@ export function HeroPhonePreview() {
   return (
     <>
       <div
+        ref={stageRef}
         className="landing-hero-stage"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onFocusCapture={() => setPaused(true)}
-        onBlurCapture={() => setPaused(false)}
+        onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
+        onPointerLeave={() => setHovered(false)}
+        onFocusCapture={event => setFocused(!event.target.closest("[data-demo-playback]"))}
+        onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
       >
         <button
           type="button"
@@ -300,7 +348,7 @@ export function HeroPhonePreview() {
                   }
                 }}
                 className={
-                  "min-h-9 touch-manipulation rounded-full px-3.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
+                  "min-h-11 touch-manipulation rounded-full px-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-3.5 " +
                   (active
                     ? "bg-primary text-white"
                     : "text-muted hover:text-ink")
@@ -310,6 +358,17 @@ export function HeroPhonePreview() {
               </button>
             );
           })}
+        </div>
+        <div className="relative z-1 grid w-full max-w-76 gap-2 px-1 text-center">
+          <p key={tab} className="landing-demo-caption m-0 min-h-10 text-sm font-semibold leading-5 text-primary" aria-live="off">
+            {heroDescriptions[tab]}
+          </p>
+          <div className="flex items-center gap-3">
+            <div className="flex flex-1 gap-1.5" aria-hidden="true">
+              {tabIds.map((id, index) => <span key={id} className="landing-demo-progress" data-state={index < tabIds.indexOf(tab) ? "done" : id === tab ? "current" : "next"} data-running={id === tab && running}><span /></span>)}
+            </div>
+            {!reducedMotion && <button type="button" data-demo-playback aria-label={autoPlay ? "Pausar demonstração automática" : "Reproduzir demonstração automática"} onClick={() => setAutoPlay(value => !value)} className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">{autoPlay ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}</button>}
+          </div>
         </div>
       </div>
 
@@ -421,7 +480,7 @@ export function DemoBentoGrid() {
           },
           {
             n: "02",
-            title: "Canais oficiais e Pix sem taxas",
+            title: "Canais oficiais",
             text: "WhatsApp, YouTube, Instagram e dízimo num único link. Até 6 estilos nos planos pagos.",
             to: demoParishPath("links"),
             link: "Ver canais ao vivo",

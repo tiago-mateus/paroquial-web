@@ -7,7 +7,7 @@ const catalog = {
   currency: "BRL", cycles: ["monthly", "annual"],
   plans: {
     free: { ...offer(0, 0), availability: "self_service" },
-    basic: offer(2790, 27000), premium: offer(4990, 49000), pro: offer(7990, 79000),
+    basic: offer(2990, 29900), premium: offer(2990, 29900), pro: offer(4990, 49900),
   },
   freeSignup: { version: "test", url: "https://example.test/termos", privacyVersion: "test", privacyUrl: "https://example.test/privacidade" },
 };

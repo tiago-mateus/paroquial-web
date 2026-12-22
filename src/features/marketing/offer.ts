@@ -11,7 +11,7 @@ export const plans: {
   {
     id: "basic",
     name: "Essencial",
-    monthly: 49.9,
+    monthly: 29.9,
     description: "Para organizar capelas, agenda ilimitada, campanhas e Mural de Orações.",
     features: [
       { label: "Até 15 igrejas e capelas" },
@@ -25,7 +25,7 @@ export const plans: {
   {
     id: "premium",
     name: "Essencial",
-    monthly: 49.9,
+    monthly: 29.9,
     popular: true,
     description: "Para organizar capelas, agenda ilimitada, campanhas, Mural de Orações e estatísticas.",
     features: [
@@ -40,7 +40,7 @@ export const plans: {
   {
     id: "pro",
     name: "Pro",
-    monthly: 89.9,
+    monthly: 49.9,
     description: "Para grandes paróquias e equipes maiores com igrejas ilimitadas e suporte prioritário.",
     features: [
       { label: "Igrejas e capelas ilimitadas" },

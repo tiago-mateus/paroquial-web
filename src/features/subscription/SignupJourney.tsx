@@ -27,7 +27,6 @@ export function SignupJourney({ children, login, plan, cycle, name, city, previe
     <div className="landing-theme grid min-h-dvh content-start bg-canvas text-ink lg:grid-cols-[42%_58%] lg:content-stretch">
       <aside className="relative isolate hidden overflow-clip bg-[var(--color-obsidian)] text-white lg:block">
         <div className="sticky top-0 flex min-h-dvh flex-col justify-between gap-10 p-[4vw]">
-          <img src="/marketing/comunidade-paroquial.webp" alt="" className="absolute inset-0 -z-20 size-full object-cover object-center" />
           <div className="absolute inset-0 -z-10 bg-linear-to-b from-[#0d1d17]/90 via-[#0d1d17]/45 to-[#0d1d17]/95" />
           <Link to="/" className="inline-flex w-fit items-center gap-2 text-2xl font-extrabold"><Church className="text-accent" />paroquial.</Link>
           <div className="max-w-md">

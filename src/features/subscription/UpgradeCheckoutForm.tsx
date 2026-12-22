@@ -113,7 +113,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy }: {
         <div>
           <h2 className="m-0 font-display text-2xl font-medium">Escolha seu plano</h2>
           <p className="mb-0 mt-1 text-sm text-muted">
-            Pague com Pix, boleto ou cartão de crédito direto na fatura segura do Asaas.
+            Preços de lançamento. Pague com Pix, boleto ou cartão de crédito direto na fatura segura do Asaas.
           </p>
         </div>
         <div role="group" aria-label="Ciclo de cobrança" className="inline-flex rounded-xl border border-line bg-canvas p-1">

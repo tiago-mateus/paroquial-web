@@ -1,11 +1,78 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { freemiumEnabled } from "../../shared/launchMode";
 import { clearRecentProductEvents, getRecentProductEvents } from "../../shared/lib/productAnalytics";
 import { LandingPage } from "./LandingPage";
+import { ParishRoutineSection } from "./ParishRoutineSection";
+import { HeroPhonePreview } from "./LandingShowcase";
 
 describe("Página de apresentação", () => {
+  it("avança a demonstração somente quando visível e permite pausar e navegar manualmente", () => {
+    let notify: IntersectionObserverCallback | undefined;
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    const { unmount } = render(<HeroPhonePreview />);
+    const step = () => act(() => vi.advanceTimersByTime(5000));
+    try {
+      step();
+      expect(screen.getByRole("tab", { name: "Início" })).toHaveAttribute("aria-selected", "true");
+      act(() => notify?.([{ isIntersecting: true, intersectionRatio: 0.8 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+      step();
+      expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Encontre os horários de missa em segundos.")).toBeVisible();
+      act(() => notify?.([{ isIntersecting: false, intersectionRatio: 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+      step();
+      expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-selected", "true");
+      act(() => notify?.([{ isIntersecting: true, intersectionRatio: 0.8 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+      fireEvent.click(screen.getByRole("button", { name: "Pausar demonstração automática" }));
+      step();
+      expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-selected", "true");
+      fireEvent.click(screen.getByRole("tab", { name: "Igrejas" }));
+      expect(screen.getByRole("tab", { name: "Igrejas" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Localize a Igreja Matriz e as capelas no mapa.")).toBeVisible();
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("revela cada situação separadamente à medida que entra na tela", () => {
+    let notify: IntersectionObserverCallback | undefined;
+    const observe = vi.fn();
+    const unobserve = vi.fn();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = vi.fn();
+    });
+    const { unmount } = render(<ParishRoutineSection />);
+    try {
+      const cards = screen.getAllByRole("button");
+      expect(observe).toHaveBeenCalledTimes(cards.length);
+      notify?.([{ target: cards[0], isIntersecting: true, intersectionRatio: 0.08 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      expect(cards[0]).not.toHaveAttribute("data-revealed");
+      notify?.([{ target: cards[0], isIntersecting: true, intersectionRatio: 0.2 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      expect(cards[0]).toHaveAttribute("data-revealed", "true");
+      expect(cards[1]).not.toHaveAttribute("data-revealed");
+      expect(unobserve).toHaveBeenCalledWith(cards[0]);
+      fireEvent.click(cards[1]);
+      expect(cards[0]).toHaveAttribute("data-revealed", "true");
+      expect(cards[1]).toHaveAttribute("aria-pressed", "true");
+      expect(cards[0]).toHaveAttribute("data-completed", "true");
+      expect(cards[1]).not.toHaveAttribute("data-completed");
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("registra a entrada na landing e a posição do CTA de cadastro", () => {
     clearRecentProductEvents();
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
@@ -37,16 +104,16 @@ describe("Página de apresentação", () => {
       "href",
       freemiumEnabled ? "/assinar/gratuito?plano=premium&ciclo=annual" : "/assinar/interesse?plano=premium&ciclo=annual",
     );
-    expect(essencial).toHaveTextContent(/40,83 por mês/);
-    expect(essencial).toHaveTextContent(/490,00\/ano/);
-    expect(essencial).toHaveTextContent(/Economize R\$ 108,80 por ano/);
+    expect(essencial).toHaveTextContent(/24,92 por mês/);
+    expect(essencial).toHaveTextContent(/299,00\/ano/);
+    expect(essencial).toHaveTextContent(/Economize R\$ 59,80 por ano/);
 
     fireEvent.click(within(plans).getByRole("button", { name: "Mensal" }));
     expect(within(essencial).getByRole("link", { name: "Escolher Essencial" })).toHaveAttribute(
       "href",
       freemiumEnabled ? "/assinar/gratuito?plano=premium&ciclo=monthly" : "/assinar/interesse?plano=premium&ciclo=monthly",
     );
-    expect(essencial).toHaveTextContent(/49,90 por mês/);
+    expect(essencial).toHaveTextContent(/29,90 por mês/);
 
     expect(
       within(plans).getByRole("link", {

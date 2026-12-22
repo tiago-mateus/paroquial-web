@@ -9,9 +9,9 @@ function renderForm(plan = "premium") {
 
 describe("Solicitação pelo WhatsApp", () => {
   it.each([
-    ["basic", /Essencial.*49,90/],
-    ["premium", /Essencial.*49,90/],
-    ["pro", /Pro.*89,90/],
+    ["basic", /Essencial.*29,90/],
+    ["premium", /Essencial.*29,90/],
+    ["pro", /Pro.*49,90/],
   ])("preserva o plano %s da landing com os valores oficiais", (id, label) => {
     renderForm(id);
     expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("Solicitação pelo WhatsApp", () => {
     expect(screen.getByRole("heading", { name: "Tudo pronto para enviar" })).toHaveFocus();
     expect(open).not.toHaveBeenCalled();
     const href = screen.getByRole("link", { name: /Abrir WhatsApp/ }).getAttribute("href")!;
-    expect(new URL(href).searchParams.get("text")).toMatch(/Plano escolhido: Pro.*89,90/);
+    expect(new URL(href).searchParams.get("text")).toMatch(/Plano escolhido: Pro.*49,90/);
     fireEvent.click(screen.getByRole("button", { name: "Editar dados" }));
     expect(screen.getByRole("heading", { name: "Ative o Paroquial na sua paróquia" })).toHaveFocus();
     expect(screen.getByRole("textbox", { name: "Seu nome" })).toHaveValue("Pessoa de teste");

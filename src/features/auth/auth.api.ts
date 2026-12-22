@@ -9,6 +9,7 @@ const sessionSchema = z.object({
   adminTenants: z.array(z.object({ id: z.string(), slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), name: z.string(), role: z.string() })),
   emailVerified: z.boolean().optional(),
   platformAdmin: z.boolean().optional(),
+  platformAdminEligible: z.boolean().optional(),
   onboardingRequired: z.boolean().optional(),
   linkedParishVerificationRequired: z.boolean().optional(),
 });
