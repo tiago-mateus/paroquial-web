@@ -9,7 +9,7 @@ import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
 import { SelectField } from "../../shared/components/SelectField";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
-import { trackProductEvent } from "../../shared/lib/productAnalytics";
+import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
 import { DailyLiturgyCard } from "../home/DailyLiturgyCard";
 import { HomeHeader } from "../home/HomeHeader";
 import type { LoginSession } from "../auth/auth.api";
@@ -47,7 +47,7 @@ function getPasswordStrength(value: string): { level: 0 | 1 | 2 | 3; label: stri
 }
 
 const post = <T,>(path: string, data?: unknown) =>
-  apiFetch<T>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data) });
+  apiFetch<T>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data), ...(path === "auth/register" ? { headers: { "X-Product-Visitor": getProductVisitorId() ?? "" } } : {}) });
 const code = (error: unknown) => (typeof error === "object" && error !== null && "code" in error ? error.code : "");
 const message = (error: unknown) =>
   typeof error === "object" && error !== null && "message" in error

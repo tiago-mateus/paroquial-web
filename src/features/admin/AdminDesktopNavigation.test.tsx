@@ -22,10 +22,10 @@ describe('AdminDesktopNavigation', () => {
 
   it('keeps the sidebar available after navigating to a subarea', () => {
     const navigation = renderNavigation();
-    const destination = within(navigation).getByRole('link', { name: 'Dados e contato' });
+    const destination = within(navigation).getByRole('link', { name: 'Formulários' });
     fireEvent.click(destination);
     expect(destination).toHaveAttribute('aria-current', 'page');
-    expect(within(navigation).getByRole('link', { name: 'Paróquia' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: 'Site' })).not.toHaveAttribute('aria-current');
     expect(within(navigation).getByRole('link', { name: 'Agenda' })).toBeInTheDocument();
     expect(document.body.style.overflow).not.toBe('hidden');
   });

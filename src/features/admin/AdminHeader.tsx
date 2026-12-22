@@ -1,11 +1,12 @@
-import { ChevronDown, Church, CreditCard, ExternalLink, LogOut, Sparkles, User } from 'lucide-react';
+import { ChevronDown, Church, CreditCard, ExternalLink, IdCard, LogOut, Sparkles, User } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const actionClass = 'flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-offset-[-2px] motion-reduce:transition-none';
 
-export function AdminHeader({ privatePreview, parishName, publicHref, onboardingHref, subscriptionHref, onSignOut, signingOut }: {
+export function AdminHeader({ privatePreview, parishName, publicHref, parishDataHref, onboardingHref, subscriptionHref, onSignOut, signingOut }: {
   privatePreview?: boolean;
+  parishDataHref?: string;
   parishName?: string;
   publicHref: string;
   onboardingHref?: string;
@@ -119,6 +120,12 @@ export function AdminHeader({ privatePreview, parishName, publicHref, onboarding
             <ExternalLink size={16} className="shrink-0 text-muted" aria-hidden="true" />
             {privatePreview ? "Visualizar prévia" : "Ver site público"}
           </Link>
+          {parishDataHref && (
+            <Link to={parishDataHref} onClick={closeMenu} className={`${actionClass} text-ink hover:bg-selection/60 active:bg-selection`}>
+              <IdCard size={16} className="shrink-0 text-muted" aria-hidden="true" />
+              Dados e contato
+            </Link>
+          )}
           {onboardingHref && (
             <Link to={onboardingHref} onClick={closeMenu} className={`${actionClass} text-ink hover:bg-selection/60 active:bg-selection`}>
               <Sparkles size={16} className="shrink-0 text-muted" aria-hidden="true" />

@@ -1,5 +1,9 @@
-import { CalendarDays, House, PanelsTopLeft, Church } from 'lucide-react';
+import { CalendarDays, House, PanelsTopLeft, Settings } from 'lucide-react';
 
+/**
+ * Até 4 abas por seção para caberem no celular sem rolagem lateral.
+ * "Dados e contato" fica no menu da conta (cabeçalho), pois é ajustado raramente.
+ */
 export const adminNavigation = [
   { label: 'Início', path: '', icon: House, navigationLabel: '', items: [] },
   { label: 'Agenda', path: 'calendario', icon: CalendarDays, navigationLabel: 'Áreas da agenda', items: [
@@ -9,12 +13,12 @@ export const adminNavigation = [
   { label: 'Site', path: 'site', icon: PanelsTopLeft, navigationLabel: 'Áreas do site público', items: [
     { label: 'Destaques', path: 'site/destaques' },
     { label: 'Links', path: 'site/canais' },
-    { label: 'Aparência', path: 'site/pagina-inicial' },
     { label: 'Comunidade', path: 'site/comunidade' },
-  ] },
-  { label: 'Paróquia', path: 'paroquia', icon: Church, navigationLabel: 'Áreas da paróquia', items: [
-    { label: 'Dados e contato', path: 'paroquia/dados' },
     { label: 'Igrejas e capelas', path: 'paroquia/igrejas' },
+  ] },
+  { label: 'Geral', path: 'site/pagina-inicial', icon: Settings, navigationLabel: 'Áreas gerais', items: [
+    { label: 'Aparência', path: 'site/pagina-inicial' },
+    { label: 'Formulários', path: 'site/formularios' },
     { label: 'Publicação', path: 'paroquia/publicacao' },
   ] },
 ];

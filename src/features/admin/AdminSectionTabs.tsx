@@ -26,7 +26,8 @@ export function AdminSectionTabs({ compact = false }: { compact?: boolean }) {
   }, [pathname]);
   const base = `/${tenantSlug}/admin`;
   const path = pathname.slice(base.length).replace(/^\/|\/$/g, "");
-  const section = adminNavigation.find(item => item.path === path.split("/")[0] || item.items.some(tab => tab.path === path));
+  const section = adminNavigation.find(item => item.items.some(tab => tab.path === path))
+    ?? adminNavigation.find(item => item.path && item.path === path.split("/")[0]);
   if (!section?.items.length) return null;
   return <nav ref={navRef} aria-label={section.navigationLabel} className={`mx-auto max-w-316 px-4 md:px-6 lg:hidden xl:px-8 ${compact ? '' : 'pt-1'}`}>
     <div className="flex gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[375px]:gap-5">

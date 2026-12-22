@@ -7,6 +7,10 @@ export type Intention = {
   content: string;
   createdAt: string;
   prayers: number;
+  forMass?: boolean;
+  isPublic?: boolean;
+  massDate?: string | null;
+  massTime?: string | null;
   mine?: boolean;
   prayed?: boolean;
   reported?: boolean;
@@ -19,6 +23,8 @@ export type Summary = {
   prayers: number;
   reports: number;
   unanswered: number;
+  mass?: number;
+  private?: number;
 };
 
 const temporaryKeys = new Map<string, string>();

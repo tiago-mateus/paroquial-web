@@ -124,12 +124,15 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                 aria-labelledby={"plano-" + plan.id}
                 aria-describedby="condicoes-planos"
                 className={
-                  "flex min-w-0 flex-col rounded-2xl bg-surface p-6 text-ink transition-shadow duration-150 " +
+                  "relative flex min-w-0 flex-col overflow-hidden rounded-2xl p-6 text-ink transition-shadow duration-150 " +
                   (featured
-                    ? "border-2 border-primary shadow-md ring-1 ring-primary/10"
-                    : "border border-line")
+                    ? "border-2 border-primary bg-linear-to-b from-selection/55 via-surface to-surface shadow-lg shadow-primary/10 ring-1 ring-primary/15"
+                    : "border border-line bg-surface")
                 }
               >
+                {featured ? (
+                  <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-primary" />
+                ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="m-0 text-xs font-semibold text-primary">
@@ -143,7 +146,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                     </h3>
                   </div>
                   {featured ? (
-                    <span className="rounded-full bg-selection px-2.5 py-1 text-[11px] font-bold text-primary">
+                    <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
                       Recomendado para paróquias com capelas
                     </span>
                   ) : null}
@@ -168,9 +171,16 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                   </p>
                 ) : (
                   <p className="mb-1 mt-2 text-sm tabular-nums text-muted">
-                    {cycle === "annual"
-                      ? `${annual.annualTotal}/ano · Economize ${activePrice.annualSaving} por ano`
-                      : `Ou ${annual.annualTotal}/ano (economize ${activePrice.annualSaving})`}
+                    {cycle === "annual" ? (
+                      <>
+                        {annual.annualTotal}/ano ·{" "}
+                        <span className={featured ? "font-semibold text-primary" : ""}>
+                          Economize {activePrice.annualSaving} por ano
+                        </span>
+                      </>
+                    ) : (
+                      `Ou ${annual.annualTotal}/ano (economize ${activePrice.annualSaving})`
+                    )}
                   </p>
                 )}
 

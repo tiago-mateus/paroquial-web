@@ -68,8 +68,8 @@ describe("Jornada de contratação", () => {
     show();
     const input = await screen.findByLabelText("Seu nome");
     fireEvent.change(input, { target: { value: "Maria" } });
-    fireEvent.click(screen.getByRole("button", { name: "Alterar plano" }));
-    fireEvent.click(screen.getByRole("button", { name: "Anual" }));
+    fireEvent.click(screen.getByRole("button", { name: "Alterar" }));
+    fireEvent.click(screen.getByRole("button", { name: /Anual/ }));
     fireEvent.click(screen.getByRole("button", { name: /Essencial/ }));
     expect(screen.getByLabelText("Seu nome")).toHaveValue("Maria");
     expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=annual");

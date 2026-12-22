@@ -40,6 +40,62 @@ export interface ProductEventPayload {
 
 const MAX_RECENT_EVENTS = 50;
 const recentEvents: ProductEventPayload[] = [];
+const visitorKey = "paroquial:analytics:visitor";
+const queueKey = "paroquial:analytics:queue";
+type QueuedEvent = { id: string; visitorId: string; event: ProductEventName; props: ProductEventProps };
+let pending: QueuedEvent[] = [];
+let visitorId: string | undefined;
+let sending = false;
+let initialized = false;
+
+export function getProductVisitorId() {
+  if (typeof window === "undefined" || typeof crypto.randomUUID !== "function") return undefined;
+  if (!visitorId) {
+    try { visitorId = localStorage.getItem(visitorKey) ?? undefined; } catch { /* Optional storage. */ }
+    visitorId ??= crypto.randomUUID();
+    try { localStorage.setItem(visitorKey, visitorId); } catch { /* Session-only fallback. */ }
+  }
+  return visitorId;
+}
+
+function persistQueue() {
+  try { localStorage.setItem(queueKey, JSON.stringify(pending)); } catch { /* The in-memory queue remains available. */ }
+}
+
+async function flush() {
+  if (sending) return;
+  sending = true;
+  try {
+    while (pending.length) {
+      const item = pending[0];
+      const response = await fetch("/api/v1/product-analytics/events", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(item) });
+      if (!response.ok && response.status !== 422) break;
+      pending = pending.filter(event => event.id !== item.id);
+      persistQueue();
+    }
+  } catch { /* Retry on the next event or when connectivity returns. */ }
+  finally { sending = false; }
+}
+
+function enqueue(event: ProductEventName, props: ProductEventProps) {
+  if (import.meta.env.MODE === "test" || typeof window === "undefined" || !getProductVisitorId()) return;
+  if (!initialized) {
+    initialized = true;
+    try {
+      pending = JSON.parse(localStorage.getItem(queueKey) ?? "[]");
+      if (!Array.isArray(pending)) pending = [];
+    } catch { pending = []; }
+    visitorId ??= crypto.randomUUID();
+    try { localStorage.setItem(visitorKey, visitorId); } catch { /* Session-only fallback. */ }
+    window.addEventListener("online", () => void flush());
+    window.addEventListener("pagehide", () => void flush());
+  }
+  const allowed = Object.fromEntries(Object.entries(props).filter(([key]) => ["plan", "cycle", "placement", "step", "channel"].includes(key)));
+  pending.push({ id: crypto.randomUUID(), visitorId: visitorId!, event, props: allowed });
+  pending = pending.slice(-250);
+  persistQueue();
+  void flush();
+}
 
 /**
  * Lightweight, PII-free product analytics dispatcher.
@@ -54,6 +110,7 @@ export function trackProductEvent(event: ProductEventName, props: ProductEventPr
   };
 
   recentEvents.push(payload);
+  try { enqueue(event, props); } catch { /* Analytics must never block the product. */ }
   if (recentEvents.length > MAX_RECENT_EVENTS) {
     recentEvents.shift();
   }

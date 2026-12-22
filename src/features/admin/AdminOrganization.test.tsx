@@ -73,7 +73,7 @@ describe("admin organization", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/sao-jose/admin/paroquia/igrejas"]}><Routes><Route path="/:tenantSlug/admin/*" element={<AdminLayout />} /></Routes></MemoryRouter></QueryClientProvider>);
     expect(screen.queryByRole("link", { name: "Mais" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Paróquia/ }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
+    expect(screen.getAllByRole("link", { name: /Site/ }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
   });
 
   it("shows the compact cover preview alongside theme and image controls", async () => {

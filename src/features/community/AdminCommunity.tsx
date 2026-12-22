@@ -16,10 +16,12 @@ type ConfirmAction =
   | { kind: "disable" }
   | { kind: "remove"; id: string };
 
-type Filter = "published" | "reported" | "removed";
+type Filter = "published" | "mass" | "private" | "reported" | "removed";
 
 const filters: ReadonlyArray<{ id: Filter; label: string }> = [
   { id: "published", label: "Publicadas" },
+  { id: "mass", label: "Para a Missa" },
+  { id: "private", label: "Privadas" },
   { id: "reported", label: "Denunciadas" },
   { id: "removed", label: "Removidas" },
 ];
@@ -162,11 +164,18 @@ function Panel({ slug }: { slug: string }) {
           <div
             role="tablist"
             aria-label="Filtrar intenções"
-            className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1"
+            className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {filters.map(({ id, label }) => {
               const active = activeFilter === id;
-              const badge = id === "reported" && data.reports > 0 ? data.reports : null;
+              const badge =
+                id === "reported" && data.reports > 0
+                  ? data.reports
+                  : id === "mass" && (data.mass ?? 0) > 0
+                    ? data.mass ?? null
+                    : id === "private" && (data.private ?? 0) > 0
+                      ? data.private ?? null
+                      : null;
               return (
                 <button
                   key={id}
@@ -174,13 +183,15 @@ function Panel({ slug }: { slug: string }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedFilter(id)}
-                  className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${
+                  className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${
                     active ? "bg-selection text-primary" : "text-muted hover:bg-selection/45 hover:text-ink"
                   }`}
                 >
-                  <span className="truncate">{label}</span>
+                  <span className="whitespace-nowrap">{label}</span>
                   {badge !== null ? (
-                    <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none text-warning">
+                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none ${
+                      id === "reported" ? "bg-warning/15 text-warning" : "bg-canvas text-muted"
+                    }`}>
                       {badge}
                     </span>
                   ) : null}

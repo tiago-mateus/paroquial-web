@@ -11,6 +11,7 @@ import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
 import { AdminConfirmDialog } from "../admin/AdminConfirmDialog";
 import { logout } from "../auth/auth.api";
+import { PlatformAnalytics } from "./PlatformAnalytics";
 
 const endpoint = "/api/v1/platform/parishes";
 const statusLabels = { published: "Publicada", draft: "Em preparação", suspended: "Suspensa" } as const;
@@ -80,7 +81,8 @@ export function PlatformParishesPage() {
       <h1 className="m-0 font-display text-4xl font-medium tracking-tight sm:text-5xl">Gestão de paróquias</h1>
       {signOut.isError && <p role="alert" className="text-danger">Não foi possível sair. Tente novamente.</p>}
       {accessError === "FORBIDDEN" ? <ErrorState className="mt-8" title="Acesso restrito" description="Entre com uma conta verificada autorizada pela equipe do Paroquial." /> : <>
-        <p className="mb-8 mt-3 text-muted">Consulte as contas responsáveis e gerencie a publicação das páginas.</p>
+        <p className="mb-8 mt-3 text-muted">Acompanhe a conversão e gerencie a publicação das páginas.</p>
+        {directory.isSuccess && <PlatformAnalytics />}
         <section aria-label="Diretório de paróquias" className="overflow-hidden rounded-2xl border border-line bg-surface">
           <div className="space-y-4 border-b border-line p-4 sm:p-5">
             <form role="search" onSubmit={event => { event.preventDefault(); setAppliedSearch(search.trim()); setPage(1); }} className="flex items-end gap-2">

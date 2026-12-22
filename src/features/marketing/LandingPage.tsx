@@ -5,8 +5,10 @@ import {
   CalendarDays,
   Check,
   Church,
+  ClipboardList,
   Clock3,
   ExternalLink,
+  HeartHandshake,
   Menu,
   MapPin,
   MessageCircle,
@@ -356,6 +358,43 @@ export function LandingPage() {
             <div className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-selection p-5 md:p-7">
               <p className="m-0 font-display text-2xl text-ink">Imagine sua paróquia assim, acessível em um só link.</p>
               <StartSite freeAvailable={freeAvailable} placement="demonstration" />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="novidades" className="landing-section border-t border-line bg-[var(--color-canvas)]">
+          <div className={LANDING_CONTAINER}>
+            <div className="mb-6 max-w-2xl">
+              <p className="mb-2 text-xs font-extrabold uppercase text-primary">Novidades</p>
+              <h2 id="novidades" className={LANDING_TITLE}>
+                Mais formas de aproximar a comunidade
+              </h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 md:gap-5">
+              <article className="rounded-2xl border border-line bg-surface p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="grid size-11 place-items-center rounded-xl bg-selection text-primary" aria-hidden="true">
+                    <ClipboardList size={22} />
+                  </span>
+                  <span className="rounded-full bg-selection px-2.5 py-1 text-xs font-semibold text-primary">Novo</span>
+                </div>
+                <h3 className="mb-2 mt-4 font-display text-2xl font-medium text-ink">Formulários de inscrição</h3>
+                <p className="m-0 text-sm leading-6 text-muted">
+                  Crie links próprios para inscrições de catequese, retiros e eventos com modelos prontos, controle de vagas e exportação das respostas em CSV.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-line bg-surface p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="grid size-11 place-items-center rounded-xl bg-selection text-primary" aria-hidden="true">
+                    <HeartHandshake size={22} />
+                  </span>
+                  <span className="rounded-full bg-selection px-2.5 py-1 text-xs font-semibold text-primary">Novo</span>
+                </div>
+                <h3 className="mb-2 mt-4 font-display text-2xl font-medium text-ink">Mural de intenções de oração</h3>
+                <p className="m-0 text-sm leading-6 text-muted">
+                  Ofereça um espaço acolhedor para que os fiéis enviem pedidos de oração pelo celular, com moderação simples e controle direto no painel.
+                </p>
+              </article>
             </div>
           </div>
         </section>

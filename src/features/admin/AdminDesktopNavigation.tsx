@@ -1,5 +1,5 @@
 import { launchMode } from "../../shared/launchMode";
-import { Church, CreditCard, Sparkles } from 'lucide-react';
+import { Church, CreditCard, IdCard, Sparkles } from 'lucide-react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { adminNavigation } from './adminNavigation';
 
@@ -19,17 +19,17 @@ export function AdminDesktopNavigation() {
       <ul className="m-0 grid list-none gap-3 p-0">
         {adminNavigation.map(({ label, path, icon: Icon, items }) => {
           const href = path ? `${base}/${path}` : base;
-          const subItems = items.filter((item) => item.path !== path);
-          const hasDirectPage = items.some((item) => item.path === path);
+          const isDirect = (item: { label: string; path: string }) => item.path === path && item.label === label;
+          const subItems = items.filter((item) => !isDirect(item));
+          const hasDirectPage = items.some(isDirect);
           const sectionActive = Boolean(items.length && (
             pathname === href
-            || pathname.startsWith(`${href}/`)
             || items.some((item) => pathname === `${base}/${item.path}` || pathname.startsWith(`${base}/${item.path}/`))
           ));
           return <li key={label}>
           <NavLink
             to={href}
-            end={!path || hasDirectPage}
+            end={!path || items.length > 0}
             className={items.length
               ? ({ isActive }) => `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isActive && hasDirectPage ? 'bg-selection text-primary' : isActive || sectionActive ? 'text-primary' : 'text-ink hover:bg-selection/60'}`
               : linkStyle}
@@ -38,10 +38,13 @@ export function AdminDesktopNavigation() {
         </li>;
         })}
       </ul>
-      {!launchMode ? <div className="mt-4 grid gap-1 border-t border-line pt-3">
+      <div className="mt-4 grid gap-1 border-t border-line pt-3">
+        <NavLink to={`${base}/paroquia/dados`} className={linkStyle}><IdCard size={20} className="shrink-0" aria-hidden="true" />Dados e contato</NavLink>
+        {!launchMode ? <>
         <NavLink to={`${base}/boas-vindas`} className={linkStyle}><Sparkles size={20} className="shrink-0" aria-hidden="true" />Primeiros passos</NavLink>
         <NavLink to={`${base}/assinatura`} className={linkStyle}><CreditCard size={20} className="shrink-0" aria-hidden="true" />Minha assinatura</NavLink>
-      </div> : null}
+        </> : null}
+      </div>
     </nav>
   </aside>;
 }

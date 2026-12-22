@@ -32,6 +32,8 @@ const AdminSchedulesPage = lazy(() => import("../features/admin/AdminSchedulesPa
 const AdminSettingsPage = lazy(() => import("../features/admin/AdminSettingsPage").then(m => ({ default: m.AdminSettingsPage })));
 
 const AdminCommunity = lazy(() => import("../features/community/AdminCommunity"));
+const AdminFormsPage = lazy(() => import("../features/forms/AdminFormsPage"));
+const PublicFormPage = lazy(() => import("../features/forms/PublicFormPage"));
 const publicPageLoaders = {
   community: () => import("../features/community/CommunityPage"),
   home: () => import("../features/home/PublicHomePage").then(m => ({ default: m.PublicHomePage })),
@@ -57,6 +59,7 @@ const routes = [
   { path: "/privacidade", element: <LegalPage kind="privacy" /> },
   { path: "/cadastro/termos", element: <RegistrationLegalPage kind="terms" /> },
   { path: "/cadastro/privacidade", element: <RegistrationLegalPage kind="privacy" /> },
+  { path: "/formularios/:tenantSlug/:formSlug", element: <PublicFormPage /> },
   { path: "/recuperar-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage /> },
   { path: "/redefinir-senha", element: launchMode && !freemiumEnabled ? <Navigate to="/login" replace /> : <PasswordRecoveryPage reset /> },
   ...(launchMode ? [{ path: "/__demo/pagamento", element: <Navigate to="/assinar" replace /> }] : []),
@@ -76,6 +79,8 @@ const routes = [
       { path: "site", element: <AdminSitePage /> },
       { path: "site/pagina-inicial", element: <AdminHomePage /> },
       { path: "site/comunidade", element: <AdminCommunity /> },
+      { path: "site/formularios", element: <AdminFormsPage /> },
+      { path: "formularios", element: <AdminLegacyRedirect path="site/formularios" /> },
       { path: "comunidade", element: <AdminLegacyRedirect path="site/comunidade" /> },
       { path: "site/destaques", element: <AdminHighlightsPage /> },
       { path: "site/canais", element: <AdminChannelsPage /> },

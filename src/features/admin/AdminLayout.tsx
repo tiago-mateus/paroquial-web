@@ -47,6 +47,7 @@ export function AdminLayout() {
         parishName={parish.data?.name}
         privatePreview={commercial.data?.published === false}
         publicHref={publicParishRootPath(tenantSlug)}
+        parishDataHref={`${base}/paroquia/dados`}
         onboardingHref={launchMode ? undefined : `${base}/boas-vindas`}
         subscriptionHref={launchMode && !freemiumEnabled ? undefined : `${base}/assinatura`}
         onSignOut={localAdminAccess ? undefined : () => void signOut()}
@@ -62,12 +63,14 @@ export function AdminLayout() {
       <main id="admin-main" tabIndex={-1} className="@container/admin m-0 min-w-0 max-w-none p-0 pb-[var(--admin-nav-offset)] focus:outline-none"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
       <div className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon,items}) => {
         const href = path ? `${base}/${path}` : base;
+        const owns = (sectionItems: { path: string }[]) => sectionItems.some(item => {
+          const subHref = `${base}/${item.path}`;
+          return pathname === subHref || pathname.startsWith(`${subHref}/`);
+        });
+        const claimedElsewhere = adminNavigation.some(other => other.label !== label && owns(other.items));
         const active = !path
           ? pathname === base || pathname === `${base}/`
-          : pathname === href || pathname.startsWith(`${href}/`) || items.some(item => {
-            const subHref = `${base}/${item.path}`;
-            return pathname === subHref || pathname.startsWith(`${subHref}/`);
-          });
+          : owns(items) || (!claimedElsewhere && (pathname === href || pathname.startsWith(`${href}/`)));
         return { label, icon, href, end: !path, active };
       })} /></div>
     </div>

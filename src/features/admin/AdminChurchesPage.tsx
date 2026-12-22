@@ -10,6 +10,7 @@ import { ErrorState } from "../../shared/components/PageState";
 import { buttonClasses } from "../../shared/styles/controls";
 import { ContextualUpsellCard } from "../subscription/UpsellNotice";
 import { AdminChoiceGroup } from "./AdminChoiceGroup";
+import { AdminCreateAction } from "./AdminCreateAction";
 import { AdminFormDialog } from "./AdminFormDialog";
 import { fieldClassName, fieldErrorClassName, labelClassName } from "./AdminFormStyles";
 import { formatBrazilianPhone, isValidBrazilianPhone } from "../../shared/lib/phone";
@@ -162,17 +163,15 @@ function ChurchesWorkspace({ tenantSlug }: { tenantSlug: string }) {
           <AdminSectionTabs compact />
           <h1 className="sr-only">Igrejas e capelas</h1>
           {!isEmpty && !atChurchLimit ? (
-            <div className="mx-auto flex max-w-316 justify-end px-4 pt-3 md:px-6 xl:px-8">
-              <button
-                ref={createRef}
-                type="button"
+            <div className="mx-auto flex max-w-316 justify-end px-4 pt-3 md:px-6 xl:px-8 empty:hidden">
+              <AdminCreateAction
+                buttonRef={createRef}
+                label="Nova Igreja"
+                accessibleLabel="Cadastrar nova igreja"
+                showMobileLabel
+                mobileHidden={Boolean(listOpen || editor || mapStyleOpen)}
                 onClick={openCreate}
-                aria-label="Cadastrar nova igreja"
-                className={buttonClasses.primary.sm}
-              >
-                <Plus size={16} aria-hidden="true" />
-                <span>Nova Igreja</span>
-              </button>
+              />
             </div>
           ) : null}
         </div>

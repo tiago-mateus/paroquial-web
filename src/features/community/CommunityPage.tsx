@@ -55,9 +55,12 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
   const [filter, setFilter] = useState<"recent" | "unanswered">("recent");
   const now = useNow();
   const [open, setOpen] = useState(false);
+  const [lastPrivate, setLastPrivate] = useState(false);
   const publish = useMutation({
-    mutationFn: (body: unknown) => community(slug, false, "intentions", "POST", body, tenantId),
-    onSuccess: () => {
+    mutationFn: (body: { isPublic?: boolean } & Record<string, unknown>) =>
+      community(slug, false, "intentions", "POST", body, tenantId),
+    onSuccess: (_, variables) => {
+      setLastPrivate(variables.isPublic === false);
       setOpen(false);
       setFilter("recent");
       return client.resetQueries({ queryKey: ["community", slug, false] });
@@ -96,7 +99,9 @@ function Wall({ slug, tenantId }: { slug: string; tenantId: string }) {
       </header>
       {publish.isSuccess && (
         <p role="status" className="m-0 text-success">
-          Sua intenção foi compartilhada. Que nossa comunidade esteja unida em oração por você.
+          {lastPrivate
+            ? "Sua intenção foi enviada para a secretaria (privada, não exibida no mural público)."
+            : "Sua intenção foi compartilhada. Que nossa comunidade esteja unida em oração por você."}
         </p>
       )}
       <section className="grid min-w-0 gap-3" aria-labelledby="community-intentions-title">
@@ -140,24 +145,36 @@ function Compose({
   pending: boolean;
   error: unknown;
   onClose: () => void;
-  send: (body: unknown) => void;
+  send: (body: { isPublic?: boolean } & Record<string, unknown>) => void;
 }) {
   const [content, setContent] = useState("");
   const [name, setName] = useState("");
+  const [forMass, setForMass] = useState(false);
+  const [isPublic, setIsPublic] = useState(true);
+  const [massDate, setMassDate] = useState("");
+  const [massTime, setMassTime] = useState("");
   const [consent, setConsent] = useState(false);
   return (
     <AdminFormDialog
       open
       eyebrow=""
       title="Pedir oração"
-      submitLabel="Publicar intenção"
-      dirty={!!(content || name || consent)}
+      submitLabel={forMass && !isPublic ? "Enviar para a Missa" : "Publicar intenção"}
+      dirty={!!(content || name || forMass || !isPublic || massDate || massTime || consent)}
       pending={pending}
       onClose={onClose}
       submitDisabled={!content.trim() || !consent}
       onSubmit={(event) => {
         event.preventDefault();
-        send({ content: content.trim(), name: name.trim() || undefined, consent });
+        send({
+          content: content.trim(),
+          name: name.trim() || undefined,
+          consent,
+          forMass,
+          isPublic: forMass ? isPublic : true,
+          massDate: forMass && massDate ? massDate : null,
+          massTime: forMass && massTime ? massTime : null,
+        });
       }}
     >
       <div className="grid gap-5">
@@ -183,6 +200,57 @@ function Compose({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <div className="grid gap-3 rounded-xl border border-line bg-canvas/50 p-3.5">
+          <label className="flex items-start gap-3 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 shrink-0 accent-primary"
+              checked={forMass}
+              onChange={(e) => setForMass(e.target.checked)}
+            />
+            <span>Também incluir como intenção para a Missa</span>
+          </label>
+          {forMass && (
+            <div className="grid gap-3 pl-8">
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="text-xs font-semibold text-muted">
+                  Data da Missa (opcional)
+                  <input
+                    type="date"
+                    className={fieldClasses.sm + " mt-1"}
+                    value={massDate}
+                    onChange={(e) => setMassDate(e.target.value)}
+                  />
+                </label>
+                <label className="text-xs font-semibold text-muted">
+                  Horário (opcional)
+                  <input
+                    type="time"
+                    className={fieldClasses.sm + " mt-1"}
+                    value={massTime}
+                    onChange={(e) => setMassTime(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="flex items-start gap-2.5 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                  checked={isPublic}
+                  onChange={(e) => setIsPublic(e.target.checked)}
+                />
+                <span>
+                  Exibir no mural para a comunidade rezar
+                  {!isPublic ? (
+                    <span className="block text-xs text-muted">
+                      Privada: visível apenas para a secretaria.
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
         <p className="m-0 text-sm leading-6 text-muted">
           Evite dados sensíveis, contatos, links e informações de terceiros. Você poderá excluir a intenção neste
           navegador enquanto mantiver os dados do site.{" "}
@@ -198,7 +266,9 @@ function Compose({
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />
-          Entendo que minha intenção e o nome informado ficarão públicos por até 30 dias.
+          {forMass && !isPublic
+            ? "Entendo que minha intenção será enviada à secretaria da paróquia para a Missa."
+            : "Entendo que minha intenção e o nome informado ficarão públicos por até 30 dias."}
         </label>
         {!!error && (
           <p role="alert" className="text-danger">
@@ -261,7 +331,14 @@ function IntentionCard({ slug, item, tenantId, now }: { slug: string; item: Inte
           <UserRound size={17} strokeWidth={1.75} />
         </span>
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <strong className="text-sm font-bold leading-5 text-ink [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong className="text-sm font-bold leading-5 text-ink [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
+            {item.forMass ? (
+              <span className="rounded-full bg-selection px-2 py-0.5 text-[11px] font-semibold text-primary">
+                Intenção de Missa
+              </span>
+            ) : null}
+          </div>
           <time dateTime={item.createdAt} className="text-xs leading-4 text-muted">{intentionTimeLabel(item.createdAt, now)}</time>
         </div>
         <div

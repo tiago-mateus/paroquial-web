@@ -178,37 +178,89 @@ function ScreenshotLightbox({
 
 export function HeroPhonePreview() {
   const [tab, setTab] = useState<HeroScreenId>("inicio");
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [paused, setPaused] = useState(false);
   const [zoomState, setZoomState] = useState<{ item: ScreenshotItem; trigger: HTMLElement } | null>(null);
   const tabRefs = useRef<Partial<Record<HeroScreenId, HTMLButtonElement | null>>>({});
   const tabIds = Object.keys(heroScreens) as HeroScreenId[];
   const current = heroScreens[tab];
 
-  function moveTabFocus(nextId: HeroScreenId) {
+  useEffect(() => {
+    if (!autoPlay || paused || zoomState) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      setTab((prev) => tabIds[(tabIds.indexOf(prev) + 1) % tabIds.length]);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, paused, zoomState, tabIds]);
+
+  function selectTab(nextId: HeroScreenId, focus = false) {
+    setAutoPlay(false);
     setTab(nextId);
     trackProductEvent("landing_demo_screen_selected", { area: "public", screen: nextId });
-    tabRefs.current[nextId]?.focus();
+    if (focus) tabRefs.current[nextId]?.focus();
   }
 
   return (
     <>
-      <div className="landing-hero-stage">
+      <div
+        className="landing-hero-stage"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={() => setPaused(false)}
+      >
         <button
           type="button"
-          onClick={(event) => setZoomState({ item: current, trigger: event.currentTarget })}
+          onClick={(event) => {
+            setAutoPlay(false);
+            setZoomState({ item: current, trigger: event.currentTarget });
+          }}
           aria-label={`Ampliar captura real da tela ${current.label}`}
-          className="group relative block w-full touch-manipulation bg-transparent p-0 text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)]"
+          className="group relative z-1 block w-full touch-manipulation bg-transparent p-0 text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
         >
           <div className="landing-agenda-device">
-            <div className="landing-agenda-device-screen">
-              <img
-                key={current.src}
-                src={current.src}
-                alt={current.alt}
-                width={current.width}
-                height={current.height}
-                fetchPriority={tab === "inicio" ? "high" : "auto"}
-                decoding="async"
-              />
+            <div className="landing-agenda-device-viewport">
+              <div aria-hidden="true" className="landing-agenda-device-status">
+                <span className="tabular-nums">9:41</span>
+                <span className="landing-agenda-device-island" />
+                <span className="flex items-center gap-1">
+                  <svg width="11" height="8" viewBox="0 0 11 8" fill="currentColor">
+                    <rect x="0" y="5" width="2" height="3" rx="0.5" />
+                    <rect x="3" y="3.5" width="2" height="4.5" rx="0.5" />
+                    <rect x="6" y="2" width="2" height="6" rx="0.5" />
+                    <rect x="9" y="0" width="2" height="8" rx="0.5" />
+                  </svg>
+                  <svg width="16" height="8" viewBox="0 0 16 8" fill="none">
+                    <rect x="0.5" y="0.5" width="13" height="7" rx="1.5" stroke="currentColor" strokeOpacity="0.45" />
+                    <rect x="2" y="2" width="10" height="4" rx="0.75" fill="currentColor" />
+                    <rect x="14.5" y="2.5" width="1.2" height="3" rx="0.4" fill="currentColor" fillOpacity="0.45" />
+                  </svg>
+                </span>
+              </div>
+              <div className="landing-agenda-device-screen">
+                {tabIds.map((id) => {
+                  const screen = heroScreens[id];
+                  const isActive = tab === id;
+                  return (
+                    <img
+                      key={id}
+                      src={screen.src}
+                      alt={isActive ? screen.alt : ""}
+                      aria-hidden={!isActive}
+                      data-active={isActive}
+                      width={screen.width}
+                      height={screen.height}
+                      fetchPriority={id === "inicio" ? "high" : "low"}
+                      decoding="async"
+                    />
+                  );
+                })}
+              </div>
+              <div aria-hidden="true" className="landing-agenda-device-bottom">
+                <span className="landing-agenda-device-home" />
+              </div>
             </div>
           </div>
           <span className="sr-only">Ampliar tela</span>
@@ -217,50 +269,47 @@ export function HeroPhonePreview() {
         <div
           role="tablist"
           aria-label="Telas reais do aplicativo"
-          className="grid w-full max-w-[18.5rem] grid-cols-4 gap-1 rounded-xl border border-line bg-surface p-1 shadow-xs"
+          className="relative z-1 inline-flex items-center gap-1 rounded-full border border-line bg-surface p-1 shadow-xs"
         >
-          {(Object.entries(heroScreens) as [HeroScreenId, (typeof heroScreens)[HeroScreenId]][]).map(
-            ([id, screen]) => {
-              const Icon = screen.icon;
-              const active = tab === id;
-              return (
-                <button
-                  key={id}
-                  ref={node => { tabRefs.current[id] = node; }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => { setTab(id); trackProductEvent("landing_demo_screen_selected", { area: "public", screen: id }); }}
-                  onKeyDown={event => {
-                    const index = tabIds.indexOf(id);
-                    if (event.key === "ArrowRight") {
-                      event.preventDefault();
-                      moveTabFocus(tabIds[(index + 1) % tabIds.length]);
-                    } else if (event.key === "ArrowLeft") {
-                      event.preventDefault();
-                      moveTabFocus(tabIds[(index - 1 + tabIds.length) % tabIds.length]);
-                    } else if (event.key === "Home") {
-                      event.preventDefault();
-                      moveTabFocus(tabIds[0]);
-                    } else if (event.key === "End") {
-                      event.preventDefault();
-                      moveTabFocus(tabIds[tabIds.length - 1]);
-                    }
-                  }}
-                  className={
-                    "flex min-h-10 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
-                    (active
-                      ? "bg-selection text-primary"
-                      : "text-muted hover:bg-canvas hover:text-ink")
+          {tabIds.map((id) => {
+            const screen = heroScreens[id];
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                ref={node => { tabRefs.current[id] = node; }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectTab(id)}
+                onKeyDown={event => {
+                  const index = tabIds.indexOf(id);
+                  if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    selectTab(tabIds[(index + 1) % tabIds.length], true);
+                  } else if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    selectTab(tabIds[(index - 1 + tabIds.length) % tabIds.length], true);
+                  } else if (event.key === "Home") {
+                    event.preventDefault();
+                    selectTab(tabIds[0], true);
+                  } else if (event.key === "End") {
+                    event.preventDefault();
+                    selectTab(tabIds[tabIds.length - 1], true);
                   }
-                >
-                  <Icon size={14} aria-hidden="true" />
-                  <span>{screen.label}</span>
-                </button>
-              );
-            },
-          )}
+                }}
+                className={
+                  "min-h-9 touch-manipulation rounded-full px-3.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
+                  (active
+                    ? "bg-primary text-white"
+                    : "text-muted hover:text-ink")
+                }
+              >
+                {screen.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

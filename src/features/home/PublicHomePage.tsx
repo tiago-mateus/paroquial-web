@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { publicParishPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ArrowDown, CalendarDays, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getTenantBanners } from "../../shared/api/banners";
 import { getTenantEvents, type CalendarEvent } from "../../shared/api/events";
@@ -117,6 +117,18 @@ export function PublicHomePage() {
                 <HomeHighlights
                   banners={bannersQuery.data ?? []}
                   bannersLoading={bannersQuery.isLoading}
+                  action={
+                    <a
+                      href="#today-agenda-title"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
+                    >
+                      <CalendarDays size={15} aria-hidden="true" />
+                      {todayEvents.length > 0
+                        ? `Horários · ${todayEvents.length} ${todayEvents.length === 1 ? "evento hoje" : "eventos hoje"}`
+                        : "Horários e celebrações"}
+                      <ArrowDown size={14} aria-hidden="true" />
+                    </a>
+                  }
                 />
                 {bannersQuery.isError ? (
                   <div>

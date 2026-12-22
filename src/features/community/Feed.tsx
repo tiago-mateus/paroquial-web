@@ -59,6 +59,16 @@ export function Feed({
         <article key={item.id} className="grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <strong className="text-primary [overflow-wrap:anywhere]">{item.name || "Anônimo"}</strong>
+            {item.forMass ? (
+              <span className="rounded-full bg-selection px-2 py-0.5 text-[11px] font-semibold text-primary">
+                Missa{item.massDate ? ` · ${item.massDate.split("-").reverse().join("/")}` : ""}{item.massTime ? ` ${item.massTime}` : ""}
+              </span>
+            ) : null}
+            {item.isPublic === false ? (
+              <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted ring-1 ring-line">
+                Privada (só secretaria)
+              </span>
+            ) : null}
             <time dateTime={item.createdAt} className="text-sm text-muted">
               {new Date(item.createdAt).toLocaleString("pt-BR", {
                 day: "numeric",

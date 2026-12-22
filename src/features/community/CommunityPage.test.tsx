@@ -50,11 +50,11 @@ it("exige ciência da publicação, mantém o texto após erro e envia sem nome"
   fireEvent.change(field, { target: { value: "Pela paz" } });
   const publish = screen.getByText("Publicar intenção");
   expect(publish).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("checkbox", { name: /ficarão públicos por até 30 dias/ }));
   fireEvent.click(publish);
   expect(await screen.findByRole("alert")).toHaveTextContent("Tente mais tarde.");
   expect(field).toHaveValue("Pela paz");
-  expect(body).toEqual({ content: "Pela paz", consent: true });
+  expect(body).toEqual({ content: "Pela paz", consent: true, forMass: false, isPublic: true, massDate: null, massTime: null });
 });
 
 it("reverte a oração quando a API recusa e mantém a chave na nova tentativa", async () => {
