@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
 import { buttonClasses } from '../../shared/styles/controls';
 import { useCommercialCatalog } from '../marketing/catalog.api';
+import { readAccountDraft } from '../subscription/signupDraft';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ export function LoginPage() {
     ? '?plano=' + plan + '&ciclo=' + (params.get('ciclo') === 'monthly' ? 'monthly' : 'annual') : '';
   const platformLogin = params.get('continuar') === 'gestao';
   const { freeSignup } = useCommercialCatalog();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => resumeSignup ? readAccountDraft()?.email ?? '' : '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);

@@ -2,8 +2,10 @@ import { demoMode, freemiumEnabled, integratedTenant, launchMode, localAdminAcce
 import { needsLaunchMocks } from '../../shared/lib/needsLaunchMocks';
 import { publicParishRootPath } from '../../shared/lib/publicParishRoutes';
 import { Clock, ExternalLink, MapPin, Plus, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { getSession } from '../auth/auth.api';
 import { formatWallDate, wallClockNow, wallDateKey } from '../../shared/lib/parishTime';
 import { useNow } from '../events/useNow';
 import { AdminPage, AdminPageContent } from './AdminPage';
@@ -14,7 +16,7 @@ import { buildParishStatus } from './dashboard/parishStatus';
 import { AttentionItem, SiteStatusCard } from './dashboard/SiteStatusCard';
 import { TodayAgenda, UpcomingAgenda } from './dashboard/TodayAgenda';
 import { DASHBOARD_DAYS, useDashboardData } from './dashboard/useDashboardData';
-import { readDismissed } from './dashboard/activation';
+import { readDismissed, remember } from './dashboard/activation';
 import { FreePlanPanel } from './dashboard/FreePlanPanel';
 import { DashboardAnalytics } from './dashboard/DashboardAnalytics';
 import { DashboardSummary } from './dashboard/DashboardSummary';
@@ -40,6 +42,8 @@ function formatStartsIn(item: OverviewEvent, nowMs: number) {
 
 export function AdminDashboardPage() {
   const { tenantSlug = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const session = useQuery({ queryKey: ['session'], queryFn: getSession, enabled: freemiumEnabled, retry: false });
   const base = `/${tenantSlug}/admin`;
   const publicHref = publicParishRootPath(tenantSlug);
   const wallNowMs = wallClockNow(useNow());
@@ -76,13 +80,22 @@ export function AdminDashboardPage() {
       ? `${todayCount} ${todayCount === 1 ? 'atividade' : 'atividades'} na agenda de hoje${urgent ? ' · 1 precisa de atenção' : '.'}`
       : 'Nenhuma atividade programada para hoje.';
 
-  const [minimized, setMinimized] = useState(() => readDismissed(tenantSlug));
+  const [minimized, setMinimized] = useState(() => searchParams.get('inicio') !== 'onboarding' && readDismissed(tenantSlug));
+  useEffect(() => {
+    if (searchParams.get('inicio') !== 'onboarding') return;
+    remember(tenantSlug, 'onboarding-dismissed', false);
+    setMinimized(false);
+    const next = new URLSearchParams(searchParams);
+    next.delete('inicio');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, tenantSlug]);
   const [celebrate, setCelebrate] = useState(false);
   const draft = commercial.data && !commercial.data.published && !commercial.data.suspended;
   if (freemiumEnabled && commercial.isLoading) return <AdminLoadingState label="Carregando início…" variant="dashboard" />;
   const onboarding = <FreePlanPanel
     slug={tenantSlug}
     name={parishName}
+    email={session.data?.user.email}
     data={commercial.data}
     minimized={minimized}
     onMinimize={setMinimized}
@@ -93,7 +106,7 @@ export function AdminDashboardPage() {
     hasEvent={events.data?.length ? true : undefined}
   />;
   if ((draft && !minimized) || (celebrate && commercial.data?.published)) {
-    return <AdminPage><AdminPageContent width="wide" className="gap-5 py-6">{onboarding}</AdminPageContent></AdminPage>;
+    return <AdminPage><AdminPageContent width="wide" className="gap-5 py-4 sm:py-6 xl:py-8">{onboarding}</AdminPageContent></AdminPage>;
   }
   const isEmptySetup = !loadingOverview && !featuredEvent && (churches.data?.length ?? 0) === 0;
   return (

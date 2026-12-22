@@ -26,7 +26,7 @@ function PublicShell() {
   useApplyParishTheme(tenantSlug);
   const { pathname, search } = useLocation();
   const page = matchPublicParishPage(pathname);
-  const fromDemo = tenantSlug === 'sao-jose' && page === 'calendar' && new URLSearchParams(search).get('origem') === 'demonstracao';
+  const fromDemo = tenantSlug === 'sao-jose' && new URLSearchParams(search).get('origem') === 'demonstracao';
   const tenant = usePublicTenant(tenantSlug);
   const previousView = useRef<string | null>(null);
   useEffect(() => {
@@ -43,7 +43,7 @@ function PublicShell() {
 
   return <div data-public-shell className="app-shell min-h-dvh bg-canvas pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] text-ink public-home-theme">
     {fromDemo ? <div className="flex flex-wrap items-center justify-center gap-x-4 border-b border-line bg-surface px-4 text-sm">
-      <span className="font-semibold">Agenda de demonstração</span>
+      <span className="font-semibold">{page === 'calendar' ? 'Agenda de demonstração' : 'Página de demonstração'}</span>
       <a href="/#planos" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Voltar aos planos do Paroquial</a>
     </div> : null}
     <Suspense fallback={<RouteLoading standalone />}><Outlet /></Suspense>

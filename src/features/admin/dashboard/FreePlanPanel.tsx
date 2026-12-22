@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { apiFetch } from "../../../shared/api/http";
@@ -11,6 +11,8 @@ import { PlanDiscovery } from "./PlanDiscovery";
 import { milestone, remember, setupTasks } from "./activation";
 import { ContextualUpsellCard, type UpsellResource } from "../../subscription/UpsellNotice";
 import type { CommercialStatus } from "./useCommercialStatus";
+import { FreeOnboardingGuide } from "./FreeOnboardingGuide";
+import { clearOnboardingDraft } from "./onboardingDraft";
 
 type Resource = keyof CommercialStatus["usage"];
 
@@ -25,20 +27,29 @@ export function FreePlanPanel(props: SetupProps) {
   const { slug, data, minimized, onMinimize, onCelebrate, celebrate, name = "Sua paróquia" } = props;
   const client = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const publishInFlight = useRef(false);
   const publish = useMutation({
     mutationFn: () => apiFetch<void>(`/api/v1/admin/tenants/${slug}/commercial/publish`, { method: "POST" }),
     onSuccess: async () => {
       trackProductEvent("parish_published", { plan: data?.plan });
       onCelebrate?.(true);
+      clearOnboardingDraft(slug);
       remember(slug, "onboarding-dismissed", false);
       const key = ["commercial", slug];
       client.setQueryData<CommercialStatus>(key, old => old ? { ...old, published: true } : old);
       await client.invalidateQueries({ queryKey: key });
     },
+    onSettled: () => { publishInFlight.current = false; },
   });
 
+  function publishSite() {
+    if (publishInFlight.current) return;
+    publishInFlight.current = true;
+    publish.mutate();
+  }
+
   const tasks = data ? setupTasks(slug, data, props) : [];
-  const ready = tasks.length > 0 && tasks.every(task => task.done);
+  const ready = tasks.length > 0 && (data?.plan === "free" ? tasks.slice(0, 2) : tasks).every(task => task.done);
   useEffect(() => {
     if (data?.published && ready) milestone(slug, "onboarding_completed", data.plan);
   }, [slug, data?.published, data?.plan, ready]);
@@ -59,8 +70,10 @@ export function FreePlanPanel(props: SetupProps) {
       <span className="text-sm text-muted">{planLabel} · Site em preparação</span>
       <button type="button" className={buttonClasses.ghost.md} onClick={() => toggle(false)}><ChevronDown size={16}/>Retomar primeiros passos</button>
     </div>;
+    if (data.plan === "free") return <FreeOnboardingGuide key={slug} {...props} data={data} onMinimize={toggle}
+      publish={publishSite} pending={publish.isPending} failed={publish.isError}/>;
     return <ActivationGuide {...props} data={data} planLabel={planLabel} onMinimize={toggle}
-      publish={() => publish.mutate()} pending={publish.isPending} failed={publish.isError}/>;
+      publish={publishSite} pending={publish.isPending} failed={publish.isError}/>;
   }
 
   const nearOrAtLimitResource = (Object.keys(labels) as Resource[]).find(resource => {
@@ -79,31 +92,32 @@ export function FreePlanPanel(props: SetupProps) {
   }
 
   const sharing = data.published ? (
-    <div className="flex flex-wrap items-center gap-2">
-      <a className={buttonClasses.primary.sm} target="_blank" rel="noopener noreferrer"
-        href={`https://wa.me/?text=${encodeURIComponent(`Confira os horários e contatos de ${name}: ${new URL(publicPath, window.location.origin).href}`)}`}
+    <div className={celebrate ? "grid gap-3 sm:grid-cols-2" : "flex flex-wrap items-center gap-2"}>
+      <a className={celebrate ? `${buttonClasses.primary.lg} sm:col-span-2` : buttonClasses.primary.sm} target="_blank" rel="noopener noreferrer"
+        href={`https://wa.me/?text=${encodeURIComponent(`Nossa paróquia agora tem um site oficial! Acompanhe as informações de ${name} em ${publicUrl}`)}`}
         onClick={() => trackProductEvent("parish_shared", { channel: "whatsapp" })}>
         Compartilhar no WhatsApp<span className="sr-only"> (abre em nova aba)</span>
       </a>
-      <Link className={buttonClasses.secondary.sm} to={publicPath}>
+      <Link className={celebrate ? buttonClasses.secondary.lg : buttonClasses.secondary.sm} to={publicPath}>
         <ExternalLink size={15} aria-hidden="true" /> Abrir site
       </Link>
-      <button className={buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
+      <button className={celebrate ? buttonClasses.secondary.lg : buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
         <Copy size={15} aria-hidden="true" /> {copied ? "Copiado" : "Copiar link"}
       </button>
     </div>
   ) : null;
 
   return <>
-    <section className="rounded-2xl border border-line bg-surface p-5">
-      {celebrate && <div role="status" className="mb-4">
-        <h2 className="m-0 flex items-center gap-2 font-display text-2xl"><Check className="text-primary"/>Sua paróquia está no ar!</h2>
-        <p className="my-2 break-all text-sm text-muted">{publicUrl}</p>
-        <p className="text-sm">Compartilhe o link nos grupos da comunidade e na bio do Instagram.</p>
+    <section className={celebrate ? "mx-auto grid w-full max-w-xl gap-5 rounded-2xl border border-line bg-surface p-4 sm:gap-6 sm:p-8" : "rounded-2xl border border-line bg-surface p-5"}>
+      {celebrate && <div role="status" className="grid justify-items-center gap-4 text-center">
+        <div className="grid size-16 place-items-center rounded-full bg-selection text-primary"><Check size={32} strokeWidth={2.5} aria-hidden="true"/></div>
+        <div><h2 className="m-0 font-display text-3xl font-medium leading-tight text-primary sm:text-4xl">Sua paróquia está no ar!</h2>
+          <p className="mb-0 mt-3 text-sm leading-6 text-muted">Compartilhe o link nos grupos da comunidade e na bio do Instagram. Os fiéis já podem acessar as informações que você publicou.</p></div>
+        <div className="w-full min-w-0 rounded-xl border border-line bg-canvas p-3 text-left sm:p-4"><p className="m-0 text-xs font-semibold text-muted">Endereço público</p><p className="mb-0 mt-1 break-all text-sm font-semibold leading-6 text-primary">{publicUrl}</p></div>
       </div>}
       {sharing}
-      {celebrate && <button type="button" className={buttonClasses.ghost.md} onClick={() => onCelebrate?.(false)}>Voltar ao painel</button>}
-      {data.plan === "free" && <>
+      {celebrate && <button type="button" className={`${buttonClasses.ghost.md} w-full border-t border-line rounded-t-none pt-3`} onClick={() => onCelebrate?.(false)}>Voltar ao painel</button>}
+      {data.plan === "free" && !celebrate && <>
         <dl className="mb-0 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           {(Object.keys(labels) as Resource[]).map((resource) => {
             const limit = data.limits[resource];
@@ -151,6 +165,6 @@ export function FreePlanPanel(props: SetupProps) {
 
       </>}
     </section>
-    <PlanDiscovery key={data.plan} slug={slug} data={data} name={name}/>
+    {!celebrate && <PlanDiscovery key={data.plan} slug={slug} data={data} name={name}/>}
   </>;
 }

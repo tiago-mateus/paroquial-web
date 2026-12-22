@@ -51,9 +51,9 @@ export function SignupJourney({ children, login, plan, cycle, name, city, previe
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
             <div>
               <strong>{plan.name}{plan.id !== "free" && (cycle === "annual" ? " · Anual" : " · Mensal")}</strong>
-              <p className="m-0 mt-1 text-muted">{plan.id === "free" ? "Matriz · Sem cartão" : price.equivalent + "/mês" + (cycle === "annual" ? " · " + price.annualTotal + " por ano" : "")}</p>
+              <p className="m-0 mt-1 text-muted">{plan.id === "free" ? "Gratuito permanente · Sem cartão" : price.equivalent + "/mês" + (cycle === "annual" ? " · " + price.annualTotal + " por ano" : "")}</p>
             </div>
-            <button type="button" aria-expanded={editing} className="py-2 font-semibold text-primary underline" onClick={() => setEditing(!editing)}>
+            <button type="button" aria-expanded={editing} className={`min-h-11 py-2 font-semibold underline ${plan.id === "free" ? "text-muted" : "text-primary"}`} onClick={() => setEditing(!editing)}>
               {editing ? "Fechar" : "Alterar plano"}
             </button>
             {editing && <div className="grid w-full gap-2 border-t border-line pt-3">

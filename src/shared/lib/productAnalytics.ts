@@ -1,4 +1,11 @@
 export type ProductEventName =
+  | "landing_viewed"
+  | "landing_cta_clicked"
+  | "landing_demo_opened"
+  | "landing_video_played"
+  | "landing_contact_clicked"
+  | "landing_billing_cycle_changed"
+  | "landing_demo_screen_selected"
   | "plan_selected"
   | "checkout_started"
   | "payment_pending"

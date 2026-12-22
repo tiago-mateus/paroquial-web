@@ -16,8 +16,10 @@ import type { LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
 import { bigButtonClass, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
+import { accountDraftKey, clearSignupDraft, parishDraftKey, readAccountDraft, readParishDraft, saveAccountDraft, saveParishDraft } from "./signupDraft";
+import { EmailVerificationNotice } from "./EmailVerificationNotice";
 
-type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean };
+type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean; linkedParishVerificationRequired?: boolean };
 type SlugStatus =
   | { state: "idle" }
   | { state: "checking"; slug: string }
@@ -94,8 +96,8 @@ export function FreeSignupPage() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<unknown>();
   const [showPassword, setShowPassword] = useState(false);
-  const [accountName, setAccountName] = useState("");
-  const [accountEmail, setAccountEmail] = useState("");
+  const [accountName, setAccountName] = useState(() => readAccountDraft()?.name ?? "");
+  const [accountEmail, setAccountEmail] = useState(() => readAccountDraft()?.email ?? "");
   const [password, setPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [accountTouched, setAccountTouched] = useState<Record<string, boolean>>({});
@@ -109,6 +111,10 @@ export function FreeSignupPage() {
   const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: "idle" });
   const [newParish, setCreatedParish] = useState<{ name: string; city: string; state: string; slug: string } | null>(null);
   const account = session.data;
+  const accountId = account?.user.id;
+  const restoredAccount = useRef<string | undefined>(undefined);
+  const [draftAccountId, setDraftAccountId] = useState<string>();
+  const actionInFlight = useRef(false);
   const parish = account?.adminTenants.length === 1 ? account.adminTenants[0] : undefined;
   const createdParish = parish && (newParish?.slug === parish.slug || requestedPlan)
     ? { name: parish.name, slug: parish.slug, city: newParish?.city ?? "", state: newParish?.state ?? "" }
@@ -144,6 +150,28 @@ export function FreeSignupPage() {
   const offers = commercialPlans.map(plan => ({ ...plan, ...catalog.data?.plans[plan.id] }));
   const selection = { plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null };
   const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (session.isSuccess && !account) saveAccountDraft({ name: accountName, email: accountEmail, step: 0 });
+  }, [account, accountEmail, accountName, session.isSuccess]);
+
+  useEffect(() => {
+    if (!accountId || restoredAccount.current === accountId) return;
+    restoredAccount.current = accountId;
+    const draft = readParishDraft(accountId);
+    setName(draft?.values.name ?? "");
+    setParishState(draft?.values.state ?? "");
+    setCity(draft?.values.city ?? "");
+    setSlug(draft?.values.slug ?? "");
+    setSlugEdited(draft?.slugEdited ?? false);
+    setDraftAccountId(accountId);
+  }, [accountId]);
+
+  useEffect(() => {
+    if (accountId && draftAccountId === accountId && activeStep === 1) {
+      saveParishDraft(accountId, { values: { name, state: parishState, city, slug }, step: 0, slugEdited });
+    }
+  }, [accountId, draftAccountId, activeStep, name, parishState, city, slug, slugEdited]);
 
   useEffect(() => {
     if (trackedStartRef.current || account || !session.isSuccess) return;
@@ -197,12 +225,17 @@ export function FreeSignupPage() {
   }
   if (parish && !createdParish) return <Navigate to={`/${parish.slug}/admin`} replace />;
   if (account?.platformAdmin && !parish) return <Navigate to="/gestao" replace />;
+  if (account?.linkedParishVerificationRequired) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
+    <h1 className="font-display text-3xl">Confirme seu e-mail</h1>
+    <p className="text-sm leading-6 text-muted">Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel.</p>
+    <EmailVerificationNotice email={account.user.email} allowCorrection={false}/>
+  </SignupJourney>;
 
   const headings = [
-    "Crie sua conta",
-    "Qual é a sua paróquia?",
+    requestedPlan ? "Crie sua conta" : "Crie o site da sua paróquia",
+    "Vamos identificar sua paróquia",
     createdParish?.name ?? "Assinatura da paróquia",
-    "Sua página está em preparação",
+    "Seu site foi criado!",
   ];
 
   function saveAccount(next: Account) {
@@ -211,7 +244,8 @@ export function FreeSignupPage() {
   }
 
   async function action(run: () => Promise<void>) {
-    if (busy) return;
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(true);
     setError("");
     setErrorCode(undefined);
@@ -221,12 +255,26 @@ export function FreeSignupPage() {
       setError(message(failure));
       setErrorCode(code(failure));
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   }
 
   const slugUnavailable =
     (slugStatus.state === "taken" && slugStatus.slug === trimmedSlug) || errorCode === "SLUG_TAKEN";
+  const addressSuffix = suggestSlug(city || parishState).slice(0, 24).replace(/-+$/, "");
+  const suggestedBase = suggestSlug(name).slice(0, Math.max(3, 63 - addressSuffix.length)).replace(/-+$/, "");
+  const suggestedAddress = sanitizeSlugInput([suggestedBase, addressSuffix].filter(Boolean).join("-")).replace(/-+$/, "");
+
+  function changeSlug(value: string) {
+    if (value === slug) return;
+    setSlug(value);
+    setSlugStatus({ state: "idle" });
+    if (errorCode === "SLUG_TAKEN") {
+      setErrorCode(undefined);
+      setError("");
+    }
+  }
 
   const trimmedAccountName = accountName.trim();
   const trimmedAccountEmail = accountEmail.trim();
@@ -265,6 +313,7 @@ export function FreeSignupPage() {
   const welcome = createdParish && (
     <div className="mt-4 space-y-5">
       <h2 className="m-0 font-display text-2xl break-words">Boas-vindas, {createdParish.name}!</h2>
+      <p className="m-0 text-sm leading-6 text-muted">O espaço digital da sua comunidade foi criado. Vamos adicionar as primeiras informações para que os fiéis possam utilizá-lo.</p>
       <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-2xl border border-line bg-surface">
         <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
         <div className="p-4"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
@@ -272,7 +321,7 @@ export function FreeSignupPage() {
       <p className="break-all text-sm font-semibold text-primary">paroquial.app/{createdParish.slug}</p>
       <p className="text-sm leading-6 text-muted">Comece pela Matriz e adicione a primeira missa. Você pode retomar os primeiros passos no painel.{!account?.emailVerified && " Confirme o e-mail antes de publicar."}</p>
       <div className="grid gap-3">
-        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin/paroquia/igrejas?action=new&inicio=matriz`}>Configurar a Matriz <ArrowRight size={18} /></Link>
+        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin?inicio=onboarding`}>Preparar meu site para publicação <ArrowRight size={18} /></Link>
         <Link className={outlineClass} to={`/${createdParish.slug}/admin`}>Ir para o painel</Link>
       </div>
     </div>
@@ -343,12 +392,11 @@ export function FreeSignupPage() {
       ) : requestedPlan && !catalog.data ? (
         <button className={outlineClass} type="button" onClick={() => void catalog.refetch()}>Recarregar preços</button>
       ) : !account && !terms ? (
-        <p role="status" className="mt-3 text-muted">
-          Cadastro indisponível no momento.{" "}
-          <Link className="font-semibold text-primary underline" to="/#planos">
-            Voltar aos planos
-          </Link>
-        </p>
+        <div className="mt-3 grid gap-3">
+          <p role="status" className="m-0 text-muted">Cadastro indisponível no momento. Seus dados preenchidos ficam salvos neste navegador.</p>
+          <button type="button" className={outlineClass} onClick={() => void catalog.refetch()}>Tentar novamente</button>
+          <Link className="font-semibold text-primary underline" to="/#planos">Voltar aos planos</Link>
+        </div>
       ) : createdParish && requestedPlan ? (
         <SignupPayment
           key={createdParish.slug}
@@ -365,7 +413,7 @@ export function FreeSignupPage() {
           <p className="mb-5 mt-2 text-sm leading-6 text-muted">
             {requestedPlan
               ? "O cadastro é gratuito. Você revisa o plano e o valor antes de gerar a fatura."
-              : "Comece com a Matriz no plano Gratuito, sem cartão."}
+              : "Comece com a Matriz. Em poucos passos, sua comunidade terá um endereço oficial para consultar horários e avisos."}
           </p>
           <form
             key="account"
@@ -393,9 +441,8 @@ export function FreeSignupPage() {
                   }),
                 );
                 setPassword("");
+                clearSignupDraft(accountDraftKey);
                 trackProductEvent("account_created", { method: "email", ...selection });
-                // Best effort: the code is ready when the user reaches the panel. They can resend it there.
-                void post("freemium/send-verification").catch(() => { /* O painel permite reenviar o código. */ });
               });
             }}
           >
@@ -596,8 +643,9 @@ export function FreeSignupPage() {
               ) : null}
 
               <button className={bigButtonClass} type="submit">
-                {busy ? "Criando conta…" : "Criar conta e continuar"}
+                {busy ? "Criando conta…" : "Criar minha conta e continuar"}
               </button>
+              {!requestedPlan && <p className="mb-0 mt-3 text-center text-xs leading-5 text-muted">Gratuito para a Matriz · Sem cartão de crédito · Você decide quando publicar</p>}
             </fieldset>
           </form>
         </>
@@ -642,6 +690,7 @@ export function FreeSignupPage() {
                   slug: saved.slug,
                 });
                 saveAccount(next);
+                if (accountId) clearSignupDraft(parishDraftKey(accountId));
                 trackProductEvent("parish_created", selection);
               });
             }}
@@ -660,7 +709,7 @@ export function FreeSignupPage() {
                   value={name}
                   onChange={(event) => {
                     setName(event.target.value);
-                    if (!slugEdited) setSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
+                    if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
                   }}
                 />
               </FormField>
@@ -786,7 +835,7 @@ export function FreeSignupPage() {
                         placeholder="minha-paroquia"
                         onChange={(event) => {
                           setSlugEdited(true);
-                          setSlug(sanitizeSlugInput(event.target.value));
+                          changeSlug(sanitizeSlugInput(event.target.value));
                         }}
                         required
                         minLength={3}
@@ -816,10 +865,15 @@ export function FreeSignupPage() {
                     </p>
                   </>
                 )}
+                {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
+                  <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-line px-3 text-left text-sm font-semibold text-primary break-all" onClick={() => { setSlugEdited(true); changeSlug(suggestedAddress); }}>
+                    Tentar {suggestedAddress}
+                  </button>
+                )}
               </FormField>
 
               <button type="submit" className={bigButtonClass + " mt-2"} disabled={busy || slugUnavailable}>
-                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e revisar assinatura" : "Criar espaço da paróquia"}
+                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e revisar assinatura" : "Criar meu site gratuito"}
               </button>
             </fieldset>
           </form>

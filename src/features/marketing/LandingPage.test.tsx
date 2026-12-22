@@ -2,18 +2,28 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { freemiumEnabled } from "../../shared/launchMode";
+import { clearRecentProductEvents, getRecentProductEvents } from "../../shared/lib/productAnalytics";
 import { LandingPage } from "./LandingPage";
 
 describe("Página de apresentação", () => {
-  it("leva à comparação dos planos pagos e preserva a alternativa gratuita", () => {
+  it("registra a entrada na landing e a posição do CTA de cadastro", () => {
+    clearRecentProductEvents();
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
-    const links = screen.getAllByRole("link", { name: "Comparar Essencial e Pro" });
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link).toHaveAttribute("href", "#planos");
+    const hero = screen.getByRole("region", { name: "O site oficial da sua paróquia, mais perto de cada fiel." });
+    fireEvent.click(within(hero).getByRole("link", { name: freemiumEnabled ? "Criar site gratuito" : "Ver planos e começar grátis" }));
+    expect(getRecentProductEvents()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event: "landing_viewed" }),
+      expect.objectContaining({ event: "landing_cta_clicked", props: { placement: "hero", plan: "free", self_service: freemiumEnabled } }),
+    ]));
+  });
+  it("destaca o começo gratuito e preserva os planos pagos e o gratuito", () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    const startLinks = screen.getAllByRole("link", { name: freemiumEnabled ? "Criar site gratuito" : /Ver planos e começar grátis/ });
+    expect(startLinks.length).toBeGreaterThanOrEqual(2);
     const plans = screen.getByRole("region", { name: "Planos para a sua paróquia" });
     const cards = within(plans).getAllByRole("article");
-    expect(cards.map(card => card.dataset.plan)).toEqual(["premium", "pro", "free"]);
-    expect(within(cards[1]).getByRole("link", { name: "Escolher Pro" })).toHaveAttribute(
+    expect(cards.map(card => card.dataset.plan)).toEqual(["free", "premium", "pro"]);
+    expect(within(cards[2]).getByRole("link", { name: "Escolher Pro" })).toHaveAttribute(
       "href", freemiumEnabled ? "/assinar/gratuito?plano=pro&ciclo=annual" : "/assinar/interesse?plano=pro&ciclo=annual",
     );
   });
@@ -40,7 +50,7 @@ describe("Página de apresentação", () => {
 
     expect(
       within(plans).getByRole("link", {
-        name: freemiumEnabled ? "Começar gratuitamente" : "Solicitar plano gratuito",
+        name: freemiumEnabled ? "Criar site gratuito" : "Solicitar plano gratuito",
       }),
     ).toHaveAttribute(
       "href",

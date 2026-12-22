@@ -10,13 +10,13 @@ import {
   type CommercialCycle,
   type CommercialPlan,
 } from "./commercialCatalog";
-import { LANDING_CONTAINER, LANDING_PRIMARY, LANDING_TITLE } from "./landingStyles";
+import { LANDING_CONTAINER, LANDING_TITLE } from "./landingStyles";
 
 const outline =
-  "inline-flex min-h-12 touch-manipulation items-center justify-center gap-2 rounded-xl border border-control-border bg-surface px-4 py-2 text-center text-sm font-bold text-ink transition-colors duration-150 hover:border-ink hover:bg-[var(--color-stone)]";
+  "inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-center text-sm font-semibold text-ink transition-colors duration-150 hover:border-primary/50 hover:bg-selection/40";
 
 const featuredCta =
-  "inline-flex min-h-12 touch-manipulation items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2 text-center text-sm font-extrabold text-[var(--color-accent-ink)] transition-colors duration-150 hover:bg-[#f2c761]";
+  "inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-center text-sm font-bold text-white transition-colors duration-150 hover:bg-primary-hover";
 
 function templatesLabel(count: number) {
   return count >= 6 ? "Todos os 6 estilos" : `${count} estilos`;
@@ -46,8 +46,8 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
             </h2>
             <p id="condicoes-planos" className="mb-0 mt-3 max-w-[54ch] leading-7 text-pretty text-muted">
               {essential && pro && essential.limits.churches !== null && pro.limits.churches === null
-                ? `O Essencial reúne até ${essential.limits.churches} igrejas e capelas. No Pro, cadastre todas as comunidades sem limite e conte com implantação assistida.`
-                : "Compare o espaço para igrejas, capelas e campanhas em cada plano."}
+                ? `Comece grátis com a Igreja Matriz. Quando precisar de mais capelas ou campanhas, evolua para o Essencial (até ${essential.limits.churches} igrejas) ou Pro (sem limite).`
+                : "Comece grátis com a Igreja Matriz e evolua conforme a comunidade crescer."}
             </p>
           </div>
 
@@ -59,20 +59,20 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
             <button
               type="button"
               aria-pressed={cycle === "annual"}
-              onClick={() => setCycle("annual")}
+              onClick={() => { setCycle("annual"); trackProductEvent("landing_billing_cycle_changed", { cycle: "annual" }); }}
               className={
-                "inline-flex min-h-10 touch-manipulation items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors duration-150 " +
+                "inline-flex min-h-10 touch-manipulation items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors duration-150 " +
                 (cycle === "annual"
-                  ? "bg-[var(--color-obsidian)] text-[var(--color-ivory)]"
+                  ? "bg-primary text-white"
                   : "text-muted hover:text-ink")
               }
             >
               <span>Anual</span>
               <span
                 className={
-                  "rounded-full px-2 py-0.5 text-[11px] font-extrabold " +
+                  "rounded-full px-2 py-0.5 text-[11px] font-bold " +
                   (cycle === "annual"
-                    ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)]"
+                    ? "bg-white/20 text-white"
                     : "bg-selection text-primary")
                 }
               >
@@ -82,11 +82,11 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
             <button
               type="button"
               aria-pressed={cycle === "monthly"}
-              onClick={() => setCycle("monthly")}
+              onClick={() => { setCycle("monthly"); trackProductEvent("landing_billing_cycle_changed", { cycle: "monthly" }); }}
               className={
-                "min-h-10 touch-manipulation rounded-lg px-4 text-sm font-bold transition-colors duration-150 " +
+                "min-h-10 touch-manipulation rounded-lg px-4 text-sm font-semibold transition-colors duration-150 " +
                 (cycle === "monthly"
-                  ? "bg-[var(--color-obsidian)] text-[var(--color-ivory)]"
+                  ? "bg-primary text-white"
                   : "text-muted hover:text-ink")
               }
             >
@@ -96,7 +96,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
         </div>
 
         <div id="planos-pagos" className="grid gap-5 lg:grid-cols-3">
-          {[...paid, ...plans.filter(plan => plan.id === "free")].map((plan) => {
+          {[...plans.filter(plan => plan.id === "free"), ...paid].map((plan) => {
             const isFree = plan.id === "free";
             const featured = plan.id === "premium";
             const monthly = commercialPrice(plan, "monthly");
@@ -113,7 +113,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
 
             const ctaLabel = isFree
               ? freeAvailable
-                ? "Começar gratuitamente"
+                ? "Criar site gratuito"
                 : "Solicitar plano gratuito"
               : `Escolher ${plan.name}`;
 
@@ -124,53 +124,40 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                 aria-labelledby={"plano-" + plan.id}
                 aria-describedby="condicoes-planos"
                 className={
-                  "flex min-w-0 flex-col rounded-2xl p-6 transition-shadow duration-150 " +
+                  "flex min-w-0 flex-col rounded-2xl bg-surface p-6 text-ink transition-shadow duration-150 " +
                   (featured
-                    ? "border border-[var(--color-obsidian)] bg-[var(--color-obsidian)] text-[var(--color-ivory)] shadow-xl"
-                    : "border border-line bg-surface text-ink")
+                    ? "border-2 border-primary shadow-md ring-1 ring-primary/10"
+                    : "border border-line")
                 }
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p
-                      className={
-                        "m-0 text-xs font-bold " +
-                        (featured ? "text-[var(--color-accent)]" : "text-primary")
-                      }
-                    >
+                    <p className="m-0 text-xs font-semibold text-primary">
                       {plan.idealFor}
                     </p>
                     <h3
                       id={"plano-" + plan.id}
-                      className={
-                        "mb-0 mt-1 font-display text-2xl " +
-                        (featured ? "text-[var(--color-ivory)]" : "text-ink")
-                      }
+                      className="mb-0 mt-1 font-display text-2xl text-ink"
                     >
                       {plan.name}
                     </h3>
                   </div>
+                  {featured ? (
+                    <span className="rounded-full bg-selection px-2.5 py-1 text-[11px] font-bold text-primary">
+                      Recomendado para paróquias com capelas
+                    </span>
+                  ) : null}
                 </div>
 
-                <p
-                  className={
-                    "mb-4 mt-2 text-sm leading-6 text-pretty lg:min-h-18 xl:min-h-12 " +
-                    (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")
-                  }
-                >
+                <p className="mb-4 mt-2 text-sm leading-6 text-pretty text-muted lg:min-h-18 xl:min-h-12">
                   {plan.description}
                 </p>
 
                 <p className="m-0 flex flex-wrap items-baseline gap-1.5">
-                  <strong
-                    className={
-                      "text-4xl font-extrabold tabular-nums " +
-                      (featured ? "text-[var(--color-ivory)]" : "text-ink")
-                    }
-                  >
+                  <strong className="text-4xl font-extrabold tabular-nums text-ink">
                     {isFree ? "R$ 0" : activePrice.equivalent}
                   </strong>{" "}
-                  <span className={"text-sm " + (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
+                  <span className="text-sm text-muted">
                     {isFree ? "para sempre" : "por mês"}
                   </span>
                 </p>
@@ -180,12 +167,7 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                     Permanente · sem cartão de crédito
                   </p>
                 ) : (
-                  <p
-                    className={
-                      "mb-1 mt-2 text-sm tabular-nums " +
-                      (featured ? "text-[var(--color-ivory-muted)]" : "text-muted")
-                    }
-                  >
+                  <p className="mb-1 mt-2 text-sm tabular-nums text-muted">
                     {cycle === "annual"
                       ? `${annual.annualTotal}/ano · Economize ${activePrice.annualSaving} por ano`
                       : `Ou ${annual.annualTotal}/ano (economize ${activePrice.annualSaving})`}
@@ -193,12 +175,12 @@ export function PlanPricing({ institutionalHref, plans, freeAvailable }: {
                 )}
 
                 <div className="pt-4">
-                  <Link className={(featured ? featuredCta : isFree ? outline : LANDING_PRIMARY) + " w-full"} to={ctaHref}
+                  <Link className={(featured || isFree ? featuredCta : outline) + " w-full"} to={ctaHref}
                     onClick={() => trackProductEvent("plan_selected", { plan: plan.id, cycle: isFree ? null : cycle })}>
                     {ctaLabel} <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
-                <PlanLimits plan={plan} dark={featured} />
+                <PlanLimits plan={plan} />
               </article>
             );
           })}
@@ -288,7 +270,7 @@ function PlanLimits({
   return (
     <div className={"mt-5 border-t pt-5 " + (dark ? "border-white/15" : "border-line")}>
       <dl className="mb-0 mt-0 grid gap-2 text-sm leading-6 tabular-nums">
-        {capacityRows.map(([id, name]) => (
+        {capacityRows.filter(([id]) => id === "churches" || id === "events").map(([id, name]) => (
           <div key={id} className="flex items-center justify-between gap-x-3">
             <dt className={"inline-flex items-center gap-2 font-medium " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
               <Check
@@ -303,19 +285,6 @@ function PlanLimits({
             </dd>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-x-3">
-          <dt className={"inline-flex items-center gap-2 font-medium " + (dark ? "text-[var(--color-ivory)]" : "text-ink")}>
-            <Check
-              size={15}
-              className={"shrink-0 " + (dark ? "text-[var(--color-accent)]" : "text-primary")}
-              aria-hidden="true"
-            />
-            <span>Estilos da página</span>
-          </dt>
-          <dd className={"m-0 font-semibold " + (dark ? "text-[var(--color-ivory-muted)]" : "text-muted")}>
-            {templatesLabel(plan.templatesCount)}
-          </dd>
-        </div>
       </dl>
 
       <ul

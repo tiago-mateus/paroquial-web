@@ -9,9 +9,8 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { publicParishPath } from "../../shared/lib/publicParishRoutes";
-
-const DEMO_SLUG = "paroquiaitaitinga";
+import { trackProductEvent } from "../../shared/lib/productAnalytics";
+import { demoParishPath } from "./demoParish";
 
 type ScreenshotItem = {
   src: string;
@@ -97,6 +96,7 @@ function ScreenshotLightbox({
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!item) return;
@@ -107,6 +107,24 @@ function ScreenshotLightbox({
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
 
@@ -128,6 +146,7 @@ function ScreenshotLightbox({
       className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 overscroll-contain sm:p-6"
     >
       <div
+        ref={dialogRef}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
       >
@@ -160,7 +179,15 @@ function ScreenshotLightbox({
 export function HeroPhonePreview() {
   const [tab, setTab] = useState<HeroScreenId>("inicio");
   const [zoomState, setZoomState] = useState<{ item: ScreenshotItem; trigger: HTMLElement } | null>(null);
+  const tabRefs = useRef<Partial<Record<HeroScreenId, HTMLButtonElement | null>>>({});
+  const tabIds = Object.keys(heroScreens) as HeroScreenId[];
   const current = heroScreens[tab];
+
+  function moveTabFocus(nextId: HeroScreenId) {
+    setTab(nextId);
+    trackProductEvent("landing_demo_screen_selected", { area: "public", screen: nextId });
+    tabRefs.current[nextId]?.focus();
+  }
 
   return (
     <>
@@ -190,7 +217,7 @@ export function HeroPhonePreview() {
         <div
           role="tablist"
           aria-label="Telas reais do aplicativo"
-          className="grid w-full max-w-[19.5rem] grid-cols-4 gap-1 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-sm"
+          className="grid w-full max-w-[18.5rem] grid-cols-4 gap-1 rounded-xl border border-line bg-surface p-1 shadow-xs"
         >
           {(Object.entries(heroScreens) as [HeroScreenId, (typeof heroScreens)[HeroScreenId]][]).map(
             ([id, screen]) => {
@@ -199,15 +226,33 @@ export function HeroPhonePreview() {
               return (
                 <button
                   key={id}
+                  ref={node => { tabRefs.current[id] = node; }}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setTab(id)}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => { setTab(id); trackProductEvent("landing_demo_screen_selected", { area: "public", screen: id }); }}
+                  onKeyDown={event => {
+                    const index = tabIds.indexOf(id);
+                    if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      moveTabFocus(tabIds[(index + 1) % tabIds.length]);
+                    } else if (event.key === "ArrowLeft") {
+                      event.preventDefault();
+                      moveTabFocus(tabIds[(index - 1 + tabIds.length) % tabIds.length]);
+                    } else if (event.key === "Home") {
+                      event.preventDefault();
+                      moveTabFocus(tabIds[0]);
+                    } else if (event.key === "End") {
+                      event.preventDefault();
+                      moveTabFocus(tabIds[tabIds.length - 1]);
+                    }
+                  }}
                   className={
-                    "flex min-h-10 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] " +
+                    "flex min-h-10 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
                     (active
-                      ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)]"
-                      : "text-white/75 hover:bg-white/10 hover:text-white")
+                      ? "bg-selection text-primary"
+                      : "text-muted hover:bg-canvas hover:text-ink")
                   }
                 >
                   <Icon size={14} aria-hidden="true" />
@@ -229,14 +274,14 @@ export function HeroPhonePreview() {
 }
 
 export function DemoBentoGrid() {
-  const [adminTab, setAdminTab] = useState<AdminScreenId>("destaques");
+  const [adminTab, setAdminTab] = useState<AdminScreenId>("eventos");
   const [zoomState, setZoomState] = useState<{ item: ScreenshotItem; trigger: HTMLElement } | null>(null);
   const currentAdmin = adminScreens[adminTab];
 
   return (
     <>
       {/* Split Editorial: Admin Panel */}
-      <div className="mt-14 grid items-center gap-8 border-t border-line pt-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+      <div className="mt-8 grid items-center gap-5 border-t border-line pt-8 lg:mt-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14 lg:pt-12">
         <div>
           <p className="mb-2 text-xs font-extrabold uppercase text-primary">
             Painel da secretaria e PASCOM
@@ -261,11 +306,11 @@ export function DemoBentoGrid() {
                     key={id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setAdminTab(id)}
+                    onClick={() => { setAdminTab(id); trackProductEvent("landing_demo_screen_selected", { area: "admin", screen: id }); }}
                     className={
-                      "min-h-10 touch-manipulation rounded-lg px-4 text-sm font-bold transition-colors duration-150 " +
+                      "min-h-10 touch-manipulation rounded-lg px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
                       (active
-                        ? "bg-[var(--color-obsidian)] text-[var(--color-ivory)]"
+                        ? "bg-primary text-white"
                         : "text-muted hover:text-ink")
                     }
                   >
@@ -278,7 +323,7 @@ export function DemoBentoGrid() {
 
           <div className="mt-6">
             <Link
-              to={publicParishPath("calendar", DEMO_SLUG) + "?origem=demonstracao"}
+              to={demoParishPath("calendar")}
               aria-label="Abrir agenda de demonstração"
               className="landing-story-link"
             >
@@ -291,9 +336,9 @@ export function DemoBentoGrid() {
           type="button"
           onClick={(event) => setZoomState({ item: currentAdmin, trigger: event.currentTarget })}
           aria-label={`Ampliar captura real de ${currentAdmin.label}`}
-          className="group relative block w-full touch-manipulation overflow-hidden rounded-2xl border border-line bg-[var(--color-stone)] p-3 text-left transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-4"
+          className="group relative block w-full touch-manipulation overflow-hidden rounded-2xl border border-line bg-[var(--color-canvas)] p-2.5 text-left transition-colors duration-150 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-3"
         >
-          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
             <img
               key={currentAdmin.src}
               src={currentAdmin.src}
@@ -302,11 +347,11 @@ export function DemoBentoGrid() {
               height={currentAdmin.height}
               loading="lazy"
               decoding="async"
-              className="block h-auto w-full"
+              className="block max-h-[245px] w-full object-contain sm:max-h-[360px] lg:max-h-[520px]"
             />
           </div>
-          <div className="mt-2.5 flex justify-end">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-obsidian)] px-3 py-1.5 text-xs font-bold text-[var(--color-ivory)]">
+          <div className="mt-2 flex justify-end">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-ink">
               <Maximize2 size={12} aria-hidden="true" />
               Ampliar tela
             </span>
@@ -315,36 +360,35 @@ export function DemoBentoGrid() {
       </div>
 
       {/* Hairline feature strip: text and live links only. The screens are already shown above. */}
-      <div className="mt-14 grid gap-8 border-t border-line pt-12 md:grid-cols-3 md:gap-10">
+      <div className="mt-8 grid gap-3 border-t border-line pt-8 md:grid-cols-3 md:gap-8 lg:mt-14 lg:pt-12">
         {[
           {
             n: "01",
             title: "Matriz e capelas no mapa",
             text: "Cada comunidade fácil de encontrar, com botão de rota no GPS em um toque.",
-            to: publicParishPath("churches", DEMO_SLUG),
+            to: demoParishPath("churches"),
             link: "Explorar mapa ao vivo",
             label: "Abrir mapa de demonstração",
           },
           {
             n: "02",
             title: "Canais oficiais e Pix sem taxas",
-            text: "WhatsApp, YouTube, Instagram e dízimo em um único link com até 6 estilos visuais.",
-            to: publicParishPath("links", DEMO_SLUG),
+            text: "WhatsApp, YouTube, Instagram e dízimo num único link. Até 6 estilos nos planos pagos.",
+            to: demoParishPath("links"),
             link: "Ver canais ao vivo",
             label: "Abrir canais de demonstração",
           },
           {
             n: "03",
             title: "Liturgia, confissões e métricas",
-            text: "O fiel encontra a liturgia do dia e os horários de confissão. A equipe acompanha os acessos pelo painel.",
-            to: publicParishPath("home", DEMO_SLUG),
+            text: "O fiel encontra a liturgia do dia e os horários de confissão. Nos planos pagos, a equipe acompanha os acessos.",
+            to: demoParishPath("home"),
             link: "Abrir página completa",
             label: "Abrir página inicial de demonstração",
           },
         ].map((item) => (
-          <article key={item.n} className="flex flex-col justify-between">
+          <article key={item.n} className="flex flex-col justify-between rounded-xl border border-line p-4 md:p-5">
             <div>
-              <span className="text-xs font-extrabold tabular-nums text-primary">{item.n}</span>
               <h3 className="mb-2 mt-2 font-display text-2xl font-medium text-balance text-ink">{item.title}</h3>
               <p className="mb-4 mt-0 text-sm leading-6 text-pretty text-muted">{item.text}</p>
             </div>

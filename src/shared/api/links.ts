@@ -33,6 +33,10 @@ export function createTenantLink(tenantSlug: string, input: UpsertLinkRequest) {
   return apiFetch<PublicLink>(`/api/v1/admin/tenants/${tenantSlug}/links`, { method: "POST", body: JSON.stringify(input) });
 }
 
+export function createInitialContact(tenantSlug: string, input: UpsertLinkRequest) {
+  return apiFetch<PublicLink>(`/api/v1/admin/tenants/${tenantSlug}/links/initial-contact`, { method: "POST", body: JSON.stringify(input) });
+}
+
 export function updateTenantLink(tenantSlug: string, linkId: string, input: UpsertLinkRequest) {
   return apiFetch<PublicLink>(`/api/v1/admin/tenants/${tenantSlug}/links/${linkId}`, { method: "PUT", body: JSON.stringify(input) });
 }

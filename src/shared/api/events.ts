@@ -48,6 +48,13 @@ export function createEvent(tenantSlug: string, input: CreateEventRequest) {
   });
 }
 
+export function createInitialMasses(tenantSlug: string, input: CreateEventRequest[]) {
+  return apiFetch<CalendarEvent[]>(`/api/v1/admin/tenants/${tenantSlug}/events/initial-masses`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export function updateEvent(tenantSlug: string, eventId: string, input: CreateEventRequest) {
   return apiFetch<CalendarEvent>(`/api/v1/admin/tenants/${tenantSlug}/events/${eventId}`, {
     method: "PUT",

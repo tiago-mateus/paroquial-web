@@ -8,6 +8,7 @@ import { FreePlanPanel } from "../admin/dashboard/FreePlanPanel";
 import { commercialPlans } from "../marketing/commercialCatalog";
 import { LoginPage } from "../auth/LoginPage";
 import { FreeSignupPage } from "./FreeSignupPage";
+import { saveParishDraft } from "./signupDraft";
 
 vi.mock("../../shared/launchMode", async original => ({
   ...await original<typeof import("../../shared/launchMode")>(), freemiumEnabled: true,
@@ -36,6 +37,7 @@ let current: typeof session | null;
 let billing: typeof pending | null;
 const checkout = vi.fn();
 beforeEach(() => {
+  sessionStorage.clear();
   current = session;
   billing = null;
   checkout.mockReset();
@@ -97,6 +99,25 @@ describe("Jornada de contratação", () => {
     expect(checkout).not.toHaveBeenCalled();
   });
 
+  it("restaura os dados da paróquia e libera novo endereço após conflito de disponibilidade", async () => {
+    current = { ...session, adminTenants: [] };
+    saveParishDraft("1", { values: { name: "Paróquia de Exemplo", state: "CE", city: "Fortaleza", slug: "exemplo" }, step: 0, slugEdited: true });
+    const original = vi.mocked(apiFetch).getMockImplementation()!;
+    vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+      if (path === "/api/v1/freemium/parish") throw { code: "SLUG_TAKEN", message: "Endereço ocupado" };
+      if (path.startsWith("/api/v1/freemium/addresses/")) return { available: true };
+      return original(path, options);
+    });
+    show();
+    expect(await screen.findByLabelText("Nome da paróquia")).toHaveValue("Paróquia de Exemplo");
+    const button = screen.getByRole("button", { name: "Criar paróquia e revisar assinatura" });
+    fireEvent.submit(button.closest("form")!);
+    expect(await screen.findByText("Endereço ocupado")).toBeVisible();
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Endereço público"), { target: { value: "exemplo-fortaleza" } });
+    expect(button).toBeEnabled();
+  });
+
   it("gera apenas uma fatura e aguarda confirmação antes das boas-vindas", async () => {
     show();
     fireEvent.change(await screen.findByLabelText("CPF ou CNPJ"), { target: { value: "12345678901" } });
@@ -126,7 +147,7 @@ describe("Jornada de contratação", () => {
   it("permite seguir gratuitamente antes de gerar fatura", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: /Continuar com o plano Gratuito/ }));
-    expect(await screen.findByRole("link", { name: "Configurar a Matriz" })).toHaveAttribute("href", "/exemplo/admin/paroquia/igrejas?action=new&inicio=matriz");
+    expect(await screen.findByRole("link", { name: "Preparar meu site para publicação" })).toHaveAttribute("href", "/exemplo/admin?inicio=onboarding");
     expect(checkout).not.toHaveBeenCalled();
   });
 

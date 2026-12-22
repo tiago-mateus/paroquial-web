@@ -10,6 +10,7 @@ const sessionSchema = z.object({
   emailVerified: z.boolean().optional(),
   platformAdmin: z.boolean().optional(),
   onboardingRequired: z.boolean().optional(),
+  linkedParishVerificationRequired: z.boolean().optional(),
 });
 
 export type LoginSession = z.infer<typeof sessionSchema>;

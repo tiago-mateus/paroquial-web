@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, ChevronDown, RotateCcw, SlidersHorizontal, Wand2 } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { ColorPickerButton } from "./ColorPickerPopover";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
 import {
@@ -44,6 +44,27 @@ export function ThemeEditor({
   const canUndo = savedTheme ? !sameTheme(draft, savedTheme) : false;
   const previewTokens = colors ? (themeTokens(colors) as CSSProperties) : undefined;
   const scopeText = shared ? "Visível para todos após salvar." : "Salvo neste navegador.";
+
+  useEffect(() => {
+    if (!colors || typeof document === "undefined") return;
+    const root = document.documentElement;
+    const nextTokens = themeTokens(colors);
+    for (const [token, value] of Object.entries(nextTokens)) {
+      root.style.setProperty(token, value);
+    }
+    return () => {
+      if (savedTheme) {
+        const restoreTokens = themeTokens(savedTheme);
+        for (const [token, value] of Object.entries(restoreTokens)) {
+          root.style.setProperty(token, value);
+        }
+      } else {
+        for (const token of Object.keys(nextTokens)) {
+          root.style.removeProperty(token);
+        }
+      }
+    };
+  }, [colors, savedTheme]);
 
   return (
     <fieldset disabled={pending} className="m-0 grid min-w-0 gap-4 border-0 p-0">

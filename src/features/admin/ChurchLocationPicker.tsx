@@ -37,7 +37,7 @@ function currentPosition() {
 }
 const overlayButtonClass = "inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-ink shadow-[0_4px_14px_rgb(15_23_42/0.18)] transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70";
 
-export function ChurchLocationPicker({ location, center, centerZoom, searchNear, address, active = true, registration = false, placeLabel = "igreja", onLocationChange, onAddressChange }: {
+export function ChurchLocationPicker({ location, center, centerZoom, searchNear, address, active = true, registration = false, placeLabel = "igreja", initialSearch = "", onLocationChange, onAddressChange }: {
   location: ChurchLocation;
   center: ChurchLocation;
   centerZoom?: number;
@@ -46,6 +46,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   address: string;
   registration?: boolean;
   placeLabel?: string;
+  initialSearch?: string;
   active?: boolean;
   onLocationChange: (location: ChurchLocation) => void;
   onAddressChange: (address: string) => void;
@@ -53,7 +54,7 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   const [selectionError, setSelectionError] = useState("");
   const [mapDraft, setMapDraft] = useState<MapDraft>();
   const searchOrigin = validLocation(location) ? location : searchNear;
-  const search = useLocationSearch(searchOrigin);
+  const search = useLocationSearch(searchOrigin, initialSearch);
   const [suggestion, setSuggestion] = useState<{ address: string; status: "loading" | "ready" } | null>(null);
   const [autoFilled, setAutoFilled] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<"idle" | "loading">("idle");
@@ -192,8 +193,8 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   );
 }
 
-function useLocationSearch(near?: ChurchLocation) {
-  const [query, setQuery] = useState("");
+function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
+  const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const abortRef = useRef<AbortController | null>(null);
