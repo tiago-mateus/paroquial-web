@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronDown, CircleAlert, ExternalLink, Globe, LockKeyhole, Mail, MapPin, MessageCircle, Minus, Phone, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, CircleAlert, ExternalLink, Globe, Mail, MapPin, MessageCircle, Minus, Phone, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { createChurch, getTenantChurches, hasValidChurchCoordinates, type PublicChurch } from "../../../shared/api/churches";
@@ -18,7 +18,6 @@ import { defaultTheme, parseTheme, sameTheme, themeTokens } from "../../../share
 import { saveParishTheme, themeQueryKey, useParishTheme } from "../../../shared/theme/parishTheme";
 import { HomeHeader } from "../../home/HomeHeader";
 import { EmailVerificationNotice } from "../../subscription/EmailVerificationNotice";
-import { SignupPayment } from "../../subscription/SignupJourney";
 import { commercialPlans } from "../../marketing/commercialCatalog";
 import { ChurchLocationPicker } from "../ChurchLocationPicker";
 import { brazilOverview } from "../churchMapViewport";
@@ -30,7 +29,7 @@ import type { SetupProps } from "./ActivationGuide";
 import { milestone, recordCreation, setupTasks } from "./activation";
 import { clearPendingPlan, massSchedule, onboardingSteps, readOnboardingDraft, readPendingPlan, saveOnboardingDraft, type OnboardingDraft, type OnboardingStep } from "./onboardingDraft";
 import { ParishPreview } from "./ParishPreview";
-import { PlanActivationDialog } from "./PlanActivationDialog";
+import { FreeReadyDialog, PlanActivationDialog } from "./PlanActivationDialog";
 import { OnboardingFrame, OnboardingProgress } from "./OnboardingFrame";
 import type { CommercialStatus } from "./useCommercialStatus";
 
@@ -95,7 +94,9 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
   const [editing, setEditing] = useState(false);
   const [pendingPlan, setPendingPlan] = useState(() => readPendingPlan(slug));
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [freeDialogOpen, setFreeDialogOpen] = useState(false);
   const planDialogShown = useRef(false);
+  const freeDialogShown = useRef(false);
   const inFlight = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
@@ -111,12 +112,16 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
   useEffect(() => { milestone(slug, "dashboard_first_access", data.plan); }, [slug, data.plan]);
   useEffect(() => { saveOnboardingDraft(slug, draft); }, [slug, draft]);
   useEffect(() => {
-    // Abre uma única vez ao chegar na última etapa com um plano pago escolhido e o e-mail confirmado.
-    if (step === "review" && verified && pendingPlan && data.plan === "free" && !planDialogShown.current) {
+    // Abre uma única vez ao chegar na última etapa com o e-mail confirmado.
+    if (step !== "review" || !verified || data.plan !== "free") return;
+    if (pendingPlan && !planDialogShown.current) {
       planDialogShown.current = true;
       setPlanDialogOpen(true);
+    } else if (!pendingPlan && !data.published && !freeDialogShown.current) {
+      freeDialogShown.current = true;
+      setFreeDialogOpen(true);
     }
-  }, [step, verified, pendingPlan, data.plan]);
+  }, [step, verified, pendingPlan, data.plan, data.published]);
   useEffect(() => {
     if (!firstRender.current) {
       window.scrollTo({ top: 0 });
@@ -254,21 +259,29 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
     done: item === "church" || item === "event" || item === "contact" ? taskByStep[item].done : item === "appearance" ? draft.appearanceReviewed : false,
   }));
   const planLabel = pendingPlan?.plan === "pro" ? "Pro" : "Essencial";
+  const checklistItems = [
+    { id: "event", label: "Horários de celebrações", done: taskByStep.event.done },
+    { id: "contact", label: "Contato da secretaria", done: taskByStep.contact.done },
+    { id: "church", label: "Igreja Matriz", done: taskByStep.church.done },
+  ];
   return <>
   {planDialogOpen && pendingPlan ? <PlanActivationDialog
     slug={slug}
     planLabel={planLabel}
     selection={pendingPlan}
     offers={commercialPlans}
-    items={[
-      { id: "event", label: "Horários de celebrações", done: taskByStep.event.done },
-      { id: "contact", label: "Contato da secretaria", done: taskByStep.contact.done },
-      { id: "church", label: "Igreja Matriz", done: taskByStep.church.done },
-    ]}
+    items={checklistItems}
     publishing={pending}
     onClose={() => setPlanDialogOpen(false)}
     onUseFree={() => { clearPendingPlan(slug); setPendingPlan(null); setPlanDialogOpen(false); }}
     onPublish={() => { setPlanDialogOpen(false); publish(); }}
+  /> : null}
+  {freeDialogOpen && !pendingPlan ? <FreeReadyDialog
+    slug={slug}
+    items={checklistItems}
+    publishing={pending}
+    onClose={() => setFreeDialogOpen(false)}
+    onPublish={() => { setFreeDialogOpen(false); publish(); }}
   /> : null}
   <OnboardingFrame title={titles[step]} description={descriptions[step]} headingRef={heading}
     onPause={() => onMinimize?.(true)} pending={busyOrPending}
@@ -288,27 +301,18 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
             <a className={`${buttonClasses.secondary.lg} w-full`} href={`${publicParishRootPath(slug)}?previa=painel`} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" /> Visualizar meu site <span className="sr-only">(abre em nova aba)</span></a>
             {!verified && <EmailVerificationNotice slug={slug} email={email}/>}
             {verified && pendingPlan && data.plan === "free" ? (
-              <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-                <div className="flex items-center justify-between gap-3 border-b border-line bg-canvas/55 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="m-0 text-sm font-bold text-ink">Ativar plano {pendingPlan.plan === "pro" ? "Pro" : "Essencial"}</p>
-                    <p className="m-0 text-xs text-muted">Opcional — você também pode publicar no Gratuito agora.</p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-selection px-2.5 py-1 text-[11px] font-bold text-primary">
-                    <LockKeyhole size={12} aria-hidden="true" />
-                    Seguro
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-selection/35 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="m-0 text-sm font-semibold text-ink">Plano {planLabel} pendente</p>
+                  <p className="m-0 text-xs text-muted">Opcional — você também pode publicar no Gratuito.</p>
                 </div>
-                <div className="p-4">
-                  <SignupPayment
-                    key={`${slug}:${pendingPlan.plan}`}
-                    initialSelection={pendingPlan}
-                    slug={slug}
-                    offers={commercialPlans}
-                    onContinue={() => { clearPendingPlan(slug); setPendingPlan(null); }}
-                    welcome={<p className="m-0 text-sm font-semibold text-primary">Plano ativado! Agora você já pode publicar seu site.</p>}
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPlanDialogOpen(true)}
+                  className={`${buttonClasses.primary.md} shrink-0`}
+                >
+                  Ativar plano {planLabel}
+                </button>
               </div>
             ) : null}
             {!verified && pendingPlan && data.plan === "free" ? (

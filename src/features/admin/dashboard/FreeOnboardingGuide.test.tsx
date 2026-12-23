@@ -116,7 +116,7 @@ it("libera a ativação do plano pago no final do onboarding apenas após confir
   });
   show({ ...data, emailVerified: true });
   fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
-  expect(await screen.findByText("Ativar plano Pro")).toBeVisible();
+  expect(await screen.findByText(/Ative o plano Pro para concluir/)).toBeVisible();
   expect(await screen.findByLabelText("CPF ou CNPJ")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeInTheDocument();
 });

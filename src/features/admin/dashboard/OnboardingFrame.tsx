@@ -44,8 +44,8 @@ export function OnboardingFrame({ title, description, headingRef, progress, prev
   onPause?: () => void;
   pending?: boolean;
 }) {
-  return <div data-onboarding-focus className="mx-auto grid w-full max-w-xl min-w-0 gap-6 px-2 pb-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(280px,36%)] lg:items-start lg:gap-8 lg:px-0 lg:pt-6">
-    <section aria-labelledby="onboarding-step-title" className="min-w-0 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:p-8">
+  return <div data-onboarding-focus className="mx-auto grid w-full max-w-xl min-w-0 gap-5 rounded-3xl bg-[radial-gradient(ellipse_80%_45%_at_50%_0%,var(--color-selection)_0%,transparent_72%)] px-1 pb-6 pt-2 sm:px-2 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(280px,36%)] lg:items-start lg:gap-8 lg:rounded-none lg:bg-none lg:px-0 lg:pt-6">
+    <section aria-labelledby="onboarding-step-title" className="min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_30px_-16px_rgba(22,59,49,0.16)] sm:p-6 lg:p-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-1">
         <p className="m-0 inline-flex items-center gap-1.5 text-xs font-semibold text-primary"><LockKeyhole size={14} aria-hidden="true" /> Site privado</p>
         <button type="button" disabled={pending} className={`${buttonClasses.ghost.sm} min-h-11 px-2 text-xs font-semibold text-muted`} onClick={onPause}>Continuar depois</button>
