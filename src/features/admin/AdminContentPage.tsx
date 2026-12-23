@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Check, ExternalLink, Eye, EyeOff, Grip
 import { AdminConfirmDialog } from "./AdminConfirmDialog";
 import { useDragReorder } from "./useDragReorder";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { bannerArtworkTypes, isBannerArtwork, uploadBannerArtwork } from "../../shared/api/bannerArtwork";
 import { createTenantBanner, deleteTenantBanner, getAdminTenantBanners, reorderTenantBanners, updateTenantBanner, type PublicHomeBanner, type UpsertBannerRequest } from "../../shared/api/banners";
@@ -538,16 +539,17 @@ function ChannelsManager() {
     setValidationError(undefined);
     if (editor === "new") await createMutation.mutateAsync(input);
     else await updateMutation.mutateAsync({ id: editor.id, input });
-    setEditor(null);
-    setLinkStep("data");
     if (editor === "new" && input.isActive !== false) {
       recordCreation(tenantSlug, queryClient.getQueryData(["commercial", tenantSlug]), "channel");
       if (params.get("inicio") === "canal") {
+        flushSync(() => { setEditor(null); setLinkStep("data"); });
         toast.success("Canal adicionado. Revise sua página antes de publicar.");
         navigate(`/${tenantSlug}/admin`, { replace: true });
         return;
       }
     }
+    setEditor(null);
+    setLinkStep("data");
     toast.success(editor === "new" ? "Link criado" : (editor.isActive !== false) !== input.isActive ? input.isActive ? "Link exibido no site" : "Link ocultado do site" : "Link atualizado", { duration: 2000 });
   }
   function toggleVisibility(link: PublicLink) {

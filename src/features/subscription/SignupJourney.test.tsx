@@ -8,6 +8,7 @@ import { FreePlanPanel } from "../admin/dashboard/FreePlanPanel";
 import { commercialPlans } from "../marketing/commercialCatalog";
 import { LoginPage } from "../auth/LoginPage";
 import { FreeSignupPage } from "./FreeSignupPage";
+import { SignupPayment } from "./SignupJourney";
 import { saveParishDraft } from "./signupDraft";
 
 vi.mock("../../shared/launchMode", async original => ({
@@ -100,26 +101,30 @@ describe("Jornada de contratação", () => {
     expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=annual");
   });
 
-  it("retoma o checkout após entrar com uma conta existente", async () => {
+  it("redireciona para o painel ao entrar com uma conta que já possui paróquia", async () => {
     current = null;
     show(<Routes>
       <Route path="/assinar/gratuito" element={<FreeSignupPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/exemplo/admin" element={<p>Painel da paróquia</p>} />
     </Routes>);
     fireEvent.click(await screen.findByRole("link", { name: "Entrar" }));
     current = session;
     fireEvent.change(await screen.findByLabelText("E-mail"), { target: { value: "teste@example.invalid" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "valor-de-teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByLabelText("CPF ou CNPJ")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mensal" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("radio", { name: /Pro/ })).toBeChecked();
+    expect(await screen.findByText("Painel da paróquia")).toBeInTheDocument();
   });
 
   it("mostra a prévia na identificação mesmo sem confirmação do e-mail", async () => {
     current = { ...session, adminTenants: [] };
     show();
-    fireEvent.change(await screen.findByLabelText("Nome da paróquia"), { target: { value: "Matriz de Exemplo" } });
+    const parishName = await screen.findByLabelText("Nome da paróquia");
+    expect(screen.queryByText("Endereço público")).not.toBeInTheDocument();
+    expect(screen.getByText("Etapa 2 de 2")).toBeVisible();
+    fireEvent.change(parishName, { target: { value: "Matriz de Exemplo" } });
+    expect(screen.getByText("matriz-de-exemplo")).toBeVisible();
+    expect(screen.getByText("Endereço público")).toBeVisible();
     expect(screen.getByLabelText("Prévia da paróquia")).toHaveTextContent("Matriz de Exemplo");
     expect(checkout).not.toHaveBeenCalled();
   });
@@ -135,7 +140,7 @@ describe("Jornada de contratação", () => {
     });
     show();
     expect(await screen.findByLabelText("Nome da paróquia")).toHaveValue("Paróquia de Exemplo");
-    const button = screen.getByRole("button", { name: "Criar paróquia e revisar assinatura" });
+    const button = screen.getByRole("button", { name: "Criar paróquia e começar" });
     fireEvent.submit(button.closest("form")!);
     expect(await screen.findByText("Endereço ocupado")).toBeVisible();
     expect(button).toBeDisabled();
@@ -144,7 +149,7 @@ describe("Jornada de contratação", () => {
   });
 
   it("gera apenas uma fatura e aguarda confirmação antes das boas-vindas", async () => {
-    show();
+    show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={vi.fn()} welcome={<p>Boas-vindas!</p>} />);
     fireEvent.change(await screen.findByLabelText("CPF ou CNPJ"), { target: { value: "12345678901" } });
     const submit = screen.getByRole("button", { name: /Gerar fatura/ });
     fireEvent.click(submit);
@@ -162,17 +167,29 @@ describe("Jornada de contratação", () => {
 
   it("retoma pendência sem nova cobrança e recusa destino externo desconhecido", async () => {
     billing = { ...pending, lastInvoiceUrl: "https://example.invalid/invoice" };
-    show();
+    show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={vi.fn()} welcome={<p>Boas-vindas!</p>} />);
     expect(await screen.findByText("Verificar pagamento")).toBeInTheDocument();
     expect(screen.queryByText(/Abrir fatura/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("CPF ou CNPJ")).not.toBeInTheDocument();
     expect(checkout).not.toHaveBeenCalled();
   });
 
-  it("permite seguir gratuitamente antes de gerar fatura", async () => {
+  it("permite voltar da etapa Paróquia para revisar a Conta sem perder progresso", async () => {
+    current = { ...session, adminTenants: [] };
     show();
+    expect(await screen.findByRole("heading", { name: "Qual é a sua paróquia?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.getByRole("heading", { name: "Crie sua conta" })).toBeVisible();
+    expect(screen.getByText("teste@example.invalid")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar para Paróquia" }));
+    expect(screen.getByRole("heading", { name: "Qual é a sua paróquia?" })).toBeVisible();
+  });
+
+  it("permite seguir gratuitamente antes de gerar fatura", async () => {
+    const onContinue = vi.fn();
+    show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={onContinue} welcome={<p>Boas-vindas!</p>} />);
     fireEvent.click(await screen.findByRole("button", { name: /Continuar com o plano Gratuito/ }));
-    expect(await screen.findByRole("link", { name: "Preparar meu site para publicação" })).toHaveAttribute("href", "/exemplo/admin?inicio=onboarding");
+    expect(onContinue).toHaveBeenCalledTimes(1);
     expect(checkout).not.toHaveBeenCalled();
   });
 

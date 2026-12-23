@@ -3,6 +3,7 @@ import type { CommercialStatus } from "../admin/dashboard/useCommercialStatus";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getTenantChurches } from '../../shared/api/churches';
@@ -87,7 +88,7 @@ export function AdminCalendarPage() {
   }, []);
 
   useEffect(() => {
-    if (dateParam !== selectedKey) {
+    if (actionParam !== 'new' && dateParam !== selectedKey) {
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -97,7 +98,7 @@ export function AdminCalendarPage() {
         { replace: true },
       );
     }
-  }, [dateParam, selectedKey, setSearchParams]);
+  }, [actionParam, dateParam, selectedKey, setSearchParams]);
 
   useEffect(() => {
     if (!focusSelectedDay.current) return;
@@ -114,8 +115,9 @@ export function AdminCalendarPage() {
     setEditor({ kind: 'create', date: parseDateKey(dateParam) ?? today });
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('action');
+    nextParams.set('date', selectedKey);
     setSearchParams(nextParams, { replace: true });
-  }, [actionParam, dateParam, searchParams, setSearchParams, today]);
+  }, [actionParam, dateParam, searchParams, selectedKey, setSearchParams, today]);
 
   const eventsQuery = useQuery({
     queryKey: ['admin', 'events', tenantSlug, monthStart, monthEnd],
@@ -286,12 +288,13 @@ export function AdminCalendarPage() {
       }
       const createdDate = editor.kind === 'create' ? parseDateKey(input.start.slice(0, 10)) : null;
       await finishDialog();
-      setEditor(null);
       if (editor.kind === "create" && searchParams.get("inicio") === "agenda") {
+        flushSync(() => setEditor(null));
         toast.success("Celebração cadastrada. Confira a agenda na prévia.", { id });
         navigate(`/${tenantSlug}/admin`, { replace: true, state: { preview: "calendar" } });
         return;
       }
+      setEditor(null);
       if (createdDate && toDateKey(createdDate) !== selectedKey) {
         selectDate(createdDate);
       }

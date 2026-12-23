@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, Link, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { handlers } from "../../mocks/handlers";
 import { baseUrl } from "../../mocks/utils";
@@ -54,6 +54,25 @@ describe("cadastro de igrejas pelo mapa", () => {
     expect(screen.getByLabelText("Latitude")).toHaveValue(-23.56);
     expect(screen.getByLabelText("Endereço exibido no site")).toHaveValue("Rua do bairro, 15");
     expect(screen.getByRole("button", { name: "Cadastrar comunidade" })).toBeEnabled();
+  });
+
+  it("retorna aos primeiros passos após salvar a Matriz sem alertar sobre alterações não salvas", async () => {
+    server.use(http.get(`${baseUrl}/api/v1/tenants/:tenantSlug/churches`, () => HttpResponse.json([])));
+    server.use(http.post(`${baseUrl}/api/v1/admin/tenants/:tenantSlug/churches`, async ({ request }) =>
+      HttpResponse.json({ ...await request.json() as UpsertChurchRequest, id: "matriz", tenantId: "sao-jose" })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter([
+      { path: "/:tenantSlug/admin/paroquia/igrejas", element: <AdminChurchesPage /> },
+      { path: "/:tenantSlug/admin", element: <h1>Primeiros passos</h1> },
+    ], { initialEntries: ["/sao-jose/admin/paroquia/igrejas?action=new&inicio=matriz"] });
+    render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Igreja Matriz" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fillCoordinates();
+    fireEvent.change(screen.getByLabelText("Endereço exibido no site"), { target: { value: "Rua da Matriz, 10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar matriz" }));
+    expect(await screen.findByRole("heading", { name: "Primeiros passos" })).toBeVisible();
+    expect(screen.queryByRole("alertdialog", { name: "Descartar alterações?" })).not.toBeInTheDocument();
   });
   it("envia os dados e preserva o rascunho após falha", async () => {
     let attempts = 0; let submitted: UpsertChurchRequest | undefined;

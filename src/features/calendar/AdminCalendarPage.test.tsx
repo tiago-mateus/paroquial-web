@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, Link, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
@@ -164,6 +164,24 @@ describe("AdminCalendarPage", () => {
     expect(screen.getByLabelText("Data")).toHaveValue("2026-08-06");
     fireEvent.click(screen.getByRole("button", { name: "Fechar formulário" }));
     expect(await screen.findByRole("button", { name: "Novo evento" })).toHaveFocus();
+  });
+
+  it("normaliza a data do onboarding e retorna após criar a missa sem bloquear a navegação", async () => {
+    server.use(http.post('*/api/v1/admin/tenants/:tenant/events', async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      return HttpResponse.json({ ...body, id: 'created', sourceId: 'created', occurrenceId: 'created', tenantSlug: 'sao-jose', repeatWeekdays: [] }, { status: 201 });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter([
+      { path: '/:tenantSlug/admin/calendario', element: <AdminCalendarPage /> },
+      { path: '/:tenantSlug/admin', element: <h1>Primeiros passos</h1> },
+    ], { initialEntries: ['/sao-jose/admin/calendario?action=new&inicio=agenda'] });
+    render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+    fireEvent.change(await screen.findByLabelText('Título'), { target: { value: 'Santa Missa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.queryByRole('alertdialog', { name: 'Descartar alterações?' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Criar evento' }));
+    expect(await screen.findByRole('heading', { name: 'Primeiros passos' })).toBeVisible();
   });
 
   it("mantém o rascunho do evento quando o fechamento é cancelado", async () => {

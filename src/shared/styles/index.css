@@ -41,6 +41,42 @@
   --animate-parish-reveal: parish-reveal 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-landing-enter: landing-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-landing-screens: landing-screens 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-signup-step: signup-step 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-signup-panel: signup-panel 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-check-draw: check-draw 380ms cubic-bezier(0.65, 0, 0.35, 1) 60ms both;
+  --animate-check-pop: check-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-fade-in: fade-in 220ms ease-out both;
+  --animate-bar-fill: bar-fill 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes bar-fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  @keyframes check-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes check-pop {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes signup-step {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes signup-panel {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
   @keyframes landing-screens {
     from { opacity: 0.5; translate: 0 28px; }

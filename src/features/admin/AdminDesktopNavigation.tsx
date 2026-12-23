@@ -11,7 +11,7 @@ export function AdminDesktopNavigation() {
   const linkStyle = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-selection font-semibold text-primary' : 'text-muted hover:bg-selection/60 hover:text-ink'}`;
 
-  return <aside aria-label="Menu administrativo" className="fixed inset-y-0 left-0 z-40 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-line bg-surface lg:flex">
+  return <aside data-admin-navigation aria-label="Menu administrativo" className="fixed inset-y-0 left-0 z-40 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-line bg-surface lg:flex">
     <div className="flex min-h-16 shrink-0 flex-col items-start justify-center border-b border-line px-6">
       <Link to={base} aria-label="Paroquial, painel administrativo" className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tight text-primary"><Church size={25} aria-hidden="true" />paroquial.</Link>
     </div>

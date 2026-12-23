@@ -101,9 +101,9 @@ export function FreePlanPanel(props: SetupProps) {
       <Link className={celebrate ? buttonClasses.secondary.lg : buttonClasses.secondary.sm} to={publicPath}>
         <ExternalLink size={15} aria-hidden="true" /> Abrir site
       </Link>
-      <button className={celebrate ? buttonClasses.secondary.lg : buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
+      {!celebrate && <button className={buttonClasses.ghost.sm} type="button" onClick={() => void copyLink()}>
         <Copy size={15} aria-hidden="true" /> {copied ? "Copiado" : "Copiar link"}
-      </button>
+      </button>}
     </div>
   ) : null;
 
@@ -111,9 +111,12 @@ export function FreePlanPanel(props: SetupProps) {
     <section className={celebrate ? "mx-auto grid w-full max-w-xl gap-5 rounded-2xl border border-line bg-surface p-4 sm:gap-6 sm:p-8" : "rounded-2xl border border-line bg-surface p-5"}>
       {celebrate && <div role="status" className="grid justify-items-center gap-4 text-center">
         <div className="grid size-16 place-items-center rounded-full bg-selection text-primary"><Check size={32} strokeWidth={2.5} aria-hidden="true"/></div>
-        <div><h2 className="m-0 font-display text-3xl font-medium leading-tight text-primary sm:text-4xl">Sua paróquia está no ar!</h2>
-          <p className="mb-0 mt-3 text-sm leading-6 text-muted">Compartilhe o link nos grupos da comunidade e na bio do Instagram. Os fiéis já podem acessar as informações que você publicou.</p></div>
-        <div className="w-full min-w-0 rounded-xl border border-line bg-canvas p-3 text-left sm:p-4"><p className="m-0 text-xs font-semibold text-muted">Endereço público</p><p className="mb-0 mt-1 break-all text-sm font-semibold leading-6 text-primary">{publicUrl}</p></div>
+        <div><h1 className="m-0 font-display text-3xl font-medium leading-tight text-primary sm:text-4xl">Sua paróquia está no ar!</h1>
+          <p className="mb-0 mt-3 text-sm leading-6 text-muted">Agora os fiéis podem acessar as informações da sua comunidade. Compartilhe o endereço nos canais oficiais da paróquia.</p></div>
+        <div className="w-full min-w-0 rounded-xl bg-selection/45 p-3 text-left sm:p-4">
+          <div className="flex items-center justify-between gap-2"><p className="m-0 text-xs font-semibold text-muted">Endereço público</p><button type="button" className={`${buttonClasses.ghost.sm} min-h-11 shrink-0`} onClick={() => void copyLink()}><Copy size={15} aria-hidden="true" />{copied ? "Copiado" : "Copiar link"}</button></div>
+          <p className="m-0 wrap-anywhere text-sm font-semibold leading-6 text-primary">{window.location.origin}/<wbr />{slug}</p>
+        </div>
       </div>}
       {sharing}
       {celebrate && <button type="button" className={`${buttonClasses.ghost.md} w-full border-t border-line rounded-t-none pt-3`} onClick={() => onCelebrate?.(false)}>Voltar ao painel</button>}

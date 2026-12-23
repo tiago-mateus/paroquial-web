@@ -12,10 +12,12 @@ type Props = {
   closeLabel?: string;
   variant?: "sheet" | "center";
   compactHeader?: ReactNode;
+  /** Desfoca o fundo e anima a entrada; para diálogos de decisão importante. */
+  blurBackdrop?: boolean;
   children: ReactNode;
 };
 
-export function PublicDialog({ open, onClose, title, description, closeLabel = "Fechar", variant = "sheet", compactHeader, children }: Props) {
+export function PublicDialog({ open, onClose, title, description, closeLabel = "Fechar", variant = "sheet", compactHeader, blurBackdrop = false, children }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -49,10 +51,10 @@ export function PublicDialog({ open, onClose, title, description, closeLabel = "
   if (!open) return null;
 
   const sheet = variant === "sheet";
-  return createPortal(<div className={classNames("fixed inset-0 z-[70] flex justify-center bg-ink/45", sheet ? "items-end p-0 sm:items-center sm:p-4" : "items-center p-4")} onPointerDown={(event) => {
+  return createPortal(<div className={classNames("fixed inset-0 z-[70] flex justify-center bg-ink/45", blurBackdrop && "animate-fade-in backdrop-blur-sm", sheet ? "items-end p-0 sm:items-center sm:p-4" : "items-center p-4")} onPointerDown={(event) => {
     if (event.target === event.currentTarget) onClose();
   }}>
-    <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description && !compactHeader ? descriptionId : undefined} tabIndex={-1} className={classNames("flex w-full flex-col overflow-hidden bg-surface shadow-[0_24px_80px_rgb(22_59_49/0.2)]", sheet ? "max-h-[88dvh] max-w-lg rounded-t-2xl sm:rounded-2xl" : "max-h-[80dvh] max-w-md rounded-2xl")}>
+    <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description && !compactHeader ? descriptionId : undefined} tabIndex={-1} className={classNames("flex w-full flex-col overflow-hidden bg-surface shadow-[0_24px_80px_rgb(22_59_49/0.2)]", blurBackdrop && "animate-signup-step", sheet ? "max-h-[88dvh] max-w-lg rounded-t-2xl sm:rounded-2xl" : "max-h-[80dvh] max-w-md rounded-2xl")}>
       <header className={classNames("relative flex shrink-0 items-start justify-between bg-surface px-5", compactHeader ? "gap-3 py-2" : classNames("gap-4 border-b border-line", sheet ? "pb-4 pt-6 sm:py-4" : "py-4"))}>
         {sheet && !compactHeader ? <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-line sm:hidden" /> : null}
         {compactHeader ? <div className="min-w-0 self-center text-sm font-semibold text-muted">{compactHeader}</div> : (

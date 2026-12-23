@@ -2,7 +2,7 @@ import { z } from "zod";
 import { shiftDateKey, wallClockNow, wallDateKey, wallTimeLabel } from "../../../shared/lib/parishTime";
 import type { CreateEventRequest } from "../../../shared/api/events";
 
-export const onboardingSteps = ["church", "event", "contact", "appearance", "review"] as const;
+export const onboardingSteps = ["event", "contact", "church", "appearance", "review"] as const;
 export type OnboardingStep = typeof onboardingSteps[number];
 
 const draftSchema = z.object({
@@ -39,6 +39,30 @@ export function saveOnboardingDraft(slug: string, draft: OnboardingDraft) {
 
 export function clearOnboardingDraft(slug: string) {
   try { localStorage.removeItem(storageKey(slug)); } catch { /* Storage is optional. */ }
+}
+
+const pendingPlanSchema = z.object({
+  plan: z.enum(["premium", "pro"]),
+  cycle: z.enum(["monthly", "annual"]),
+});
+export type PendingPlanIntent = z.infer<typeof pendingPlanSchema>;
+const pendingPlanKey = (slug: string) => `paroquial:pending-plan:${slug}`;
+
+export function savePendingPlan(slug: string, intent: PendingPlanIntent) {
+  try { localStorage.setItem(pendingPlanKey(slug), JSON.stringify(intent)); } catch { /* Storage is optional. */ }
+}
+
+export function readPendingPlan(slug: string): PendingPlanIntent | null {
+  try {
+    const parsed = pendingPlanSchema.safeParse(JSON.parse(localStorage.getItem(pendingPlanKey(slug)) ?? "null"));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingPlan(slug: string) {
+  try { localStorage.removeItem(pendingPlanKey(slug)); } catch { /* Storage is optional. */ }
 }
 
 export function massSchedule(rows: OnboardingDraft["masses"], location: string, now = new Date()): CreateEventRequest[] {

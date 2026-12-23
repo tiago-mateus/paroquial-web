@@ -60,7 +60,7 @@ export function SubscriptionShell({ children, aside, step, stepLabels, compact =
   </div>;
 }
 export function FormField({ label, id, error, children, hint }: { label: string; id: string; error?: string; children: ReactNode; hint?: ReactNode }) {
-  return <div className="mb-5 min-w-0"><label htmlFor={id} className="mb-2 block text-base font-semibold">{label}</label>{children}{hint ? <p id={`${id}-hint`} className="mb-0 mt-2 text-sm leading-6 text-muted">{hint}</p> : null}{error ? <p id={`${id}-error`} className="mb-0 mt-2 flex items-start gap-1.5 text-sm font-medium leading-6 text-danger"><CircleAlert size={18} aria-hidden="true" className="mt-[3px] shrink-0" />{error}</p> : null}</div>;
+  return <div className="mb-4 min-w-0"><label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">{label}</label>{children}{hint ? <p id={`${id}-hint`} className="mb-0 mt-1.5 text-xs leading-5 text-muted">{hint}</p> : null}{error ? <p id={`${id}-error`} className="mb-0 mt-1.5 flex items-start gap-1.5 text-sm font-medium leading-5 text-danger"><CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p> : null}</div>;
 }
 export function Failure({ message }: { message: string }) {
   return message ? <p role="alert" className="my-4 flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm leading-6 text-danger"><CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />{message}</p> : null;

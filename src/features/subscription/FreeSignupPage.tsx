@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, X } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { SignupJourney, SignupPayment } from "./SignupJourney";
+import { SignupJourney } from "./SignupJourney";
+import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
 import { commercialPlans, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
 import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
@@ -15,7 +16,7 @@ import { HomeHeader } from "../home/HomeHeader";
 import type { LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
-import { bigButtonClass, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
+import { bigButtonClass, Failure, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
 import { accountDraftKey, clearSignupDraft, parishDraftKey, readAccountDraft, readParishDraft, saveAccountDraft, saveParishDraft } from "./signupDraft";
 import { EmailVerificationNotice } from "./EmailVerificationNotice";
 import { SignupPlanDialog } from "./SignupPlanDialog";
@@ -45,6 +46,45 @@ function getPasswordStrength(value: string): { level: 0 | 1 | 2 | 3; label: stri
     return { level: 2, label: "Boa", colorClass: "bg-accent" };
   }
   return { level: 1, label: "Aceitável", colorClass: "bg-accent" };
+}
+
+function SlugStatusMessage({
+  status,
+  trimmedSlug,
+  unavailable,
+  editing,
+}: {
+  status: SlugStatus;
+  trimmedSlug: string;
+  unavailable: boolean;
+  editing: boolean;
+}) {
+  return (
+    <p
+      id="free-slug-status"
+      role="status"
+      className="mb-0 mt-1.5 flex min-h-5 items-center gap-1.5 text-xs font-semibold"
+    >
+      {status.state === "checking" && status.slug === trimmedSlug ? (
+        <>
+          <LoaderCircle size={13} className="animate-spin text-muted" aria-hidden="true" />
+          <span className="text-muted">Verificando disponibilidade…</span>
+        </>
+      ) : status.state === "available" && status.slug === trimmedSlug ? (
+        <>
+          <Check size={13} className="text-success" aria-hidden="true" />
+          <span className="text-success">Endereço disponível</span>
+        </>
+      ) : unavailable ? (
+        <>
+          <X size={13} className="text-danger" aria-hidden="true" />
+          <span className="text-danger">Este endereço já está em uso. Escolha outro.</span>
+        </>
+      ) : !editing && !trimmedSlug ? (
+        <span className="font-normal text-muted">Gerado automaticamente a partir do nome.</span>
+      ) : null}
+    </p>
+  );
 }
 
 const post = <T,>(path: string, data?: unknown) =>
@@ -114,6 +154,7 @@ export function FreeSignupPage() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [slugEditing, setSlugEditing] = useState(false);
   const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: "idle" });
+  const [stepOverride, setStepOverride] = useState<0 | 1 | null>(null);
   const [newParish, setCreatedParish] = useState<{ name: string; city: string; state: string; slug: string } | null>(null);
   const account = session.data;
   const accountId = account?.user.id;
@@ -121,7 +162,7 @@ export function FreeSignupPage() {
   const [draftAccountId, setDraftAccountId] = useState<string>();
   const actionInFlight = useRef(false);
   const parish = account?.adminTenants.length === 1 ? account.adminTenants[0] : undefined;
-  const createdParish = parish && (newParish?.slug === parish.slug || requestedPlan)
+  const createdParish = parish && newParish?.slug === parish.slug
     ? { name: parish.name, slug: parish.slug, city: newParish?.city ?? "", state: newParish?.state ?? "" }
     : null;
   const trackedStartRef = useRef(false);
@@ -149,9 +190,10 @@ export function FreeSignupPage() {
 
 
   const terms = catalog.data?.freeSignup;
-  // E-mail confirmation no longer blocks onboarding: it happens in the admin panel, right before publishing.
-  const activeStep = createdParish ? (requestedPlan ? 2 : 3) : !account ? 0 : 1;
-  const steps = requestedPlan ? ["Conta", "Paróquia", "Pagamento"] : ["Conta", "Paróquia"];
+  // Payment now happens at the end of onboarding, after e-mail confirmation.
+  const naturalStep = createdParish ? 2 : !account ? 0 : 1;
+  const activeStep = stepOverride !== null && stepOverride < naturalStep ? stepOverride : naturalStep;
+  const steps = ["Conta", "Paróquia"];
   const offers = commercialPlans.map(plan => ({ ...plan, ...catalog.data?.plans[plan.id] }));
   const selection = { plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null };
   const heading = useRef<HTMLHeadingElement>(null);
@@ -243,9 +285,8 @@ export function FreeSignupPage() {
   </SignupJourney>;
 
   const headings = [
-    requestedPlan ? "Crie sua conta" : "Crie o site da sua paróquia",
-    "Vamos identificar sua paróquia",
-    createdParish?.name ?? "Assinatura da paróquia",
+    "Crie sua conta",
+    "Qual é a sua paróquia?",
     "Seu site foi criado!",
   ];
 
@@ -291,7 +332,6 @@ export function FreeSignupPage() {
   const trimmedAccountEmail = accountEmail.trim();
   const hasMinPassword = password.length >= 8;
   const hasPasswordMax = password.length <= 128;
-  const hasPasswordVariety = /[0-9]/.test(password) || /[^a-zA-Z0-9\s]/.test(password);
   const passwordStrength = getPasswordStrength(password);
 
   const accountErrors = {
@@ -322,24 +362,81 @@ export function FreeSignupPage() {
   }
 
   const welcome = createdParish && (
-    <div className="mt-4 space-y-5">
-      <h2 className="m-0 font-display text-2xl break-words">Boas-vindas, {createdParish.name}!</h2>
-      <p className="m-0 text-sm leading-6 text-muted">O espaço digital da sua comunidade foi criado. Vamos adicionar as primeiras informações para que os fiéis possam utilizá-lo.</p>
-      <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-2xl border border-line bg-surface">
-        <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
-        <div className="p-4"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
-      </div>
-      <p className="break-all text-sm font-semibold text-primary">paroquial.app/{createdParish.slug}</p>
-      <p className="text-sm leading-6 text-muted">Comece pela Matriz e adicione a primeira missa. Você pode retomar os primeiros passos no painel.{!account?.emailVerified && " Confirme o e-mail antes de publicar."}</p>
+    <div className="mt-5 grid gap-5">
       <div className="grid gap-3">
-        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin?inicio=onboarding`}>Preparar meu site para publicação <ArrowRight size={18} /></Link>
-        <Link className={outlineClass} to={`/${createdParish.slug}/admin`}>Ir para o painel</Link>
+        <span className="grid size-12 place-items-center rounded-full bg-selection text-primary"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
+        <h2 className="m-0 break-words text-base font-semibold text-ink">Boas-vindas, {createdParish.name}!</h2>
+        <p className="m-0 text-sm leading-6 text-muted">Seu espaço está pronto para receber as primeiras informações da comunidade.</p>
       </div>
+      <div className="grid gap-2 rounded-xl bg-selection/40 p-4">
+        <p className="m-0 flex items-center gap-2 text-xs font-semibold text-primary"><LockKeyhole size={14} aria-hidden="true" /> Site privado</p>
+        <p className="m-0 wrap-anywhere text-sm font-semibold text-ink">paroquial.app/{createdParish.slug}</p>
+        <p className="m-0 text-xs leading-5 text-muted">{account?.emailVerified ? "Você decide quando publicar." : "Confirme seu e-mail antes de publicar."}</p>
+      </div>
+      <div className="grid gap-2">
+        <h3 className="m-0 text-sm font-semibold text-ink">O que vamos preparar</h3>
+        <ul className="m-0 grid list-none gap-2 p-0 text-sm text-muted">
+          {["Endereço da Igreja Matriz", "Horários das celebrações", "Contato oficial da secretaria"].map(item => <li className="flex items-center gap-2" key={item}><span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />{item}</li>)}
+        </ul>
+      </div>
+      <div className="grid gap-1">
+        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin?inicio=onboarding`}>Preparar meu site para publicação <ArrowRight size={18} aria-hidden="true" /></Link>
+        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus" to={`/${createdParish.slug}/admin`}>Ir para o painel</Link>
+      </div>
+      <details className="group rounded-xl border border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">Ver prévia do site <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" /></summary>
+        <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-b-xl border-t border-line bg-surface">
+          <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
+          <div className="p-4"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
+        </div>
+      </details>
     </div>
   );
 
+  const topBar = activeStep < steps.length ? (
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted">
+        <span>Etapa {activeStep + 1} de {steps.length}</span>
+        <span className="text-ink">{steps[activeStep]}</span>
+      </div>
+      <ol aria-label="Etapas do cadastro" className="m-0 flex list-none gap-1.5 p-0">
+        {steps.map((label, index) => (
+          <li key={label} aria-current={index === activeStep ? "step" : undefined} className={`h-1.5 flex-1 rounded-full ${index <= activeStep ? "bg-primary" : "bg-line"}`}>
+            <span className="sr-only">{label}{index < activeStep ? " (concluída)" : ""}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  ) : null;
+
+  const backControl = activeStep < 2 ? (
+    activeStep === 0 && !account ? (
+      <div className="mt-4 border-t border-line pt-3">
+        <Link
+          to="/#planos"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Voltar
+        </Link>
+      </div>
+    ) : activeStep > 0 ? (
+      <div className="mt-4 border-t border-line pt-3">
+        <button
+          type="button"
+          onClick={() => setStepOverride((activeStep - 1) as 0 | 1)}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Voltar
+        </button>
+      </div>
+    ) : null
+  ) : null;
+
   return (
     <SignupJourney
+      topBar={topBar}
       login={account ? undefined : login}
       changePlan={changePlan}
       offers={offers}
@@ -348,46 +445,17 @@ export function FreeSignupPage() {
       name={createdParish?.name || name.trim()}
       city={[city, parishState].filter(Boolean).join(" · ")}
       preview={activeStep === 1}
+      inlinePlan={activeStep < 2 && !createdParish && session.isSuccess && Boolean(catalog.data) && (activeStep === 1 || (!account && Boolean(terms)))}
     >
+      {(planSummary) => <>
       {showPlanDialog && session.isSuccess && !account && !requestedPlan && terms && (
         <SignupPlanDialog offers={offers} onClose={() => setShowPlanDialog(false)} onSelect={plan => changePlan(plan, "monthly")} />
       )}
-      {activeStep < 3 ? (
-        <ol aria-label="Etapas do cadastro" className="mb-6 mt-0 flex flex-wrap items-center gap-1 p-0 text-xs sm:gap-2 sm:text-sm">
-          {steps.map((label, index) => {
-            const done = index < activeStep;
-            const current = index === activeStep;
-            return (
-              <li
-                key={label}
-                className="flex list-none items-center gap-2"
-                aria-current={current ? "step" : undefined}
-              >
-                <span
-                  className={
-                    "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums " +
-                    (done
-                      ? "bg-primary text-white"
-                      : current
-                        ? "bg-selection text-primary ring-2 ring-primary/30"
-                        : "bg-canvas text-muted ring-1 ring-line")
-                  }
-                >
-                  {done ? <Check size={13} aria-hidden="true" /> : index + 1}
-                </span>
-                <span className={current ? "font-bold text-ink" : done ? "font-semibold text-primary" : "text-muted"}>
-                  {label}
-                </span>
-                {index < steps.length - 1 ? <span aria-hidden="true" className="mx-1 h-px w-2 bg-line sm:w-6" /> : null}
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
 
-      <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-2xl leading-tight text-ink outline-none sm:text-3xl">
+      <div key={activeStep} className="animate-signup-step">
+      {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[1.875rem]">
         {headings[activeStep]}
-      </h1>
+      </h1>}
 
       {session.isPending || ((!account || requestedPlan) && catalog.isPending) ? (
         <p role="status" className="mt-3 text-muted">
@@ -408,23 +476,49 @@ export function FreeSignupPage() {
           <button type="button" className={outlineClass} onClick={() => void catalog.refetch()}>Tentar novamente</button>
           <Link className="font-semibold text-primary underline" to="/#planos">Voltar aos planos</Link>
         </div>
-      ) : createdParish && requestedPlan ? (
-        <SignupPayment
-          key={createdParish.slug}
-          slug={createdParish.slug}
-          offers={offers}
-          onContinue={() => {
-            setCreatedParish(createdParish);
-            setSearchParams({}, { replace: true });
-          }}
-          welcome={welcome}
-        />
+      ) : stepOverride === 0 && account ? (
+        <div className="mt-4 grid gap-4">
+          <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
+            <div className="py-3">
+              <dt className="text-xs text-muted">Responsável</dt>
+              <dd className="m-0 mt-0.5 font-semibold text-ink">{account.user.name}</dd>
+            </div>
+            <div className="py-3">
+              <dt className="text-xs text-muted">E-mail</dt>
+              <dd className="m-0 mt-0.5 break-all font-semibold text-ink">{account.user.email}</dd>
+            </div>
+          </dl>
+          <p className="m-0 text-xs text-muted">Sua conta já foi criada e está conectada.</p>
+          <button
+            type="button"
+            className={bigButtonClass}
+            onClick={() => setStepOverride(createdParish ? 1 : null)}
+          >
+            Continuar para Paróquia <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      ) : stepOverride === 1 && createdParish ? (
+        <div className="mt-4 grid gap-4">
+          <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
+            <div className="py-3">
+              <dt className="text-xs text-muted">Paróquia</dt>
+              <dd className="m-0 mt-0.5 font-semibold text-ink">{createdParish.name}</dd>
+            </div>
+            <div className="py-3">
+              <dt className="text-xs text-muted">Endereço público</dt>
+              <dd className="m-0 mt-0.5 break-all font-semibold text-primary">paroquial.app/{createdParish.slug}</dd>
+            </div>
+          </dl>
+          <button type="button" className={bigButtonClass} onClick={() => setStepOverride(null)}>
+            Continuar para Pagamento <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </div>
       ) : createdParish ? welcome : !account && terms ? (
         <>
-          <p className="mb-5 mt-2 text-sm leading-6 text-muted">
+          <p className="mb-5 mt-1 text-sm text-muted">
             {requestedPlan
-              ? "O cadastro é gratuito. Você revisa o plano e o valor antes de gerar a fatura."
-              : "Comece com a Matriz. Em poucos passos, sua comunidade terá um endereço oficial para consultar horários e avisos."}
+              ? "Configure seu site primeiro e ative o plano após confirmar o e-mail."
+              : "Use o e-mail de quem vai administrar o site da paróquia."}
           </p>
           <form
             key="account"
@@ -432,12 +526,9 @@ export function FreeSignupPage() {
             onSubmit={(event) => {
               event.preventDefault();
               setAccountSubmitted(true);
-              if (
-                accountErrors.name ||
-                accountErrors.email ||
-                accountErrors.password ||
-                accountErrors.terms
-              ) {
+              const invalidField = (["name", "email", "password", "terms"] as const).find(field => accountErrors[field]);
+              if (invalidField) {
+                document.getElementById(`free-${invalidField}`)?.focus();
                 return;
               }
               void action(async () => {
@@ -530,82 +621,53 @@ export function FreeSignupPage() {
                     type="button"
                     aria-controls="free-password"
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-1.5 top-1/2 inline-flex size-10 -translate-y-1/2 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+                    className="absolute right-1 top-1/2 inline-flex size-11 -translate-y-1/2 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
                   >
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
 
-                <div id="free-password-rules" className="mt-2 space-y-2">
+                <div id="free-password-rules" className="mt-2">
                   {password.length === 0 ? (
                     <p className="m-0 text-xs text-muted">
                       Mínimo de 8 caracteres.
                     </p>
                   ) : (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <div className="flex flex-1 gap-1" aria-hidden="true">
-                          {[1, 2, 3].map((step) => (
-                            <span
-                              key={step}
-                              className={
-                                "h-1.5 flex-1 rounded-full transition-colors " +
-                                (step <= passwordStrength.level ? passwordStrength.colorClass : "bg-line")
-                              }
-                            />
-                          ))}
-                        </div>
-                        <span
-                          className={
-                            "text-xs font-semibold " +
-                            (passwordStrength.level === 3
-                              ? "text-success"
-                              : !hasMinPassword
-                                ? "text-danger"
-                                : "text-muted")
-                          }
-                        >
-                          {passwordStrength.label}
-                        </span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-1 gap-1" aria-hidden="true">
+                        {[1, 2, 3].map((step) => (
+                          <span
+                            key={step}
+                            className={
+                              "h-1.5 flex-1 rounded-full transition-colors " +
+                              (step <= passwordStrength.level ? passwordStrength.colorClass : "bg-line")
+                            }
+                          />
+                        ))}
                       </div>
-
-                      <ul className="m-0 flex flex-wrap gap-x-4 gap-y-1 p-0 text-xs list-none">
-                        <li
-                          className={
-                            "flex items-center gap-1 " +
-                            (hasMinPassword ? "font-semibold text-success" : "text-muted")
-                          }
-                        >
-                          {hasMinPassword ? (
-                            <Check size={13} aria-hidden="true" className="shrink-0" />
-                          ) : (
-                            <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full border border-control-border" />
-                          )}
-                          <span>8+ caracteres</span>
-                        </li>
-                        <li
-                          className={
-                            "flex items-center gap-1 " +
-                            (hasPasswordVariety ? "font-semibold text-success" : "text-muted")
-                          }
-                        >
-                          {hasPasswordVariety ? (
-                            <Check size={13} aria-hidden="true" className="shrink-0" />
-                          ) : (
-                            <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full border border-control-border" />
-                          )}
-                          <span>Números ou símbolos</span>
-                        </li>
-                      </ul>
-                    </>
+                      <span
+                        className={
+                          "text-xs font-semibold " +
+                          (passwordStrength.level === 3
+                            ? "text-success"
+                            : !hasMinPassword
+                              ? "text-danger"
+                              : "text-muted")
+                        }
+                      >
+                        {passwordStrength.label}
+                      </span>
+                    </div>
                   )}
                 </div>
               </FormField>
 
               <div className="mb-4">
-                <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-5 text-ink">
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm leading-6 text-ink">
                   <input
+                    id="free-terms"
                     type="checkbox"
                     checked={acceptedTerms}
                     aria-invalid={Boolean(showAccountError("terms")) || undefined}
@@ -614,12 +676,13 @@ export function FreeSignupPage() {
                       setAcceptedTerms(event.target.checked);
                       touchAccountField("terms");
                     }}
-                    className="mt-1 size-4 shrink-0 accent-primary"
+                    className="mt-0.5 size-5 shrink-0 accent-primary"
                   />
                   <span>
                     Aceito os{" "}
                     <a href={terms.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
                       Termos de uso
+                      <span className="sr-only"> (abre em nova aba)</span>
                     </a>{" "}
                     e a{" "}
                     <a
@@ -629,6 +692,7 @@ export function FreeSignupPage() {
                       className="font-semibold text-primary underline"
                     >
                       Política de privacidade
+                      <span className="sr-only"> (abre em nova aba)</span>
                     </a>
                     .
                   </span>
@@ -641,29 +705,29 @@ export function FreeSignupPage() {
                 ) : null}
               </div>
 
-              {error && errorCode !== "INVALID_CODE" ? (
-                <p className="mb-3 mt-0 flex items-start gap-1.5 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm font-medium text-danger" role="alert">
-                  <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
-                </p>
-              ) : null}
+              {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
               {errorCode === "EMAIL_EXISTS" ? (
                 <Link className={outlineClass + " mb-3 w-full"} to={login}>
                   Entrar e continuar cadastro
                 </Link>
               ) : null}
 
-              <button className={bigButtonClass} type="submit">
-                {busy ? "Criando conta…" : "Criar minha conta e continuar"}
+              {planSummary}
+              <button className={`${bigButtonClass} group shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`} type="submit">
+                <span>{busy ? "Criando conta…" : "Continuar para paróquia"}</span>
+                {!busy ? <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" /> : null}
               </button>
-              {!requestedPlan && <p className="mb-0 mt-3 text-center text-xs leading-5 text-muted">Gratuito para a Matriz · Sem cartão de crédito · Você decide quando publicar</p>}
+              <p className="mb-0 mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
+                <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
+                <span>Seus dados estão protegidos</span>
+              </p>
             </fieldset>
           </form>
         </>
       ) : (
         <>
-          <p className="mb-5 mt-2 text-sm leading-6 text-muted">
-            O site começa privado. Você poderá revisar tudo e confirmar o e-mail antes de publicar.
+          <p className="mb-6 mt-2 text-sm leading-6 text-muted">
+            Informe os dados para criar seu site.
           </p>
           <form
             key="parish"
@@ -671,10 +735,12 @@ export function FreeSignupPage() {
               event.preventDefault();
               if (!parishState) {
                 setError("Selecione o estado (UF) da paróquia.");
+                document.getElementById("free-state")?.focus();
                 return;
               }
               if (city.trim().length < 2) {
                 setError("Informe ou selecione a cidade da paróquia.");
+                document.getElementById("free-city")?.focus();
                 return;
               }
               const normalizedSlug = trimmedSlug;
@@ -700,6 +766,7 @@ export function FreeSignupPage() {
                   state: parishState,
                   slug: saved.slug,
                 });
+                if (requestedPlan) savePendingPlan(saved.slug, { plan: requestedPlan, cycle: requestedCycle });
                 saveAccount(next);
                 if (accountId) clearSignupDraft(parishDraftKey(accountId));
                 trackProductEvent("parish_created", selection);
@@ -725,7 +792,7 @@ export function FreeSignupPage() {
                 />
               </FormField>
 
-              <div className="grid gap-x-3 sm:grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)]">
+              <div className="grid gap-x-3 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                 <FormField id="free-state" label="Estado (UF)">
                   <SelectField
                     id="free-state"
@@ -785,52 +852,38 @@ export function FreeSignupPage() {
                 </FormField>
               </div>
 
-              <FormField
+              {(name.trim() || slugEdited || slugEditing || slugUnavailable) ? <FormField
                 id="free-slug"
                 label="Endereço público"
                 hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
               >
                 {!slugEditing && !slugUnavailable ? (
-                  <div className="rounded-xl border border-line bg-surface px-3.5 py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="m-0 min-w-0 flex-1 break-all text-sm leading-5 text-ink">
-                        <span className="text-muted">paroquial.app/</span>
+                  <div className="rounded-xl bg-selection/40 px-3.5 py-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
+                        <span className="text-muted">paroquial.app/</span><wbr />
                         <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
                       </p>
                       <button
                         type="button"
                         onClick={() => setSlugEditing(true)}
-                        className="shrink-0 touch-manipulation rounded-lg px-2 py-1 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus"
+                        className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-xl px-3 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
                       >
                         Editar
                       </button>
                     </div>
-                    <p id="free-slug-status" role="status" className="mb-0 mt-1.5 flex min-h-4 items-center gap-1.5 text-xs font-semibold">
-                      {slugStatus.state === "checking" && slugStatus.slug === trimmedSlug ? (
-                        <>
-                          <LoaderCircle size={13} className="animate-spin text-muted" aria-hidden="true" />
-                          <span className="text-muted">Verificando disponibilidade…</span>
-                        </>
-                      ) : slugStatus.state === "available" && slugStatus.slug === trimmedSlug ? (
-                        <>
-                          <Check size={13} className="text-success" aria-hidden="true" />
-                          <span className="text-success">Endereço disponível</span>
-                        </>
-                      ) : !trimmedSlug ? (
-                        <span className="font-normal text-muted">Gerado automaticamente a partir do nome.</span>
-                      ) : null}
-                    </p>
+                    <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={false} editing={false} />
                   </div>
                 ) : (
                   <>
-                    <div className="overflow-hidden rounded-lg border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
-                      <div className="flex items-center justify-between border-b border-line bg-canvas px-3 py-1.5 text-xs font-medium text-muted">
+                    <div className="overflow-hidden rounded-xl border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
+                      <div className="flex min-h-11 items-center justify-between border-b border-line bg-canvas pl-3.5 pr-1 text-xs font-medium text-muted">
                         <span>paroquial.app/</span>
                         {!slugUnavailable ? (
                           <button
                             type="button"
                             onClick={() => setSlugEditing(false)}
-                            className="font-bold text-primary hover:underline"
+                            className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
                           >
                             Concluir
                           </button>
@@ -853,27 +906,10 @@ export function FreeSignupPage() {
                         maxLength={64}
                         aria-invalid={slugUnavailable}
                         aria-describedby="free-slug-hint free-slug-status"
-                        className="h-12 w-full border-0 bg-transparent px-3 text-base text-ink focus:outline-none"
+                        className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
                       />
                     </div>
-                    <p id="free-slug-status" role="status" className="mb-0 mt-1.5 flex min-h-5 items-center gap-1.5 text-xs font-semibold">
-                      {slugStatus.state === "checking" && slugStatus.slug === trimmedSlug ? (
-                        <>
-                          <LoaderCircle size={13} className="animate-spin text-muted" aria-hidden="true" />
-                          <span className="text-muted">Verificando disponibilidade…</span>
-                        </>
-                      ) : slugStatus.state === "available" && slugStatus.slug === trimmedSlug ? (
-                        <>
-                          <Check size={13} className="text-success" aria-hidden="true" />
-                          <span className="text-success">Endereço disponível</span>
-                        </>
-                      ) : slugUnavailable ? (
-                        <>
-                          <X size={13} className="text-danger" aria-hidden="true" />
-                          <span className="text-danger">Este endereço já está em uso. Escolha outro.</span>
-                        </>
-                      ) : null}
-                    </p>
+                    <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={slugUnavailable} editing />
                   </>
                 )}
                 {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
@@ -881,22 +917,26 @@ export function FreeSignupPage() {
                     Tentar {suggestedAddress}
                   </button>
                 )}
-              </FormField>
-
+              </FormField> : null}
+              <p className="mb-5 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
+                <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                <span>Seu site fica privado até você decidir publicá-lo.</span>
+              </p>
+              {planSummary}
+              {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
               <button type="submit" className={bigButtonClass + " mt-2"} disabled={busy || slugUnavailable}>
-                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e revisar assinatura" : "Criar meu site gratuito"}
+                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}
+                {!busy ? <ArrowRight size={18} aria-hidden="true" /> : null}
               </button>
             </fieldset>
           </form>
         </>
       )}
 
-      {error && errorCode !== "INVALID_CODE" && activeStep !== 0 ? (
-        <p className="mt-4 flex items-start gap-1.5 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm font-medium text-danger" role="alert">
-          <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <span>{error}</span>
-        </p>
-      ) : null}
+      {error && errorCode !== "INVALID_CODE" && activeStep !== 0 && (activeStep !== 1 || createdParish) ? <Failure message={error} /> : null}
+      {backControl}
+      </div>
+      </>}
     </SignupJourney>
   );
 }

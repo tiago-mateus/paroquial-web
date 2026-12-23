@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { apiFetch } from "../../../shared/api/http";
 import { FreeOnboardingGuide } from "./FreeOnboardingGuide";
 import type { CommercialStatus } from "./useCommercialStatus";
-import { massSchedule } from "./onboardingDraft";
+import { massSchedule, savePendingPlan } from "./onboardingDraft";
 
 vi.mock("../../../shared/api/http", () => ({ apiFetch: vi.fn() }));
 vi.mock("../../../shared/launchMode", async importOriginal => ({ ...await importOriginal<typeof import("../../../shared/launchMode")>(), freemiumEnabled: true, launchMode: true }));
@@ -63,7 +63,7 @@ it("mantém os horários preenchidos após retomar e envia uma agenda semanal nu
   expect(screen.getByRole("button", { name: "Horário da missa 2" })).toHaveTextContent("19:00");
   await screen.findByDisplayValue("Igreja Matriz");
   fireEvent.click(screen.getByRole("button", { name: "Salvar horários e continuar" }));
-  expect(await screen.findByRole("heading", { name: "Como os fiéis podem entrar em contato?" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Contato da secretaria" })).toBeVisible();
   const requests = vi.mocked(apiFetch).mock.calls.filter(([path]) => path.endsWith("/events/initial-masses"));
   expect(requests).toHaveLength(1);
   expect(JSON.parse(String(requests[0][1]?.body))).toEqual([
@@ -76,7 +76,7 @@ it("permite revisar mesmo sem completar etapas e mantém publicação bloqueada 
   show();
   fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
   expect(screen.getByRole("heading", { name: "Seu site está quase no ar!" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Publicar site da paróquia" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Publicar assim mesmo" })).toBeDisabled();
   expect(screen.getByText(/Recomendamos cadastrar a Matriz/)).toBeVisible();
 });
 
@@ -96,4 +96,27 @@ it("calcula a próxima missa pelo horário da paróquia e rejeita duplicatas", (
   const sunday = new Date("2026-12-20T15:00:00Z");
   expect(massSchedule([{ day: 0, time: "07:00" }], "Matriz", sunday)[0].start).toBe("2026-12-27T07:00:00");
   expect(() => massSchedule([{ day: 0, time: "07:00" }, { day: 0, time: "07:00" }], "Matriz", sunday)).toThrow(/iguais/);
+});
+
+it("libera a ativação do plano pago no final do onboarding apenas após confirmar o e-mail", async () => {
+  savePendingPlan("teste", { plan: "pro", cycle: "monthly" });
+  const unverified = show(data);
+  fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+  expect(screen.getByText(/Após confirmar seu e-mail, você poderá ativar o plano/)).toBeVisible();
+  expect(screen.queryByLabelText("CPF ou CNPJ")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeDisabled();
+  unverified.unmount();
+
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path === "/api/v1/tenants/teste") return parish;
+    if (path === "/api/v1/tenants/teste/churches") return [matriz];
+    if (path === "/api/v1/tenants/teste/theme") return { managed: true, theme: null };
+    if (path === "/api/v1/admin/tenants/teste/subscription") return null;
+    return undefined;
+  });
+  show({ ...data, emailVerified: true });
+  fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+  expect(await screen.findByText("Ativar plano Pro")).toBeVisible();
+  expect(await screen.findByLabelText("CPF ou CNPJ")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeEnabled();
 });

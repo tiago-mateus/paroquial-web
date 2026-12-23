@@ -45,7 +45,7 @@ it("permite pular e retomar sem marcar etapas incompletas ou afetar outra paróq
   fireEvent.click(screen.getByText("Pular por enquanto"));
   expect(screen.getByRole("link", { name: "Adicionar a primeira missa" })).toHaveAttribute("href", "/teste/admin/calendario?action=new&inicio=agenda");
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-  fireEvent.click(screen.getByText("Minimizar primeiros passos"));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar depois" }));
   expect(readDismissed("teste")).toBe(true);
   expect(readDismissed("outra")).toBe(false);
   fireEvent.click(screen.getByText("Retomar primeiros passos"));

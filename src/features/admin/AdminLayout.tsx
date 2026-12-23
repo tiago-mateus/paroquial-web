@@ -61,7 +61,7 @@ export function AdminLayout() {
       </div>}
       {!localAdminAccess && (!launchMode || freemiumEnabled) && <SubscriptionBanner />}
       <main id="admin-main" tabIndex={-1} className="@container/admin m-0 min-w-0 max-w-none p-0 pb-[var(--admin-nav-offset)] focus:outline-none"><Suspense fallback={<RouteLoading />}><Outlet /></Suspense></main>
-      <div className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon,items}) => {
+      <div data-admin-navigation className="lg:hidden"><BottomNavigation variant="public" label="Navegação principal" items={adminNavigation.map(({label,path,icon,items}) => {
         const href = path ? `${base}/${path}` : base;
         const owns = (sectionItems: { path: string }[]) => sectionItems.some(item => {
           const subHref = `${base}/${item.path}`;

@@ -2,6 +2,7 @@ import { ArrowLeft, Check, CheckCircle2, LoaderCircle, LocateFixed, MapPin, Sear
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { reversePlace, searchPlaces, type GeocodedPlace } from "../../shared/api/geocoding";
+import { formatCep, lookupCep } from "../../shared/api/cep";
 import { classNames } from "../../shared/lib/classNames";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { pinHeight, pinHtml, pinSize } from "./churchLocationPin";
@@ -53,6 +54,9 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
 }) {
   const [selectionError, setSelectionError] = useState("");
   const [mapDraft, setMapDraft] = useState<MapDraft>();
+  const [cep, setCep] = useState("");
+  const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "found" | "not_found" | "error">("idle");
+  const cepAbort = useRef<AbortController | null>(null);
   const searchOrigin = validLocation(location) ? location : searchNear;
   const search = useLocationSearch(searchOrigin, initialSearch);
   const [suggestion, setSuggestion] = useState<{ address: string; status: "loading" | "ready" } | null>(null);
@@ -68,7 +72,38 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   addressRef.current = address;
   const hasLocation = validLocation(location);
 
-  useEffect(() => () => { window.clearTimeout(reverseTimer.current); reverseAbort.current?.abort(); }, []);
+  useEffect(() => () => { window.clearTimeout(reverseTimer.current); reverseAbort.current?.abort(); cepAbort.current?.abort(); }, []);
+
+  async function handleCepChange(raw: string) {
+    const formatted = formatCep(raw);
+    setCep(formatted);
+    cepAbort.current?.abort();
+    const digits = formatted.replace(/\D/g, "");
+    if (digits.length < 8) {
+      setCepStatus("idle");
+      return;
+    }
+    const controller = new AbortController();
+    cepAbort.current = controller;
+    setCepStatus("loading");
+    try {
+      const found = await lookupCep(digits, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!found) {
+        setCepStatus("not_found");
+        return;
+      }
+      setCepStatus("found");
+      if (found.formatted) {
+        onAddressChange(found.formatted);
+        setAutoFilled(true);
+        setSuggestion(null);
+        void search.runQuery(found.formatted);
+      }
+    } catch {
+      if (!controller.signal.aborted) setCepStatus("error");
+    }
+  }
 
   /** Sugere o endereço do ponto marcado. Nunca sobrescreve um endereço já digitado. */
   function suggestAddressFor(next: ChurchLocation) {
@@ -136,9 +171,37 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
       <h3 id="church-location-title" className="order-first col-span-full m-0 flex items-center gap-2 text-base font-semibold text-ink"><MapPin size={18} className="text-primary" aria-hidden="true" />{registration && hasLocation ? "Revise a localização" : `Onde fica a ${placeLabel}?`}</h3>
       {!hasLocation && !registration ? <p role="status" className="mb-3 mt-1 text-sm text-muted">Nenhum local selecionado. Busque um endereço ou marque a localização no mapa.</p> : null}
       {!expanded ? <div className={classNames("mt-3", registration && hasLocation && "order-2 md:col-start-2 md:row-span-3 md:row-start-2 md:mt-0")}>
-        {!registration || !hasLocation ? <LocationSearch search={search} onSelect={selectSearchResult} /> : null}
-        {registration || hasLocation ? (
-          <div className={classNames(mapFrameClass, "mt-3 h-28", registration && "md:h-40")} aria-label={hasLocation ? "Prévia da localização escolhida" : "Mapa da região da paróquia"}>
+        {!registration || !hasLocation ? (
+          <>
+            <div className="mb-3">
+              <label className={`${labelClassName} mt-0`}>
+                CEP <span className="font-normal text-muted">(opcional — preenche o endereço)</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  maxLength={9}
+                  value={cep}
+                  onChange={(event) => void handleCepChange(event.target.value)}
+                  placeholder="00000-000"
+                  className={fieldClassName}
+                />
+              </label>
+              {cepStatus === "loading" ? (
+                <p role="status" className="mb-0 mt-1 flex items-center gap-1.5 text-xs text-muted"><LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Consultando CEP…</p>
+              ) : cepStatus === "found" ? (
+                <p role="status" className="mb-0 mt-1 flex items-center gap-1.5 text-xs font-semibold text-success"><Check size={13} aria-hidden="true" />CEP encontrado · confira o número no endereço abaixo.</p>
+              ) : cepStatus === "not_found" ? (
+                <p role="status" className="mb-0 mt-1 text-xs text-muted">CEP não encontrado. Use a busca por nome ou marque no mapa.</p>
+              ) : cepStatus === "error" ? (
+                <p role="alert" className="mb-0 mt-1 text-xs text-danger">Não foi possível consultar o CEP agora. Use a busca abaixo.</p>
+              ) : null}
+            </div>
+            <LocationSearch search={search} onSelect={selectSearchResult} />
+          </>
+        ) : null}
+        {hasLocation ? (
+          <div className={classNames(mapFrameClass, "mt-3", registration ? "h-44 md:h-56" : "h-28")} aria-label={hasLocation ? "Prévia da localização escolhida" : "Mapa da região da paróquia"}>
             {!isTest ? <Suspense fallback={<div className="h-full bg-selection/40" />}><FallbackMap key={`${location.latitude},${location.longitude}`} location={location} center={center} centerZoom={centerZoom} focusKey={0} mapStyle={mapStyle} interactive={false} /></Suspense> : null}
           </div>
         ) : null}
@@ -202,20 +265,28 @@ function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  async function run() {
-    if (tooShort || status === "loading") return;
+  async function runQuery(nextQuery: string) {
+    const trimmed = nextQuery.trim();
+    if (trimmed.length < 3) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    setQuery(trimmed);
+    setResults([]);
     setStatus("loading");
     try {
-      const found = await searchPlaces(query.trim(), { near, signal: controller.signal });
+      const found = await searchPlaces(trimmed, { near, signal: controller.signal });
       if (controller.signal.aborted) return;
       setResults(found);
       setStatus("done");
     } catch {
       if (!controller.signal.aborted) setStatus("error");
     }
+  }
+
+  async function run() {
+    if (tooShort || status === "loading") return;
+    await runQuery(query);
   }
 
   function change(value: string) {
@@ -225,7 +296,7 @@ function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
     setStatus("idle");
   }
 
-  return { query, status, results, tooShort, run, change };
+  return { query, status, results, tooShort, run, runQuery, change };
 }
 
 type LocationSearchState = ReturnType<typeof useLocationSearch>;

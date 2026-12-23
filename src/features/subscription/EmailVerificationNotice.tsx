@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MailCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../../shared/api/http";
 import { trackProductEvent } from "../../shared/lib/productAnalytics";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
@@ -22,6 +22,13 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
   const [password, setPassword] = useState("");
   const [correctedEmail, setCorrectedEmail] = useState<string>();
   const displayedEmail = correctedEmail ?? email;
+  const codeInput = useRef<HTMLInputElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (correcting) emailInput.current?.focus();
+    else if (open) codeInput.current?.focus();
+  }, [open, correcting]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -83,7 +90,7 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
   }
 
   return (
-    <aside id="confirmar-email" aria-label="Confirmação de e-mail" className="grid min-w-0 gap-4 rounded-xl border border-line bg-canvas p-4 text-sm sm:gap-5 sm:p-5">
+    <aside id="confirmar-email" aria-label="Confirmação de e-mail" className="grid min-w-0 gap-4 rounded-xl border border-line bg-canvas p-4 text-sm sm:p-5">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-selection text-primary"><MailCheck size={21} aria-hidden="true" /></span>
         <div className="min-w-0">
@@ -100,17 +107,19 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
           <label className="grid gap-2 font-semibold" htmlFor="panel-verification-code">Código de confirmação
             <input
               id="panel-verification-code"
+              ref={codeInput}
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
               placeholder="000000"
               value={code}
               disabled={verify.isPending}
+              aria-describedby="panel-verification-hint"
               onChange={(event) => { setMessage(""); setCode(event.target.value.replace(/\D/g, "").slice(0, 6)); }}
               className={`${fieldClasses.lg} text-center font-mono text-2xl tracking-[0.35em] tabular-nums`}
             />
           </label>
-          <p className="m-0 text-xs leading-5 text-muted">Digite os seis dígitos recebidos. Confira também a caixa de spam.</p>
+          <p id="panel-verification-hint" className="m-0 text-xs leading-5 text-muted">Digite os seis dígitos recebidos. Confira também a caixa de spam.</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className={`${buttonClasses.primary.md} flex-1`} disabled={verify.isPending}>{verify.isPending ? "Confirmando…" : "Confirmar"}</button>
             <button type="button" className={`${buttonClasses.ghost.md} flex-1`} disabled={send.isPending || cooldown > 0} onClick={() => send.mutate()}>{cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}</button>
@@ -124,7 +133,7 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
       {allowCorrection && correcting && (
         <form className="grid gap-4 border-t border-line pt-4" onSubmit={event => { event.preventDefault(); if (!correct.isPending) correct.mutate(); }}>
           <p className="m-0 text-sm text-muted">Confirme sua senha para mudar o endereço de e-mail antes da publicação.</p>
-          <label className="grid gap-2 font-semibold">Novo e-mail<input type="email" required autoComplete="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} className={fieldClasses.lg}/></label>
+          <label className="grid gap-2 font-semibold">Novo e-mail<input ref={emailInput} type="email" required autoComplete="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} className={fieldClasses.lg}/></label>
           <label className="grid gap-2 font-semibold">Sua senha atual<input type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className={fieldClasses.lg}/></label>
           <div className="grid gap-2 sm:flex">
             <button type="submit" disabled={correct.isPending} className={buttonClasses.primary.md}>{correct.isPending ? "Salvando…" : "Salvar novo e-mail"}</button>

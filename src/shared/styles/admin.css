@@ -37,6 +37,16 @@
   }
 }
 @layer components {
+  .admin-workspace:has([data-onboarding-focus]) {
+    --admin-sidebar-width: 0px;
+    --admin-nav-offset: 0px;
+  }
+  /* !important: o utilitário lg:flex do menu lateral vem depois desta camada e o manteria visível. */
+  .admin-workspace:has([data-onboarding-focus]) > [data-admin-navigation] { display: none !important; }
+  @media (width < 64rem) {
+    .admin-workspace:has([data-onboarding-focus]),
+    .admin-workspace:has([data-onboarding-focus]) [data-testid="admin-page"] { background: var(--color-surface); }
+  }
   .admin-save-content { padding-bottom: 2rem; }
   .admin-save-content:has(.admin-save-bar) { padding-bottom: var(--admin-save-reserve); }
   .admin-save-bar { bottom: var(--admin-nav-offset); }
