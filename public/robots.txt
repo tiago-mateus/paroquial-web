@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /gestao
+Disallow: /login
+Disallow: /*/admin
+
+Sitemap: https://paroquial.app/sitemap.xml
