@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, Church, Clock3, ExternalLink, LockKeyho
 import { Link } from "react-router-dom";
 import { HomeHeader } from "../home/HomeHeader";
 import { commercialPrice, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
+import { BoletoPayment, PixPayment } from "./PaymentDocuments";
 import { UpgradeCheckoutForm } from "./UpgradeCheckoutForm";
 import { getSubscription, paymentDestination } from "./subscription.api";
 import { bigButtonClass, Failure, outlineClass } from "./SubscriptionShell";
@@ -230,9 +231,10 @@ export function SignupPayment({ slug, offers, onContinue, welcome, headingRef, c
         <span className="grid size-10 place-items-center rounded-xl bg-selection text-primary"><Clock3 size={22} aria-hidden="true" /></span>
         <p role="status" className="m-0 text-base font-semibold text-ink">{data?.status === "past_due" ? "Pagamento em atraso" : "Aguardando confirmação do pagamento"}</p>
         {data && <p className="m-0 text-sm font-semibold text-muted">{data.planId === "pro" ? "Pro" : data.planId === "premium" ? "Essencial" : "Básico"} · {data.price.interval === "year" ? "Anual" : "Mensal"}</p>}
-        <p className="m-0 text-sm leading-6 text-muted">{href ? "Abra a fatura para pagar. Assim que o pagamento for confirmado, você poderá usar os recursos da assinatura." : "O link da fatura ainda não está disponível. Verifique novamente em instantes."}</p>
+        <p className="m-0 text-sm leading-6 text-muted">Assim que o pagamento for confirmado, você poderá usar os recursos da assinatura.</p>
       </div>
-      {href && <a className={bigButtonClass} href={href} target="_blank" rel="noopener noreferrer">Abrir fatura do Asaas <ExternalLink size={16} aria-hidden="true" /></a>}
+      <PixPayment tenantSlug={slug} />
+      <BoletoPayment tenantSlug={slug} fallback={href && <a className={bigButtonClass} href={href} target="_blank" rel="noopener noreferrer">Abrir fatura do Asaas <ExternalLink size={16} aria-hidden="true" /></a>} />
       <button type="button" disabled={query.isFetching} className={outlineClass} onClick={() => void query.refetch()}>Verificar pagamento</button>
       {onDismiss
         ? <button type="button" onClick={onDismiss} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">Fechar e continuar no painel <ArrowRight size={16} aria-hidden="true" /></button>

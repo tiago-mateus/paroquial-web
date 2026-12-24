@@ -29,7 +29,7 @@ export function readOnboardingDraft(slug: string, step: OnboardingStep): Onboard
   } catch { /* Storage is optional. */ }
   return {
     step, church: { nome: "Igreja Matriz", endereco: "", latitude: 0, longitude: 0, urlImg: "", telefone: null, tipo: "matriz" },
-    masses: [{ day: 0, time: "" }], massLocation: "", contactType: "whatsapp", contact: "", photo: "", theme: null, appearanceReviewed: false,
+    masses: [{ day: 0, time: "" }], massLocation: "Igreja Matriz", contactType: "whatsapp", contact: "", photo: "", theme: null, appearanceReviewed: false,
   };
 }
 

@@ -9,20 +9,14 @@ import { buttonClasses } from "../../../shared/styles/controls";
 export type ActivationItem = { id: string; label: string; done: boolean };
 
 function CompletedChips({ items }: { items: readonly ActivationItem[] }) {
-  const completed = items.filter((item) => item.done);
-  if (completed.length === 0) return null;
+  const completedCount = items.filter((item) => item.done).length;
+  if (completedCount === 0) return null;
+  const allDone = completedCount === items.length;
   return (
-    <ul aria-label="Etapas concluídas" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-      {completed.map((item) => (
-        <li
-          key={item.id}
-          className="inline-flex items-center gap-1 rounded-full bg-selection px-2.5 py-1 text-[11px] font-semibold text-primary"
-        >
-          <Check size={12} strokeWidth={2.75} aria-hidden="true" />
-          {item.label}
-        </li>
-      ))}
-    </ul>
+    <p className="m-0 inline-flex w-fit items-center gap-1.5 rounded-full bg-selection px-3 py-1 text-xs font-semibold text-primary">
+      <Check size={13} strokeWidth={2.75} aria-hidden="true" />
+      <span>{allDone ? `Tudo pronto · ${completedCount} de ${items.length} etapas` : `${completedCount} de ${items.length} etapas concluídas`}</span>
+    </p>
   );
 }
 

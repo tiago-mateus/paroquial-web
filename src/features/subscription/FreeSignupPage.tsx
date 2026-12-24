@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
@@ -13,13 +13,12 @@ import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
 import { DailyLiturgyCard } from "../home/DailyLiturgyCard";
 import { HomeHeader } from "../home/HomeHeader";
-import type { LoginSession } from "../auth/auth.api";
+import { logout, type LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
 import { bigButtonClass, Failure, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
 import { accountDraftKey, clearSignupDraft, parishDraftKey, readAccountDraft, readParishDraft, saveAccountDraft, saveParishDraft } from "./signupDraft";
 import { EmailVerificationNotice } from "./EmailVerificationNotice";
-import { SignupPlanDialog } from "./SignupPlanDialog";
 
 type Account = LoginSession & { emailVerified: boolean; emailCodeSent?: boolean; linkedParishVerificationRequired?: boolean };
 type SlugStatus =
@@ -137,10 +136,6 @@ export function FreeSignupPage() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<unknown>();
   const [showPassword, setShowPassword] = useState(false);
-  const [showPlanDialog, setShowPlanDialog] = useState(() => {
-    const draft = readAccountDraft();
-    return !requestedPlan && !draft?.name && !draft?.email;
-  });
   const [accountName, setAccountName] = useState(() => readAccountDraft()?.name ?? "");
   const [accountEmail, setAccountEmail] = useState(() => readAccountDraft()?.email ?? "");
   const [password, setPassword] = useState("");
@@ -199,7 +194,6 @@ export function FreeSignupPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   function changePlan(plan: CommercialPlan["id"], cycle: CommercialCycle) {
-    setShowPlanDialog(false);
     setSearchParams(plan === "free" ? {} : { plano: plan, ciclo: cycle }, { replace: true });
     trackProductEvent("plan_selected", { plan, cycle: plan === "free" ? null : cycle });
   }
@@ -276,8 +270,40 @@ export function FreeSignupPage() {
       ))}
     </main>;
   }
-  if (parish && !createdParish) return <Navigate to={`/${parish.slug}/admin`} replace />;
-  if (account?.platformAdmin && !parish) return <Navigate to="/gestao" replace />;
+  if ((parish && !createdParish) || (account?.platformAdmin && !parish)) {
+    const isPlatformOnly = Boolean(account?.platformAdmin && !parish);
+    const destination = isPlatformOnly ? "/gestao" : `/${parish!.slug}/admin`;
+    const destinationLabel = isPlatformOnly ? "Ir para a Gestão" : `Abrir painel de ${parish!.name}`;
+    return (
+      <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
+        <h1 className="font-display text-3xl">Você já está conectado</h1>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Sua sessão atual está ativa com <strong className="text-ink">{account?.user.email}</strong>.
+          Para criar um novo site com outra conta, saia primeiro.
+        </p>
+        <div className="mt-6 grid gap-3">
+          <Link className={bigButtonClass} to={destination}>
+            {destinationLabel}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            className={outlineClass + " w-full"}
+            onClick={async () => {
+              await logout();
+              client.clear();
+              clearSignupDraft(accountDraftKey);
+              if (account?.user.id) clearSignupDraft(parishDraftKey(account.user.id));
+              window.location.reload();
+            }}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            Sair e criar nova conta
+          </button>
+        </div>
+      </SignupJourney>
+    );
+  }
   if (account?.linkedParishVerificationRequired || (account?.platformAdminEligible && !account.emailVerified)) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
     <h1 className="font-display text-3xl">Confirme seu e-mail</h1>
     <p className="text-sm leading-6 text-muted">{account.platformAdminEligible ? "Confirme o e-mail autorizado para acessar a gestão central." : "Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel."}</p>
@@ -362,32 +388,59 @@ export function FreeSignupPage() {
   }
 
   const welcome = createdParish && (
-    <div className="mt-5 grid gap-5">
-      <div className="grid gap-3">
-        <span className="grid size-12 place-items-center rounded-full bg-selection text-primary"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
-        <h2 className="m-0 break-words text-base font-semibold text-ink">Boas-vindas, {createdParish.name}!</h2>
-        <p className="m-0 text-sm leading-6 text-muted">Seu espaço está pronto para receber as primeiras informações da comunidade.</p>
+    <div className="mt-2 grid gap-3.5">
+      <div className="grid justify-items-center gap-2 text-center">
+        <span className="grid size-11 place-items-center rounded-full bg-selection text-primary ring-4 ring-selection/40">
+          <Check size={22} strokeWidth={2.5} aria-hidden="true" />
+        </span>
+        <div className="grid gap-1">
+          <h2 className="m-0 break-words font-display text-2xl leading-tight text-ink">Boas-vindas, {createdParish.name}!</h2>
+          <p className="m-0 text-sm leading-5 text-muted">Seu espaço está pronto para começar.</p>
+        </div>
       </div>
-      <div className="grid gap-2 rounded-xl bg-selection/40 p-4">
-        <p className="m-0 flex items-center gap-2 text-xs font-semibold text-primary"><LockKeyhole size={14} aria-hidden="true" /> Site privado</p>
-        <p className="m-0 wrap-anywhere text-sm font-semibold text-ink">paroquial.app/{createdParish.slug}</p>
-        <p className="m-0 text-xs leading-5 text-muted">{account?.emailVerified ? "Você decide quando publicar." : "Confirme seu e-mail antes de publicar."}</p>
+
+      <div className="grid gap-0.5 rounded-xl border border-line bg-selection/35 px-3.5 py-2.5 text-center">
+        <p className="m-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary">
+          <LockKeyhole size={12} aria-hidden="true" /> Site privado
+        </p>
+        <p className="m-0 wrap-anywhere text-sm font-bold text-ink">paroquial.app/{createdParish.slug}</p>
+        <p className="m-0 text-xs leading-4 text-muted">
+          {account?.emailVerified ? "Você decide quando publicar." : "Confirme seu e-mail ao final para publicar."}
+        </p>
       </div>
-      <div className="grid gap-2">
-        <h3 className="m-0 text-sm font-semibold text-ink">O que vamos preparar</h3>
-        <ul className="m-0 grid list-none gap-2 p-0 text-sm text-muted">
-          {["Endereço da Igreja Matriz", "Horários das celebrações", "Contato oficial da secretaria"].map(item => <li className="flex items-center gap-2" key={item}><span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />{item}</li>)}
+
+      <div className="grid gap-1.5">
+        <h3 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted">Próximos passos</h3>
+        <ul className="m-0 grid list-none gap-1.5 p-0 text-sm text-ink">
+          {["Horários das celebrações", "Contato oficial da secretaria", "Endereço da Igreja Matriz"].map((item, idx) => (
+            <li className="flex items-center gap-2.5" key={item}>
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-selection text-[11px] font-bold text-primary" aria-hidden="true">
+                {idx + 1}
+              </span>
+              <span className="leading-5">{item}</span>
+            </li>
+          ))}
         </ul>
       </div>
+
       <div className="grid gap-1">
-        <Link className={bigButtonClass} to={`/${createdParish.slug}/admin?inicio=onboarding`}>Preparar meu site para publicação <ArrowRight size={18} aria-hidden="true" /></Link>
-        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus" to={`/${createdParish.slug}/admin`}>Ir para o painel</Link>
+        <Link className={`${bigButtonClass} min-h-12 justify-center gap-2`} to={`/${createdParish.slug}/admin?inicio=onboarding`}>
+          <span>Configurar meu site</span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+        <Link className="inline-flex min-h-10 items-center justify-center rounded-xl text-sm font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus" to={`/${createdParish.slug}/admin`}>
+          Ir para o painel
+        </Link>
       </div>
-      <details className="group rounded-xl border border-line">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">Ver prévia do site <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" /></summary>
+
+      <details className="group rounded-xl border border-line bg-canvas/40">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
+          Ver prévia do site
+          <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
         <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-b-xl border-t border-line bg-surface">
           <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
-          <div className="p-4"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
+          <div className="p-3"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
         </div>
       </details>
     </div>
@@ -420,17 +473,6 @@ export function FreeSignupPage() {
           Voltar
         </Link>
       </div>
-    ) : activeStep > 0 ? (
-      <div className="mt-4 border-t border-line pt-3">
-        <button
-          type="button"
-          onClick={() => setStepOverride((activeStep - 1) as 0 | 1)}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Voltar
-        </button>
-      </div>
     ) : null
   ) : null;
 
@@ -448,10 +490,6 @@ export function FreeSignupPage() {
       inlinePlan={activeStep < 2 && !createdParish && session.isSuccess && Boolean(catalog.data) && (activeStep === 1 || (!account && Boolean(terms)))}
     >
       {(planSummary) => <>
-      {showPlanDialog && session.isSuccess && !account && !requestedPlan && terms && (
-        <SignupPlanDialog offers={offers} onClose={() => setShowPlanDialog(false)} onSelect={plan => changePlan(plan, "monthly")} />
-      )}
-
       <div key={activeStep} className="animate-signup-step">
       {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[1.875rem]">
         {headings[activeStep]}
@@ -510,7 +548,7 @@ export function FreeSignupPage() {
             </div>
           </dl>
           <button type="button" className={bigButtonClass} onClick={() => setStepOverride(null)}>
-            Continuar para Pagamento <ArrowRight size={18} aria-hidden="true" />
+            Continuar <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
       ) : createdParish ? welcome : !account && terms ? (
@@ -731,8 +769,14 @@ export function FreeSignupPage() {
           </p>
           <form
             key="parish"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              if (name.trim().length < 3) {
+                setError("Informe o nome da paróquia (mínimo de 3 caracteres).");
+                document.getElementById("free-parish")?.focus();
+                return;
+              }
               if (!parishState) {
                 setError("Selecione o estado (UF) da paróquia.");
                 document.getElementById("free-state")?.focus();

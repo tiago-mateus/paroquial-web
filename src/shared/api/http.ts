@@ -29,3 +29,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;
 }
+
+export async function apiDownload(path: string, filename: string) {
+  const response = await fetch(`${apiUrl}${path}`, { credentials: "include" });
+  if (!response.ok) throw new Error("Falha ao baixar documento.");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

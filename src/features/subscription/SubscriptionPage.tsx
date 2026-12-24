@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { money, plans } from "../marketing/offer";
+import { BoletoPayment, PixPayment, ReceiptHistory } from "./PaymentDocuments";
 import { UpgradeCheckoutForm } from "./UpgradeCheckoutForm";
 import { PlanBenefits } from "../marketing/PlanBenefits";
 import { AdminPage, AdminPageContent, AdminSurface } from "../admin/AdminPage";
@@ -19,8 +20,8 @@ import {
 } from "./subscription.api";
 
 function statusCopy(data: Subscription) {
-  if (data.status === "pending") return { urgent: false, badge: "Aguardando pagamento", badgeClass: "bg-warning/10 text-warning", dateLabel: "Status", action: "Abrir fatura", message: "Escolha Pix, boleto ou cartão na fatura do Asaas para liberar o plano." };
-  if (data.status === "past_due") return { urgent: true, badge: "Pagamento pendente", badgeClass: "bg-danger/10 text-danger", dateLabel: "Carência até", action: "Regularizar pagamento", message: "O último pagamento venceu. Regularize na fatura para manter os recursos do seu plano sem interrupção." };
+  if (data.status === "pending") return { urgent: false, badge: "Aguardando pagamento", badgeClass: "bg-warning/10 text-warning", dateLabel: "Status", action: "Abrir fatura", message: "Conclua o pagamento para liberar os recursos do seu plano." };
+  if (data.status === "past_due") return { urgent: true, badge: "Pagamento pendente", badgeClass: "bg-danger/10 text-danger", dateLabel: "Carência até", action: "Regularizar pagamento", message: "O último pagamento venceu. Regularize o pagamento para manter os recursos do seu plano sem interrupção." };
   if (data.status === "canceled") return { urgent: true, badge: "Encerrada", badgeClass: "bg-canvas text-muted", dateLabel: "Encerrada em", action: "Escolher um plano", message: "A assinatura foi encerrada. Os dados da paróquia continuam guardados." };
   if (data.cancelAtPeriodEnd) return { urgent: false, badge: "Cancelamento agendado", badgeClass: "bg-warning/10 text-warning", dateLabel: "Acesso até", action: "Manter assinatura", message: "O acesso continua até o fim do período pago. Não haverá novas cobranças." };
   return { urgent: false, badge: "Ativa", badgeClass: "bg-success/10 text-success", dateLabel: "Próxima cobrança", action: "Cancelar assinatura", message: "" };
@@ -29,7 +30,7 @@ function statusCopy(data: Subscription) {
 export function SubscriptionPage() {
   const { tenantSlug = "" } = useParams();
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ["subscription", tenantSlug], queryFn: () => getSubscription(tenantSlug), retry: false });
+  const query = useQuery({ queryKey: ["subscription", tenantSlug], queryFn: () => getSubscription(tenantSlug), retry: false, refetchInterval: q => q.state.data?.status === "pending" ? 15000 : false });
   const [pending, setPending] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState("");
@@ -108,11 +109,12 @@ export function SubscriptionPage() {
               <div className="border-t border-line p-5 sm:p-6">
                 {data.canManage ? (
                   <>
-                    {(data.status === "pending" || data.status === "past_due") && data.lastInvoiceUrl ? (
-                      <button className={`${buttonClasses.primary.md} w-full sm:w-auto`} type="button" onClick={() => void openInvoice(data.lastInvoiceUrl!)}>
+                    {(data.status === "pending" || data.status === "past_due") && <PixPayment tenantSlug={tenantSlug} />}
+                    {(data.status === "pending" || data.status === "past_due") ? (
+                      <BoletoPayment tenantSlug={tenantSlug} fallback={data.lastInvoiceUrl && <button className={`${buttonClasses.primary.md} w-full sm:w-auto`} type="button" onClick={() => void openInvoice(data.lastInvoiceUrl!)}>
                         {status.action}
                         <ExternalLink size={16} aria-hidden="true" />
-                      </button>
+                      </button>} />
                     ) : usesAsaasActions && data.status === "active" && !data.cancelAtPeriodEnd ? (
                       confirmCancel ? (
                         <div role="alertdialog" aria-labelledby="cancel-subscription-title" className="grid gap-3 rounded-xl border border-line p-4">
@@ -142,6 +144,7 @@ export function SubscriptionPage() {
             </AdminSurface>
           </>
         ) : null}
+        {query.isSuccess && <ReceiptHistory tenantSlug={tenantSlug} />}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <Link to={`/${tenantSlug}/admin`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Voltar ao início</Link>
           {data && plan && status ? (

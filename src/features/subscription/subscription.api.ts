@@ -82,7 +82,7 @@ export async function createCheckout(quoteVersion: string) {
 export const getSubscription = (slug: string) => apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription`).then((data) => (data ? subscriptionSchema.parse(data) : null));
 export const createSubscriptionCheckout = async (
   slug: string,
-  input: { planId: z.infer<typeof planIdSchema>; cycle: "monthly" | "annual"; cpfCnpj: string; phone?: string },
+  input: { planId: z.infer<typeof planIdSchema>; cycle: "monthly" | "annual"; cpfCnpj: string; phone?: string; paymentMethod?: "PIX" | "CREDIT_CARD" | "BOLETO" | "UNDEFINED"; card?: { holderName: string; number: string; expiryMonth: string; expiryYear: string; ccv: string; cpfCnpj: string; email: string; postalCode: string; addressNumber: string; phone: string } },
 ) => {
   const result = await apiFetch<unknown>(`/api/v1/admin/tenants/${slug}/subscription/checkout`, { method: "POST", body: json(input) });
   const parsed = z.object({ subscriptionId: z.string(), status: z.enum(["pending", "active", "past_due", "canceled"]), invoiceUrl: z.string().nullable() }).parse(result);

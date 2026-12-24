@@ -433,6 +433,12 @@
   box-shadow: 0 -4px 20px rgb(17 28 24 / 0.08);
 }
 
+@media (min-width: 768px) {
+  .landing-mobile-action {
+    display: none;
+  }
+}
+
 .landing-mobile-action .landing-hero-primary {
   flex: 1;
   min-width: 0;

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiFetch } from "../../../shared/api/http";
@@ -61,7 +61,7 @@ it("mantém os horários preenchidos após retomar e envia uma agenda semanal nu
   show(initial);
   expect(screen.getByRole("button", { name: "Horário da missa 1" })).toHaveTextContent("07:00");
   expect(screen.getByRole("button", { name: "Horário da missa 2" })).toHaveTextContent("19:00");
-  await screen.findByDisplayValue("Igreja Matriz");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Salvar horários e continuar" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Salvar horários e continuar" }));
   expect(await screen.findByRole("heading", { name: "Contato da secretaria" })).toBeVisible();
   const requests = vi.mocked(apiFetch).mock.calls.filter(([path]) => path.endsWith("/events/initial-masses"));
@@ -116,6 +116,7 @@ it("libera a ativação do plano pago no final do onboarding apenas após confir
   });
   show({ ...data, emailVerified: true });
   fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ativar plano Pro" }));
   expect(await screen.findByText(/Ative o plano Pro para concluir/)).toBeVisible();
   expect(await screen.findByLabelText("CPF ou CNPJ")).toBeVisible();
   expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeInTheDocument();

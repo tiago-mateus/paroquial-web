@@ -91,6 +91,28 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuToggleRef = useRef<HTMLButtonElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const videoElRef = useRef<HTMLVideoElement>(null);
+  const videoCardRef = useRef<HTMLDivElement>(null);
+  const [videoStarted, setVideoStarted] = useState(false);
+  const [videoInView, setVideoInView] = useState(false);
+  useEffect(() => {
+    const node = videoCardRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setVideoInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          setVideoInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const benefitsRef = useRef<HTMLElement>(null);
   const proofRef = useRef<HTMLElement>(null);
   useLandingScrollReveal(benefitsRef);
@@ -309,13 +331,22 @@ export function LandingPage() {
           <div className={LANDING_CONTAINER}>
             <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7">
-                <div className="overflow-hidden rounded-2xl border border-line bg-[var(--color-obsidian)] shadow-md">
+                <div
+                  ref={videoCardRef}
+                  className={`relative overflow-hidden rounded-2xl border border-line bg-[var(--color-obsidian)] shadow-md transition-all duration-700 ease-out motion-reduce:translate-y-0 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none ${
+                    videoInView ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-[0.98] opacity-0"
+                  }`}
+                >
                   <video
+                    ref={videoElRef}
                     className="block aspect-video w-full bg-[var(--color-obsidian)] object-cover"
-                    controls
+                    controls={videoStarted}
                     playsInline
                     preload="none"
-                    onPlay={() => trackProductEvent("landing_video_played", {})}
+                    onPlay={() => {
+                      setVideoStarted(true);
+                      trackProductEvent("landing_video_played", {});
+                    }}
                     poster="/marketing/screenshots/itaitinga-inicio-desktop.png"
                     aria-label="Vídeo de apresentação do Paroquial"
                     aria-describedby="video-demonstracao-descricao"
@@ -324,6 +355,66 @@ export function LandingPage() {
                     <source src="/marketing/paroquial-em-acao.mp4" type="video/mp4" />
                     <a href="/marketing/paroquial-horizontal.mp4">Abrir o vídeo do Paroquial</a>
                   </video>
+                  {!videoStarted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVideoStarted(true);
+                        void videoElRef.current?.play();
+                      }}
+                      aria-label="Reproduzir vídeo de apresentação do Paroquial"
+                      className="group absolute inset-0 flex cursor-pointer flex-col items-center justify-between overflow-hidden border-0 bg-ink px-4 py-4 text-center text-white sm:p-7"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] bg-[length:22px_22px] opacity-60"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-16 -top-16 size-72 rounded-full bg-primary/45 blur-3xl"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-accent/20 blur-3xl"
+                      />
+
+                      <span className="relative flex w-full items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/75">
+                          <Church size={15} aria-hidden="true" className="text-accent" />
+                          paroquial.
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-white/85 backdrop-blur-sm">
+                          <Play size={10} fill="currentColor" aria-hidden="true" />
+                          40 seg
+                        </span>
+                      </span>
+
+                      <span className="relative flex flex-col items-center gap-2.5 sm:gap-4">
+                        <span className="inline-flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink shadow-xl ring-6 ring-accent/20 transition-all duration-200 group-hover:scale-110 group-hover:ring-accent/30 sm:size-18 sm:ring-8 motion-reduce:transition-none">
+                          <Play size={22} fill="currentColor" className="ml-0.5 sm:size-6" aria-hidden="true" />
+                        </span>
+                        <span className="flex flex-col items-center gap-1">
+                          <span className="font-display text-lg font-medium tracking-tight text-white sm:text-3xl">
+                            Veja o Paroquial em ação
+                          </span>
+                          <span className="hidden text-xs text-white/70 sm:inline sm:text-sm">
+                            Clique para assistir à demonstração guiada
+                          </span>
+                        </span>
+                      </span>
+
+                      <span className="relative flex flex-nowrap items-center justify-center gap-1.5 text-[10px] font-medium text-white/80 sm:gap-2 sm:text-xs">
+                        {["Site público", "Agenda", "Painel"].map(item => (
+                          <span
+                            key={item}
+                            className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-0.5 backdrop-blur-sm"
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  )}
                   <p id="video-demonstracao-descricao" className="sr-only">
                     Demonstração em 40 segundos da página pública da paróquia, agenda de missas, mapa de comunidades e painel administrativo.
                   </p>
@@ -363,70 +454,33 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="novidades" className="landing-section border-t border-line bg-[var(--color-canvas)]">
-          <div className={LANDING_CONTAINER}>
-            <div className="mb-6 max-w-2xl">
-              <p className="mb-2 text-xs font-extrabold uppercase text-primary">Novidades</p>
-              <h2 id="novidades" className={LANDING_TITLE}>
-                Mais formas de aproximar a comunidade
-              </h2>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 md:gap-5">
-              <article className="rounded-2xl border border-line bg-surface p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="grid size-11 place-items-center rounded-xl bg-selection text-primary" aria-hidden="true">
-                    <ClipboardList size={22} />
-                  </span>
-                  <span className="rounded-full bg-selection px-2.5 py-1 text-xs font-semibold text-primary">Novo</span>
-                </div>
-                <h3 className="mb-2 mt-4 font-display text-2xl font-medium text-ink">Formulários de inscrição</h3>
-                <p className="m-0 text-sm leading-6 text-muted">
-                  Crie links próprios para inscrições de catequese, retiros e eventos com modelos prontos, controle de vagas e exportação das respostas em CSV.
-                </p>
-              </article>
-              <article className="rounded-2xl border border-line bg-surface p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="grid size-11 place-items-center rounded-xl bg-selection text-primary" aria-hidden="true">
-                    <HeartHandshake size={22} />
-                  </span>
-                  <span className="rounded-full bg-selection px-2.5 py-1 text-xs font-semibold text-primary">Novo</span>
-                </div>
-                <h3 className="mb-2 mt-4 font-display text-2xl font-medium text-ink">Mural de intenções de oração</h3>
-                <p className="m-0 text-sm leading-6 text-muted">
-                  Ofereça um espaço acolhedor para que os fiéis enviem pedidos de oração pelo celular, com moderação simples e controle direto no painel.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
+        <div ref={pricingRef}><PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} /></div>
 
-        <section aria-labelledby="como-funciona" className="landing-section border-t border-line bg-surface">
+        <section aria-labelledby="como-funciona" className="border-t border-line bg-surface py-10 md:py-14">
           <div className={LANDING_CONTAINER}>
-            <div className="mb-8 max-w-xl">
-              <p className="mb-2 text-xs font-extrabold uppercase text-primary">
-                Como funciona
-              </p>
-              <h2 id="como-funciona" className={LANDING_TITLE}>
-                Como colocar sua paróquia no ar
-              </h2>
+            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="mb-1 text-xs font-extrabold uppercase text-primary">Como funciona</p>
+                <h2 id="como-funciona" className="m-0 font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
+                  Sua paróquia no ar em 3 passos
+                </h2>
+              </div>
             </div>
-            <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-3 md:gap-10">
+            <ol className="m-0 grid list-none gap-4 p-0 md:grid-cols-3 md:gap-6">
               {[
-                ["01", "Crie sua conta", "Escolha o Gratuito para começar com a Matriz ou selecione um plano para suas comunidades."],
-                ["02", "Personalize sua página", "Cadastre a paróquia, adicione os horários de celebrações, locais e contatos no painel."],
-                ["03", "Publique e compartilhe", "Confirme seu e-mail, publique o site e envie o link aos fiéis pelo WhatsApp e pelas redes sociais."],
+                ["01", "Crie sua conta", "Comece grátis com a Matriz ou escolha um plano para suas comunidades."],
+                ["02", "Personalize", "Adicione horários de missas, locais e contatos no painel."],
+                ["03", "Publique", "Confirme o e-mail e compartilhe o link no WhatsApp e Instagram."],
               ].map(([num, title, text]) => (
-                <li key={num} className="border-t border-line pt-4">
+                <li key={num} className="rounded-xl border border-line bg-canvas/50 p-4">
                   <span className="text-xs font-extrabold tabular-nums text-primary">{num}</span>
-                  <h3 className="mb-1.5 mt-2 font-display text-2xl font-medium text-ink">{title}</h3>
+                  <h3 className="mb-1 mt-1.5 font-display text-xl font-medium text-ink">{title}</h3>
                   <p className="m-0 text-sm leading-6 text-muted">{text}</p>
                 </li>
               ))}
             </ol>
           </div>
         </section>
-
-        <div ref={pricingRef}><PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} /></div>
 
         <section
           id="duvidas"

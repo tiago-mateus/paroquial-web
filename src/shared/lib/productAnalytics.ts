@@ -90,7 +90,44 @@ function enqueue(event: ProductEventName, props: ProductEventProps) {
     window.addEventListener("online", () => void flush());
     window.addEventListener("pagehide", () => void flush());
   }
-  const allowed = Object.fromEntries(Object.entries(props).filter(([key]) => ["plan", "cycle", "placement", "step", "channel"].includes(key)));
+const originKey = "paroquial:analytics:origin";
+
+function detectOriginChannel(): string {
+  if (typeof window === "undefined") return "direct";
+  try {
+    const cached = localStorage.getItem(originKey);
+    if (cached) return cached;
+  } catch { /* Optional storage. */ }
+
+  let channel = "direct";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const utmSource = params.get("utm_source")?.trim().toLowerCase();
+    if (utmSource) {
+      channel = `utm:${utmSource.slice(0, 40)}`;
+    } else if (document.referrer) {
+      const refHost = new URL(document.referrer).hostname.toLowerCase();
+      const ownHost = window.location.hostname.toLowerCase();
+      if (refHost && refHost !== ownHost) {
+        if (refHost.includes("google.")) channel = "google";
+        else if (refHost.includes("bing.")) channel = "bing";
+        else if (refHost.includes("instagram.")) channel = "instagram";
+        else if (refHost.includes("facebook.") || refHost.includes("fb.")) channel = "facebook";
+        else if (refHost.includes("whatsapp.")) channel = "whatsapp";
+        else if (refHost.includes("youtube.")) channel = "youtube";
+        else channel = refHost.replace(/^www\./, "").slice(0, 48);
+      }
+    }
+  } catch { /* Fallback to direct. */ }
+
+  try { localStorage.setItem(originKey, channel); } catch { /* Optional storage. */ }
+  return channel;
+}
+
+  const enrichedProps = (event === "landing_viewed" || event === "signup_started") && !props.channel
+    ? { ...props, channel: detectOriginChannel() }
+    : props;
+  const allowed = Object.fromEntries(Object.entries(enrichedProps).filter(([key]) => ["plan", "cycle", "placement", "step", "channel"].includes(key)));
   pending.push({ id: crypto.randomUUID(), visitorId: visitorId!, event, props: allowed });
   pending = pending.slice(-250);
   persistQueue();

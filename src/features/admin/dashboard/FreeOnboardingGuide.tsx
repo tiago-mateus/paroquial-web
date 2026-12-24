@@ -14,6 +14,7 @@ import { publicParishRootPath } from "../../../shared/lib/publicParishRoutes";
 import { buttonClasses } from "../../../shared/styles/controls";
 import { AnimatedCheck } from "../../../shared/components/AnimatedCheck";
 import { IconButton } from "../../../shared/components/IconButton";
+import { PublicDialog } from "../../../shared/components/PublicDialog";
 import { defaultTheme, parseTheme, sameTheme, themeTokens } from "../../../shared/theme/palette";
 import { saveParishTheme, themeQueryKey, useParishTheme } from "../../../shared/theme/parishTheme";
 import { HomeHeader } from "../../home/HomeHeader";
@@ -69,7 +70,7 @@ function errorMessage(error: unknown) {
 
 function ReviewRow({ label, complete, status, action, onAction, disabled = false }: { label: string; complete: boolean; status?: string; action?: string; onAction?: () => void; disabled?: boolean }) {
   return (
-    <li className="flex min-w-0 items-center gap-3 py-1.5">
+    <li className="flex min-w-0 items-center gap-3 py-1">
       <span className={`grid size-6 shrink-0 place-items-center ${complete ? "text-primary" : "text-muted"}`} aria-hidden="true">
         {complete ? <AnimatedCheck size={16} /> : <Minus size={16} />}
       </span>
@@ -95,8 +96,10 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
   const [pendingPlan, setPendingPlan] = useState(() => readPendingPlan(slug));
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [freeDialogOpen, setFreeDialogOpen] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const emailDialogShown = useRef(false);
   const planDialogShown = useRef(false);
-  const freeDialogShown = useRef(false);
+  const wasVerified = useRef(false);
   const inFlight = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
@@ -112,16 +115,27 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
   useEffect(() => { milestone(slug, "dashboard_first_access", data.plan); }, [slug, data.plan]);
   useEffect(() => { saveOnboardingDraft(slug, draft); }, [slug, draft]);
   useEffect(() => {
-    // Abre uma única vez ao chegar na última etapa com o e-mail confirmado.
-    if (step !== "review" || !verified || data.plan !== "free") return;
-    if (pendingPlan && !planDialogShown.current) {
+    if (step !== "review") return;
+    if (!verified) {
+      if (!emailDialogShown.current) {
+        emailDialogShown.current = true;
+        setEmailDialogOpen(true);
+      }
+      wasVerified.current = false;
+      return;
+    }
+    if (emailDialogOpen) {
+      setEmailDialogOpen(false);
+      if (!wasVerified.current) {
+        toast.success("E-mail confirmado", { icon: <AnimatedCheck size={18} className="text-primary" /> });
+      }
+    }
+    wasVerified.current = true;
+    if (pendingPlan && data.plan === "free" && !planDialogShown.current) {
       planDialogShown.current = true;
       setPlanDialogOpen(true);
-    } else if (!pendingPlan && !data.published && !freeDialogShown.current) {
-      freeDialogShown.current = true;
-      setFreeDialogOpen(true);
     }
-  }, [step, verified, pendingPlan, data.plan, data.published]);
+  }, [step, verified, emailDialogOpen, pendingPlan, data.plan]);
   useEffect(() => {
     if (!firstRender.current) {
       window.scrollTo({ top: 0 });
@@ -265,6 +279,20 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
     { id: "church", label: "Igreja Matriz", done: taskByStep.church.done },
   ];
   return <>
+  {emailDialogOpen && !verified ? <PublicDialog
+    open
+    onClose={() => setEmailDialogOpen(false)}
+    title="Confirme seu e-mail"
+    description="Enviamos um código para o seu e-mail. Confirme para liberar a publicação do site."
+    closeLabel="Fazer depois"
+  >
+    <div className="px-4 pb-5 pt-2 sm:px-5">
+      <EmailVerificationNotice slug={slug} email={email} />
+      <button type="button" className={`${buttonClasses.ghost.md} mt-3 w-full`} onClick={() => setEmailDialogOpen(false)}>
+        Fazer depois
+      </button>
+    </div>
+  </PublicDialog> : null}
   {planDialogOpen && pendingPlan ? <PlanActivationDialog
     slug={slug}
     planLabel={planLabel}
@@ -299,7 +327,14 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
             </ul>
             {(!tasks[0].done || !tasks[1].done) && <div className="flex items-start gap-3 rounded-xl bg-selection px-4 py-3 text-sm leading-6 text-ink"><CircleAlert size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><p className="m-0">Recomendamos cadastrar a Matriz e pelo menos uma missa para que o site já seja útil aos fiéis. Você ainda pode completar as informações depois.</p></div>}
             <a className={`${buttonClasses.secondary.lg} w-full`} href={`${publicParishRootPath(slug)}?previa=painel`} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" /> Visualizar meu site <span className="sr-only">(abre em nova aba)</span></a>
-            {!verified && <EmailVerificationNotice slug={slug} email={email}/>}
+            {!verified ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-selection/35 px-4 py-3">
+                <p className="m-0 text-sm text-ink">Confirme seu e-mail para publicar.</p>
+                <button type="button" className={`${buttonClasses.secondary.sm} shrink-0`} onClick={() => setEmailDialogOpen(true)}>
+                  Confirmar e-mail
+                </button>
+              </div>
+            ) : null}
             {verified && pendingPlan && data.plan === "free" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-selection/35 px-4 py-3">
                 <div className="min-w-0">
@@ -414,7 +449,9 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
             <button type="submit" disabled={!canContinue || (step === "event" && churches.isLoading) || (step === "appearance" && Boolean(draft.theme) && (!validTheme || !portalTheme.data))} className={primaryAction}>{busy ? "Salvando…" : step === "church" ? "Salvar Matriz e continuar" : step === "event" ? "Salvar horários e continuar" : step === "contact" ? "Salvar contato e continuar" : "Salvar aparência e continuar"}<ArrowRight size={17} aria-hidden="true" className={arrowForward}/></button>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {backAction}
-              <button type="button" disabled={!canContinue} className={buttonClasses.ghost.md} onClick={next}>Pular esta etapa</button>
+              <button type="button" disabled={!canContinue} className={buttonClasses.ghost.md} onClick={next}>
+                {step === "appearance" ? "Usar cores padrão e revisar" : "Pular esta etapa"}
+              </button>
             </div>
           </div>
         </form>}

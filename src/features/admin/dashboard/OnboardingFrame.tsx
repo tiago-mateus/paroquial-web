@@ -44,16 +44,16 @@ export function OnboardingFrame({ title, description, headingRef, progress, prev
   onPause?: () => void;
   pending?: boolean;
 }) {
-  return <div data-onboarding-focus className="mx-auto grid w-full max-w-xl min-w-0 gap-5 rounded-3xl bg-[radial-gradient(ellipse_80%_45%_at_50%_0%,var(--color-selection)_0%,transparent_72%)] px-1 pb-6 pt-2 sm:px-2 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(280px,36%)] lg:items-start lg:gap-8 lg:rounded-none lg:bg-none lg:px-0 lg:pt-6">
-    <section aria-labelledby="onboarding-step-title" className="min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_30px_-16px_rgba(22,59,49,0.16)] sm:p-6 lg:p-8">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-1">
+  return <div data-onboarding-focus className="mx-auto grid w-full max-w-xl min-w-0 gap-3.5 px-1 pb-4 pt-1 sm:gap-5 sm:px-2 sm:pb-6 sm:pt-2 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(280px,36%)] lg:items-start lg:gap-8 lg:px-0 lg:pt-6">
+    <section aria-labelledby="onboarding-step-title" className="min-w-0 bg-transparent px-1 py-2 sm:rounded-2xl sm:border sm:border-line sm:bg-surface sm:p-6 sm:shadow-[0_8px_30px_-16px_rgba(22,59,49,0.16)] lg:p-8">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1 sm:mb-4">
         <p className="m-0 inline-flex items-center gap-1.5 text-xs font-semibold text-primary"><LockKeyhole size={14} aria-hidden="true" /> Site privado</p>
-        <button type="button" disabled={pending} className={`${buttonClasses.ghost.sm} min-h-11 px-2 text-xs font-semibold text-muted`} onClick={onPause}>Continuar depois</button>
+        <button type="button" disabled={pending} className={`${buttonClasses.ghost.sm} min-h-10 px-2 text-xs font-semibold text-muted sm:min-h-11`} onClick={onPause}>Continuar depois</button>
       </div>
       {progress}
-      <div className="mb-6 mt-6">
-        <h1 id="onboarding-step-title" ref={headingRef} tabIndex={-1} className="m-0 scroll-mt-20 font-display text-[1.75rem] font-medium leading-tight text-ink outline-none sm:text-[1.875rem]">{title}</h1>
-        <p className="mb-0 mt-2 text-sm leading-6 text-muted">{description}</p>
+      <div className="mb-4 mt-4 sm:mb-6 sm:mt-6">
+        <h1 id="onboarding-step-title" ref={headingRef} tabIndex={-1} className="m-0 scroll-mt-20 font-display text-[1.5rem] font-medium leading-tight text-ink outline-none sm:text-[1.875rem]">{title}</h1>
+        <p className="mb-0 mt-1 text-sm leading-5 text-muted sm:mt-2 sm:leading-6">{description}</p>
       </div>
       {children}
     </section>

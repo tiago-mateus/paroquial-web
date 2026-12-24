@@ -47,6 +47,7 @@ beforeEach(() => {
     if (path === "/api/v1/auth/me" || path === "/api/v1/auth/login") return current;
     if (path === "/api/v1/commercial/catalog") return catalog;
     if (path === "/api/v1/admin/tenants/exemplo/subscription") return billing;
+    if (path.endsWith("/subscription/pix") || path.endsWith("/subscription/boleto")) return null;
     if (path === "/api/v1/admin/tenants/exemplo/subscription/checkout") {
       checkout(JSON.parse(String(options?.body)));
       billing = pending;
@@ -64,28 +65,22 @@ function show(content = <FreeSignupPage />, entry = "/assinar/gratuito?plano=pro
 }
 
 describe("Jornada de contratação", () => {
-  it("apresenta os planos no cadastro gratuito e permite continuar sem cobrança", async () => {
+  it("abre direto no cadastro gratuito sem modal e permite continuar sem cobrança", async () => {
     current = null;
     show(<FreeSignupPage />, "/assinar/gratuito");
-    const dialog = await screen.findByRole("dialog", { name: "Escolha como começar" });
-    expect(within(dialog).getByText("Gratuito")).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: /Escolher plano Essencial, R\$\s29,90 por mês/ })).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: /Escolher plano Pro, R\$\s49,90 por mês/ })).toBeVisible();
-    expect(within(dialog).getByText(/299,00\/ano/)).toBeVisible();
-    expect(within(dialog).getByText(/499,00\/ano/)).toBeVisible();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Continuar gratuitamente" }));
+    expect(await screen.findByLabelText("Seu nome")).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Seu nome")).toBeVisible();
+    expect(screen.getByText("Gratuito")).toBeVisible();
     expect(checkout).not.toHaveBeenCalled();
   });
 
-  it("permite escolher o Essencial pelo modal e mantém a jornada de cadastro", async () => {
+  it("permite escolher o Essencial pelo resumo inline e mantém a jornada de cadastro", async () => {
     current = null;
     show(<FreeSignupPage />, "/assinar/gratuito");
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: /Escolher plano Essencial, R\$\s29,90 por mês/ }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=monthly");
+    await screen.findByLabelText("Seu nome");
+    fireEvent.click(screen.getByRole("button", { name: "Alterar" }));
+    fireEvent.click(screen.getByRole("button", { name: /Essencial/ }));
+    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login?continuar=cadastro&plano=premium&ciclo=annual");
     expect(checkout).not.toHaveBeenCalled();
   });
 
@@ -151,7 +146,7 @@ describe("Jornada de contratação", () => {
   it("gera apenas uma fatura e aguarda confirmação antes das boas-vindas", async () => {
     show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={vi.fn()} welcome={<p>Boas-vindas!</p>} />);
     fireEvent.change(await screen.findByLabelText("CPF ou CNPJ"), { target: { value: "12345678901" } });
-    const submit = screen.getByRole("button", { name: /Gerar fatura/ });
+    const submit = screen.getByRole("button", { name: /Continuar ·/ });
     fireEvent.click(submit);
     fireEvent.click(submit);
     expect(await screen.findByRole("link", { name: /Abrir fatura/ })).toHaveAttribute("href", pending.lastInvoiceUrl);
@@ -165,6 +160,24 @@ describe("Jornada de contratação", () => {
     expect(getRecentProductEvents().filter(item => item.event === "plan_converted")).toHaveLength(1);
   });
 
+  it("gera boleto no Paroquial e mostra a linha digitável sem link externo", async () => {
+    const original = vi.mocked(apiFetch).getMockImplementation()!;
+    const line = "00190000090275928800021932978170187890000005000";
+    vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+      if (path.endsWith("/subscription/boleto")) return { identificationField: line, barCode: "00191878900000050000000002759288002193297817", dueDate: "2026-12-24", amountCents: 2990 };
+      return original(path, options);
+    });
+    show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={vi.fn()} welcome={<p>Boas-vindas!</p>} />);
+    fireEvent.change(await screen.findByLabelText("CPF ou CNPJ"), { target: { value: "52998224725" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Boleto no Paroquial" }));
+    fireEvent.click(screen.getByRole("button", { name: /Continuar ·/ }));
+    expect(await screen.findByLabelText("Linha digitável")).toHaveValue(line);
+    expect(checkout).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: "BOLETO" }));
+    expect(screen.getByRole("button", { name: "Copiar linha digitável" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Abrir fatura/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Boas-vindas!")).not.toBeInTheDocument();
+  });
+
   it("retoma pendência sem nova cobrança e recusa destino externo desconhecido", async () => {
     billing = { ...pending, lastInvoiceUrl: "https://example.invalid/invoice" };
     show(<SignupPayment slug="exemplo" offers={commercialPlans} onContinue={vi.fn()} welcome={<p>Boas-vindas!</p>} />);
@@ -174,15 +187,11 @@ describe("Jornada de contratação", () => {
     expect(checkout).not.toHaveBeenCalled();
   });
 
-  it("permite voltar da etapa Paróquia para revisar a Conta sem perder progresso", async () => {
+  it("não exibe botão Voltar sem efeito na etapa Paróquia quando a conta já foi criada", async () => {
     current = { ...session, adminTenants: [] };
     show();
     expect(await screen.findByRole("heading", { name: "Qual é a sua paróquia?" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(screen.getByRole("heading", { name: "Crie sua conta" })).toBeVisible();
-    expect(screen.getByText("teste@example.invalid")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Continuar para Paróquia" }));
-    expect(screen.getByRole("heading", { name: "Qual é a sua paróquia?" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Voltar" })).not.toBeInTheDocument();
   });
 
   it("permite seguir gratuitamente antes de gerar fatura", async () => {

@@ -1,4 +1,5 @@
-import { Check, CreditCard, ExternalLink, FileText, LockKeyhole, QrCode } from "lucide-react";
+import { Check, CreditCard, FileText, LockKeyhole, QrCode } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { commercialPlans, commercialPrice, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
@@ -33,6 +34,8 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
   compact?: boolean;
 }) {
   const locked = useRef(false);
+  const client = useQueryClient();
+  const [paymentMethod, setPaymentMethod] = useState<"PIX" | "CREDIT_CARD" | "BOLETO">("PIX");
   const [searchParams, setSearchParams] = useSearchParams();
   const initialPlan = initialSelection?.plan ?? (searchParams.get("plano") === "pro" ? "pro" : "premium");
   const initialCycle: CommercialCycle = initialSelection?.cycle ?? (searchParams.get("ciclo") === "monthly" ? "monthly" : "annual");
@@ -46,7 +49,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
   const [error, setError] = useState("");
   const [cpfCnpjError, setCpfCnpjError] = useState("");
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
     const digits = cpfCnpj.replace(/\D/g, "");
@@ -55,6 +58,11 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
       document.getElementById("checkout-cpf-cnpj")?.focus();
       return;
     }
+    const form = event.currentTarget;
+    if (paymentMethod === "CREDIT_CARD" && !form.reportValidity()) return;
+    const fields = new FormData(form);
+    const cardField = (name: string) => String(fields.get(name) ?? "").trim();
+    const digitsField = (name: string) => cardField(name).replace(/\D/g, "");
     locked.current = true;
     onBusy?.(true);
     setSubmitting(true);
@@ -68,14 +76,19 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
         cycle,
         cpfCnpj: digits,
         phone: phone.trim() || undefined,
+        paymentMethod,
+        ...(paymentMethod === "CREDIT_CARD" ? { card: {
+          holderName: cardField("holderName"), number: digitsField("number"),
+          expiryMonth: cardField("expiryMonth").padStart(2, "0"), expiryYear: cardField("expiryYear"),
+          ccv: digitsField("ccv"), cpfCnpj: digitsField("holderDocument"), email: cardField("holderEmail"),
+          postalCode: digitsField("postalCode"), addressNumber: cardField("addressNumber"), phone: digitsField("holderPhone"),
+        } } : {}),
       });
       if (result.status === "pending") trackProductEvent("payment_pending", { plan: selectedPlan, cycle });
       if (onInvoice) {
         onInvoice(result.invoiceUrl);
-      } else if (result.invoiceUrl) {
-        window.location.assign(result.invoiceUrl);
       } else {
-        setError("Cobrança criada, mas o link da fatura ainda não está disponível. Atualize em instantes.");
+        await client.invalidateQueries({ queryKey: ["subscription", tenantSlug] });
       }
     } catch (failure) {
       if (onInvoice && failure && typeof failure === "object" && "code" in failure &&
@@ -98,6 +111,10 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
           : subscriptionError(failure),
       );
     } finally {
+      for (const name of ["number", "ccv"]) {
+        const field = form.elements.namedItem(name);
+        if (field instanceof HTMLInputElement) field.value = "";
+      }
       locked.current = false;
       onBusy?.(false);
       setSubmitting(false);
@@ -231,6 +248,37 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
           </dl>
         ) : null}
 
+        <fieldset className="grid gap-2 border-0 p-0">
+          <legend className="mb-2 text-sm font-semibold text-ink">Forma de pagamento</legend>
+          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+            <input type="radio" name="payment-method" checked={paymentMethod === "PIX"} onChange={() => setPaymentMethod("PIX")} />
+            <QrCode size={20} aria-hidden="true" /> Pix no Paroquial
+          </label>
+          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+            <input type="radio" name="payment-method" checked={paymentMethod === "BOLETO"} onChange={() => setPaymentMethod("BOLETO")} />
+            <FileText size={20} aria-hidden="true" /> Boleto no Paroquial
+          </label>
+          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+            <input type="radio" name="payment-method" checked={paymentMethod === "CREDIT_CARD"} onChange={() => setPaymentMethod("CREDIT_CARD")} />
+            <CreditCard size={20} aria-hidden="true" /> Cartão de crédito no Paroquial
+          </label>
+        </fieldset>
+        {paymentMethod === "CREDIT_CARD" && <div className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-2">
+          {[
+            ["holderName", "Nome no cartão", "cc-name", "text"],
+            ["number", "Número do cartão", "cc-number", "numeric"],
+            ["expiryMonth", "Mês de validade (MM)", "cc-exp-month", "numeric"],
+            ["expiryYear", "Ano de validade (AAAA)", "cc-exp-year", "numeric"],
+            ["ccv", "Código de segurança", "cc-csc", "numeric"],
+            ["holderDocument", "CPF ou CNPJ do titular", "off", "numeric"],
+            ["holderEmail", "E-mail do titular", "email", "email"],
+            ["postalCode", "CEP", "postal-code", "numeric"],
+            ["addressNumber", "Número do endereço", "off", "text"],
+            ["holderPhone", "Telefone do titular", "tel", "tel"],
+          ].map(([name, label, autocomplete, mode]) => <FormField key={name} id={`card-${name}`} label={label}>
+            <input id={`card-${name}`} name={name} required autoComplete={autocomplete} inputMode={mode as "text" | "numeric" | "email" | "tel"} type={name === "ccv" ? "password" : mode === "email" ? "email" : "text"} className={fieldClass} />
+          </FormField>)}
+        </div>}
         <Failure message={error} />
 
         <button
@@ -239,9 +287,8 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
           className={`${bigButtonClass} shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`}
         >
           {submitting
-            ? "Gerando fatura no Asaas…"
-            : `Gerar fatura · ${cycle === "annual" ? activePrice.annualTotal : `${activePrice.equivalent}/mês`}`}
-          <ExternalLink size={16} aria-hidden="true" />
+            ? "Preparando pagamento…"
+            : `Continuar · ${cycle === "annual" ? activePrice.annualTotal : `${activePrice.equivalent}/mês`}`}
         </button>
 
         <div className="grid gap-2 pt-0.5 text-center">
@@ -252,7 +299,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
           </div>
           <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-muted">
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
-            <span>Fatura segura via Asaas · Cancele quando quiser</span>
+            <span>Pagamento processado pelo Asaas · Cancele quando quiser</span>
           </p>
         </div>
       </form>
