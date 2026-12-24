@@ -159,7 +159,7 @@ export function LandingPage() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = "Paroquial — Comunicação oficial para paróquias";
+    document.title = "Paroquial — Site oficial e agenda de missas para paróquias";
     const hashId = window.location.hash.replace(/^#/, "");
     if (ANCHOR_IDS.has(hashId)) {
       document.getElementById(hashId)?.scrollIntoView();

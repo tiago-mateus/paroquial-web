@@ -13,18 +13,23 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://paroquial.app/" />
     <meta property="og:locale" content="pt_BR" />
-    <meta property="og:title" content="Paroquial — Comunicação oficial para paróquias" />
+    <meta property="og:title" content="Paroquial — Site oficial e agenda de missas para paróquias" />
     <meta
       property="og:description"
-      content="Reduza mensagens repetidas na secretaria e mantenha missas, confissões, capelas e avisos sempre atualizados em um link oficial."
+      content="Crie o site oficial da sua paróquia sem programação. Reúna horários de missas, confissões, capelas, avisos e canais oficiais em um só link."
     />
     <meta property="og:image" content="https://paroquial.app/marketing/screenshots/itaitinga-inicio-desktop.png" />
+    <meta property="og:site_name" content="Paroquial" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317654d'/%3E%3Cpath d='M16 5v5M13.5 7.5h5M10 15l6-5 6 5v11H10V15zm4 11v-5a2 2 0 0 1 4 0v5' fill='none' stroke='%23fffef9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    <meta name="twitter:title" content="Paroquial — Site oficial e agenda de missas para paróquias" />
+    <meta
+      name="twitter:description"
+      content="Crie o site oficial da sua paróquia sem programação. Missas, confissões, capelas e avisos em um só link."
     />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link
       rel="preload"
       as="font"
@@ -43,13 +48,28 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Paroquial",
-        "url": "https://paroquial.app/",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "inLanguage": "pt-BR",
-        "description": "Plataforma para criar o site oficial da sua paróquia com agenda de missas, horários de confissão, capelas, avisos e canais oficiais."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Paroquial",
+            "url": "https://paroquial.app/",
+            "logo": "https://paroquial.app/favicon-192x192.png"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Paroquial",
+            "url": "https://paroquial.app/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "pt-BR",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL"
+            },
+            "description": "Plataforma para criar o site oficial da sua paróquia com agenda de missas, horários de confissão, capelas, avisos e canais oficiais."
+          }
+        ]
       }
     </script>
   </head>
