@@ -4,10 +4,10 @@ import { Activity, ChevronDown, Clock, Eye, Globe, MousePointerClick, UserRound,
 import { apiFetch } from "../../shared/api/http";
 import { isInternalTraffic, setInternalTraffic } from "../../shared/lib/analyticsTraffic";
 import { buttonClasses } from "../../shared/styles/controls";
+import { VisitorJourneys } from "./VisitorJourneys";
+import { countLabel, deviceLabels, nf, shortDate, trafficOriginLabel, type Scope, type Bucket, type Journey } from "./trafficPresentation";
+export type { Scope } from "./trafficPresentation";
 
-export type Scope = "unmarked" | "all" | "marked";
-type Bucket = { bucket: string; views: number; visitors: number; starts: number; interactions: number };
-type Journey = { number: number; views: number; starts: number; interactions: number; returning: boolean; device: string; channel: string; firstView: string; lastView: string };
 type TrafficReport = {
   days: number; scope: Scope; page: number; pageSize: number;
   summary: { views: number; visitors: number; newVisitors: number; returningVisitors: number; signupStarts: number; signupVisitors: number; markedViews: number };
@@ -17,16 +17,6 @@ type TrafficReport = {
   journeys: Journey[];
 };
 
-const nf = new Intl.NumberFormat("pt-BR");
-const originLabels: Record<string, string> = { direct: "Direto ou origem não identificada", google: "Google", bing: "Bing", facebook: "Facebook", instagram: "Instagram", whatsapp: "WhatsApp", youtube: "YouTube", other: "Outras origens" };
-function trafficOriginLabel(channel: string) {
-  if (channel.startsWith("utm:dot_validacao_")) return "Teste de validação";
-  return originLabels[channel] ?? (channel.startsWith("utm:") ? `Campanha: ${channel.slice(4)}` : channel);
-}
-const deviceLabels: Record<string,string> = { mobile: "Celular", tablet: "Tablet", desktop: "Computador", unknown: "Não registrado" };
-const countLabel = (value: number, singular: string, plural: string) => `${nf.format(value)} ${value === 1 ? singular : plural}`;
-const shortDate = (date: string) => date.slice(8,10) + "/" + date.slice(5,7);
-const dateTime = (date: string) => shortDate(date) + " às " + date.slice(11);
 const bucketLabel = (bucket: string, days: number) => days === 1 ? bucket : shortDate(bucket);
 const section = "min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5";
 const title = "m-0 font-display text-xl text-ink";
@@ -35,20 +25,19 @@ const muted = "m-0 mt-1 text-sm text-muted";
 export function PlatformTraffic({ onPeriodChange, onScopeChange }: { onPeriodChange?: (days: number) => void; onScopeChange?: (scope: Scope) => void }) {
   const [days, setDays] = useState(1);
   const [scope, setScope] = useState<Scope>("unmarked");
-  const [page, setPage] = useState(1);
   const [selectedBucket, setSelectedBucket] = useState<string>();
   const [showAll, setShowAll] = useState(false);
   const [internal, setInternal] = useState(isInternalTraffic);
   const [storageError, setStorageError] = useState(false);
   const report = useQuery({
-    queryKey: ["platform-traffic", days, scope, page],
-    queryFn: ({ signal }) => apiFetch<TrafficReport>(`/api/v1/platform/analytics/traffic?days=${days}&scope=${scope}&page=${page}`, { signal }),
+    queryKey: ["platform-traffic", days, scope],
+    queryFn: ({ signal }) => apiFetch<TrafficReport>(`/api/v1/platform/analytics/traffic?days=${days}&scope=${scope}&limit=5`, { signal }),
     retry: false,
     gcTime: 0,
   });
   const data = report.data;
   const selected = data?.timeline.find(row => row.bucket === selectedBucket);
-  const reset = () => { setPage(1); setSelectedBucket(undefined); setShowAll(false); };
+  const reset = () => { setSelectedBucket(undefined); setShowAll(false); };
 
   return (
     <section aria-labelledby="traffic-title" className="grid min-w-0 gap-3 sm:gap-4">
@@ -136,32 +125,7 @@ export function PlatformTraffic({ onPeriodChange, onScopeChange }: { onPeriodCha
             </div>}
           </section>
         </div>
-        <section className={section} aria-labelledby="traffic-journey-title">
-          <h3 id="traffic-journey-title" className={title}>Jornada dos visitantes</h3>
-          <p className={muted}>Registros anônimos agrupados por navegador. Um identificador não equivale necessariamente a uma pessoa.</p>
-          {data.journeys.length===0 ? <p className="mt-4 text-sm text-muted">Nenhuma visita neste período.</p> :
-            <div className="mt-3 divide-y divide-line">
-              {data.journeys.map(row => <details key={row.number} className="group py-1">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-selection text-primary"><UserRound aria-hidden="true" size={17}/></span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold text-ink">Visitante {nf.format(row.number)}</span>
-                    <span className="block break-words text-xs text-muted">{row.returning ? "Recorrente" : "Novo"} · {trafficOriginLabel(row.channel)}</span></span>
-                  <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">{countLabel(row.views,"acesso","acessos")}</span><ChevronDown aria-hidden="true" size={16} className="shrink-0 text-muted group-open:rotate-180"/>
-                </summary>
-                <div className="grid gap-1 pb-3 pl-12 text-xs text-muted sm:grid-cols-2">
-                  <span>Primeira no período: {dateTime(row.firstView)}</span>
-                  <span>Última no período: {dateTime(row.lastView)}</span>
-                  <span>{countLabel(row.starts,"início de cadastro","inícios de cadastro")} · {countLabel(row.interactions,"interação","interações")}</span>
-                  <span>Dispositivo: {deviceLabels[row.device] ?? "Não registrado"}</span>
-                </div>
-              </details>)}
-            </div>}
-          {data.summary.visitors>data.pageSize && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <button className={buttonClasses.secondary.md} disabled={page===1} onClick={()=>setPage(p=>p-1)}>Anterior</button>
-            <span className="text-muted">Página {page} de {Math.ceil(data.summary.visitors/data.pageSize)}</span>
-            <button className={buttonClasses.secondary.md} disabled={page*data.pageSize>=data.summary.visitors} onClick={()=>setPage(p=>p+1)}>Próxima</button>
-          </div>}
-        </section>
+        <VisitorJourneys journeys={data.journeys} total={data.summary.visitors} origins={data.origins.map(row=>row.channel)} days={days} scope={scope}/>
         <section className={section}>
           <h3 className={title}>Dispositivos e qualidade dos dados</h3>
           <p className={muted}>Dispositivo estimado a partir da coleta nova. Registros antigos continuam como não registrados.</p>
