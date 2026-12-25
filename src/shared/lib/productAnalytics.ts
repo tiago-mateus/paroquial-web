@@ -1,3 +1,5 @@
+import { classifyDevice, isInternalTraffic } from "./analyticsTraffic";
+
 export type ProductEventName =
   | "landing_viewed"
   | "landing_cta_clicked"
@@ -77,19 +79,6 @@ async function flush() {
   finally { sending = false; }
 }
 
-function enqueue(event: ProductEventName, props: ProductEventProps) {
-  if (import.meta.env.MODE === "test" || typeof window === "undefined" || !getProductVisitorId()) return;
-  if (!initialized) {
-    initialized = true;
-    try {
-      pending = JSON.parse(localStorage.getItem(queueKey) ?? "[]");
-      if (!Array.isArray(pending)) pending = [];
-    } catch { pending = []; }
-    visitorId ??= crypto.randomUUID();
-    try { localStorage.setItem(visitorKey, visitorId); } catch { /* Session-only fallback. */ }
-    window.addEventListener("online", () => void flush());
-    window.addEventListener("pagehide", () => void flush());
-  }
 const originKey = "paroquial:analytics:origin";
 
 function detectOriginChannel(): string {
@@ -124,11 +113,27 @@ function detectOriginChannel(): string {
   return channel;
 }
 
+
+function enqueue(event: ProductEventName, props: ProductEventProps) {
+  if (import.meta.env.MODE === "test" || typeof window === "undefined" || !getProductVisitorId()) return;
+  if (!initialized) {
+    initialized = true;
+    try {
+      pending = JSON.parse(localStorage.getItem(queueKey) ?? "[]");
+      if (!Array.isArray(pending)) pending = [];
+    } catch { pending = []; }
+    visitorId ??= crypto.randomUUID();
+    try { localStorage.setItem(visitorKey, visitorId); } catch { /* Session-only fallback. */ }
+    window.addEventListener("online", () => void flush());
+    window.addEventListener("pagehide", () => void flush());
+  }
+
   const enrichedProps = (event === "landing_viewed" || event === "signup_started") && !props.channel
     ? { ...props, channel: detectOriginChannel() }
     : props;
   const allowed = Object.fromEntries(Object.entries(enrichedProps).filter(([key]) => ["plan", "cycle", "placement", "step", "channel"].includes(key)));
-  pending.push({ id: crypto.randomUUID(), visitorId: visitorId!, event, props: allowed });
+  const metadata = { device: classifyDevice(navigator.userAgent, navigator.maxTouchPoints), ...(isInternalTraffic() ? { traffic: "internal" } : {}) };
+  pending.push({ id: crypto.randomUUID(), visitorId: visitorId!, event, props: { ...allowed, ...metadata } });
   pending = pending.slice(-250);
   persistQueue();
   void flush();

@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../shared/api/http";
 import { buttonClasses } from "../../shared/styles/controls";
+import { PlatformTraffic, type Scope } from "./PlatformTraffic";
 
 type TrendRow = {
   day: string;
@@ -23,35 +24,12 @@ type TrendRow = {
   paid: number;
 };
 
-type OriginRow = {
-  channel: string;
-  visitors: number;
-  starts: number;
-  accounts: number;
-};
-
 type Report = {
   days: number;
   funnel: Record<string, number | null>;
   totals: Record<string, number>;
   trend: TrendRow[];
-  origins?: OriginRow[];
 };
-
-const originLabels: Record<string, string> = {
-  direct: "Link direto",
-  google: "Google (busca orgânica)",
-  bing: "Bing (busca orgânica)",
-  instagram: "Instagram",
-  facebook: "Facebook",
-  whatsapp: "WhatsApp",
-  youtube: "YouTube",
-};
-function formatOriginLabel(channel: string) {
-  if (originLabels[channel]) return originLabels[channel];
-  if (channel.startsWith("utm:")) return `Campanha: ${channel.slice(4)}`;
-  return channel;
-}
 
 type TrendMetric = "visits" | "starts" | "accounts" | "published" | "paid";
 
@@ -107,14 +85,15 @@ function findBiggestBottleneck(funnel: Record<string, number | null>) {
 }
 
 export function PlatformAnalytics() {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(1);
+  const [scope, setScope] = useState<Scope>("unmarked");
   const [showAllStages, setShowAllStages] = useState(false);
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("visits");
   const [showTable, setShowTable] = useState(true);
 
   const report = useQuery({
-    queryKey: ["platform-analytics", days],
-    queryFn: ({ signal }) => apiFetch<Report>(`/api/v1/platform/analytics?days=${days}`, { signal }),
+    queryKey: ["platform-analytics", days, scope],
+    queryFn: ({ signal }) => apiFetch<Report>(`/api/v1/platform/analytics?days=${days}&scope=${scope}`, { signal }),
     retry: false,
     gcTime: 0,
   });
@@ -145,34 +124,17 @@ export function PlatformAnalytics() {
   );
 
   return (
+    <div className="grid min-w-0 gap-8">
+    <PlatformTraffic onPeriodChange={setDays} onScopeChange={setScope} />
     <section aria-labelledby="analytics-title" className="grid min-w-0 gap-4 sm:gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h2 id="analytics-title" className="m-0 font-display text-2xl text-ink sm:text-3xl">
-            Dashboard de conversão
+            Funil de conversão
           </h2>
           <p className="mb-0 mt-1 text-sm text-muted">
-            Visão geral de aquisição, ativação e receita no período selecionado.
+            Acompanha quem chegou pela primeira vez no período selecionado. Os totais de contas, sites e pagamentos refletem os registros reais do sistema, independentemente do filtro de tráfego.
           </p>
-        </div>
-        <div
-          className="inline-flex w-full rounded-xl border border-line bg-surface p-1 sm:w-auto"
-          role="group"
-          aria-label="Período de análise"
-        >
-          {[7, 30, 90].map(period => (
-            <button
-              key={period}
-              type="button"
-              aria-pressed={days === period}
-              className={`min-h-9 flex-1 rounded-lg px-3 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
-                days === period ? "bg-primary text-white shadow-sm" : "text-muted hover:text-ink"
-              }`}
-              onClick={() => setDays(period)}
-            >
-              {period}d
-            </button>
-          ))}
         </div>
       </div>
 
@@ -421,56 +383,6 @@ export function PlatformAnalytics() {
           </div>
 
           <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="border-b border-line bg-canvas/40 px-4 py-3 sm:px-6 sm:py-4">
-              <h3 className="m-0 font-display text-lg text-ink sm:text-xl">De onde vêm os cadastros</h3>
-              <p className="mb-0 mt-0.5 text-xs text-muted">
-                Origem da primeira visita registrada (Google, redes sociais, campanhas UTM ou link direto).
-              </p>
-            </div>
-            {data.origins && data.origins.length ? (
-              <div className="divide-y divide-line">
-                {data.origins.map(row => {
-                  const maxOrigins = Math.max(1, ...data.origins!.map(o => o.visitors));
-                  const widthPct = Math.min(100, (row.visitors / maxOrigins) * 100);
-                  return (
-                    <div key={row.channel} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6">
-                      <div className="min-w-0">
-                        <div className="flex items-center justify-between gap-2 text-sm">
-                          <span className="truncate font-semibold text-ink">{formatOriginLabel(row.channel)}</span>
-                          <span className="shrink-0 text-xs tabular-nums text-muted sm:hidden">
-                            {number.format(row.visitors)} vis.
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line/70" aria-hidden="true">
-                          <div className="h-full rounded-full bg-primary" style={{ width: `${widthPct}%` }} />
-                        </div>
-                      </div>
-                      <div className="hidden items-center gap-4 text-right text-xs tabular-nums text-muted sm:flex">
-                        <div>
-                          <span className="block font-bold text-ink">{number.format(row.visitors)}</span>
-                          <span>visitantes</span>
-                        </div>
-                        <div>
-                          <span className="block font-bold text-ink">{number.format(row.starts)}</span>
-                          <span>iniciaram</span>
-                        </div>
-                        <div>
-                          <span className="block font-bold text-primary">{number.format(row.accounts)}</span>
-                          <span>contas</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="m-0 p-5 text-sm text-muted">
-                As origens aparecerão automaticamente conforme novos visitantes acessarem a plataforma.
-              </p>
-            )}
-          </div>
-
-          <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
             <div className="flex items-center justify-between gap-3 border-b border-line bg-canvas/40 px-4 py-3 sm:px-6 sm:py-4">
               <div>
                 <h3 className="m-0 font-display text-lg text-ink sm:text-xl">Detalhamento diário</h3>
@@ -532,5 +444,6 @@ export function PlatformAnalytics() {
         </>
       )}
     </section>
+    </div>
   );
 }
