@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
@@ -318,7 +318,10 @@ export function FreeSignupPage() {
   }, [account, session.isSuccess, requestedCycle, requestedPlan]);
 
   useEffect(() => {
-    if (activeStep > 0) heading.current?.focus();
+    if (activeStep > 0) {
+      heading.current?.focus({ preventScroll: true });
+      document.documentElement.scrollTop = 0;
+    }
   }, [activeStep]);
 
   const trimmedSlug = slug.replace(/-+$/, "");
@@ -439,7 +442,7 @@ export function FreeSignupPage() {
   const parishFieldErrors = {
     name: name.trim().length < 3 ? "Informe o nome da paróquia (mínimo de 3 caracteres)." : "",
     state: !parishState ? "Selecione o estado (UF)." : "",
-    city: city.trim().length < 2 ? "Informe ou selecione a cidade." : "",
+    city: parishState && city.trim().length < 2 ? "Informe ou selecione a cidade." : "",
     slug: trimmedSlug.length < 3 || !SLUG_PATTERN.test(trimmedSlug) ? "Escolha um endereço com pelo menos 3 caracteres." : "",
   };
   function showParishError(field: keyof typeof parishFieldErrors) {
@@ -674,35 +677,20 @@ export function FreeSignupPage() {
     </div>
   );
 
-  const topBar = activeStep < steps.length ? (
-    <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted">
-        <span>Etapa {activeStep + 1} de {steps.length}</span>
-        <span className="text-ink">{steps[activeStep]}</span>
-      </div>
-      <ol aria-label="Etapas do cadastro" className="m-0 flex list-none gap-1.5 p-0">
-        {steps.map((label, index) => (
-          <li key={label} aria-current={index === activeStep ? "step" : undefined} className={`h-1.5 flex-1 rounded-full ${index <= activeStep ? "bg-primary" : "bg-line"}`}>
-            <span className="sr-only">{label}{index < activeStep ? " (concluída)" : ""}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  ) : null;
-
-  const backControl = activeStep < 2 ? (
-    activeStep === 0 && !account ? (
-      <div className="mt-4 border-t border-line pt-3">
-        <Link
-          to="/#planos"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Voltar
-        </Link>
-      </div>
-    ) : null
-  ) : null;
+  const topBar = activeStep < steps.length && (
+    <ol aria-label="Etapas do cadastro" className="m-0 mb-5 flex list-none items-center gap-3 p-0 text-sm font-bold sm:mb-6">
+      {steps.map((label, index) => (
+        <li key={label} aria-current={index === activeStep ? "step" : undefined}
+          className={`flex items-center gap-2 last:grow last:before:mr-1 last:before:h-px last:before:grow last:before:bg-line ${index <= activeStep ? "text-primary" : "text-muted"}`}>
+          <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${index <= activeStep ? "bg-primary text-white" : "border border-control-border"}`}>
+            {index < activeStep ? <Check size={16} /> : index + 1}
+          </span>
+          {label}
+          <span className="sr-only"> {index < activeStep ? " (concluída)" : `Etapa ${index + 1} de ${steps.length}`}</span>
+        </li>
+      ))}
+    </ol>
+  );
 
   return (
     <SignupJourney
@@ -719,7 +707,7 @@ export function FreeSignupPage() {
     >
       {(planSummary) => <>
       <div key={activeStep} className="animate-signup-step">
-      {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[1.875rem]">
+      {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem]">
         {headings[activeStep]}
       </h1>}
 
@@ -781,10 +769,10 @@ export function FreeSignupPage() {
         </div>
       ) : createdParish ? welcome : !account && terms ? (
         <>
-          <p className="mb-3 mt-1 text-sm text-muted">
+          <p className="mb-4 mt-1.5 text-sm leading-5 text-muted">
             {requestedPlan
-              ? "Configure seu site primeiro e ative o plano somente após confirmar o e-mail. Sem cobrança agora."
-              : "Use o e-mail de quem vai administrar o site da paróquia. Gratuito para a Igreja Matriz, sem cartão."}
+              ? "Você só paga ao ativar o plano após confirmar seu e-mail."
+              : "Use seu e-mail para acessar o painel da paróquia."}
           </p>
           {planSummary}
           <form
@@ -828,7 +816,7 @@ export function FreeSignupPage() {
                   name="name"
                   type="text"
                   autoComplete="name"
-                  placeholder="Ex.: Maria ou Pe. Carlos"
+                  placeholder="Ex.: Maria Silva"
                   required
                   minLength={2}
                   maxLength={120}
@@ -851,13 +839,20 @@ export function FreeSignupPage() {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="secretaria@suaparoquia.org.br"
+                  placeholder="nome@exemplo.com"
                   required
                   maxLength={254}
                   value={accountEmail}
                   aria-invalid={Boolean(showAccountError("email")) || undefined}
                   aria-describedby={showAccountError("email") ? "free-email-error" : undefined}
-                  onChange={(event) => { markSignupFormStarted(); setAccountEmail(event.target.value); }}
+                  onChange={(event) => {
+                    markSignupFormStarted();
+                    setAccountEmail(event.target.value);
+                    if (errorCode === "EMAIL_EXISTS") {
+                      setError("");
+                      setErrorCode(undefined);
+                    }
+                  }}
                   onBlur={() => touchAccountField("email")}
                   className={fieldClass}
                 />
@@ -873,6 +868,7 @@ export function FreeSignupPage() {
                     id="free-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
+                    placeholder="Pelo menos 8 caracteres"
                     autoComplete="new-password"
                     required
                     minLength={8}
@@ -898,12 +894,9 @@ export function FreeSignupPage() {
                   </button>
                 </div>
 
-                <div id="free-password-rules" className="mt-2">
-                  {password.length === 0 ? (
-                    <p className="m-0 text-xs text-muted">
-                      Mínimo de 8 caracteres.
-                    </p>
-                  ) : (
+                <div id="free-password-rules" className={password ? "mt-2" : undefined}>
+                  <span className="sr-only">Pelo menos 8 caracteres.</span>
+                  {password.length > 0 && (
                     <div className="flex items-center gap-2">
                       <div className="flex flex-1 gap-1" aria-hidden="true">
                         {[1, 2, 3].map((step) => (
@@ -986,18 +979,18 @@ export function FreeSignupPage() {
                 <span>{busy ? "Criando conta…" : "Criar conta e continuar"}</span>
                 {!busy ? <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" /> : null}
               </button>
-              <p className="mb-0 mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
-                <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
-                <span>Seus dados estão protegidos</span>
-              </p>
+              <Link to="/#planos" className="mt-2 inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted hover:text-primary hover:underline">
+                Voltar aos planos
+              </Link>
             </fieldset>
           </form>
         </>
       ) : (
         <>
-          <p className="mb-6 mt-2 text-sm leading-6 text-muted">
-            Informe os dados para criar seu site.
+          <p className="mb-4 mt-1.5 text-sm leading-5 text-muted">
+            Informe o nome e a localização para gerar o endereço do site.
           </p>
+          {planSummary}
           <form
             key="parish"
             noValidate
@@ -1065,6 +1058,7 @@ export function FreeSignupPage() {
                   aria-describedby={showParishError("name") ? "free-parish-error" : undefined}
                   onBlur={() => touchParishField("name")}
                   onChange={(event) => {
+                    if (error) setError("");
                     setName(event.target.value);
                     if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
                   }}
@@ -1083,6 +1077,8 @@ export function FreeSignupPage() {
                       touchParishField("state");
                       if (error) setError("");
                     }}
+                    invalid={Boolean(showParishError("state"))}
+                    ariaDescribedBy={showParishError("state") ? "free-state-error" : undefined}
                     options={stateOptions}
                     placeholder="Selecione…"
                     searchPlaceholder="Buscar estado…"
@@ -1146,6 +1142,8 @@ export function FreeSignupPage() {
                         touchParishField("city");
                         if (error) setError("");
                       }}
+                      invalid={Boolean(showParishError("city"))}
+                      ariaDescribedBy={showParishError("city") ? "free-city-error" : undefined}
                       options={cityOptions}
                       placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
                       searchPlaceholder="Buscar cidade…"
@@ -1161,6 +1159,7 @@ export function FreeSignupPage() {
 
               {(name.trim() || slugEdited || slugEditing || slugUnavailable) ? <FormField
                 id="free-slug"
+                error={slugEditing ? showParishError("slug") || undefined : undefined}
                 label="Endereço público"
                 hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
               >
@@ -1211,8 +1210,8 @@ export function FreeSignupPage() {
                         required
                         minLength={3}
                         maxLength={64}
-                        aria-invalid={slugUnavailable}
-                        aria-describedby="free-slug-hint free-slug-status"
+                        aria-invalid={slugUnavailable || Boolean(showParishError("slug"))}
+                        aria-describedby={showParishError("slug") ? "free-slug-error free-slug-status" : "free-slug-hint free-slug-status"}
                         className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
                       />
                     </div>
@@ -1229,7 +1228,6 @@ export function FreeSignupPage() {
                 <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
                 <span>Seu site fica privado até você decidir publicá-lo.</span>
               </p>
-              {planSummary}
               {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
               <button type="submit" className={bigButtonClass + " mt-2"} disabled={busy || slugUnavailable}>
                 {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}
@@ -1241,7 +1239,6 @@ export function FreeSignupPage() {
       )}
 
       {error && errorCode !== "INVALID_CODE" && activeStep !== 0 && (activeStep !== 1 || createdParish) ? <Failure message={error} /> : null}
-      {backControl}
       </div>
       </>}
     </SignupJourney>

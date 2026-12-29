@@ -77,7 +77,7 @@ export function LoginPage() {
         navigate('/gestao', { replace: true });
         return;
       }
-      if (resumeSignup && result.emailVerified !== undefined && (result.onboardingRequired || result.adminTenants.length === 1)) {
+      if (resumeSignup && result.emailVerified !== undefined && result.onboardingRequired) {
         client.setQueryData(['free-session'], result);
         navigate('/assinar/gratuito' + choice, { replace: true });
         return;

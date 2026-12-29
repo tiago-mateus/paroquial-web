@@ -106,6 +106,22 @@ describe("Jornada de contratação", () => {
     expect(await screen.findByText("Painel da paróquia")).toBeInTheDocument();
   });
 
+  it("indica os campos pendentes da paróquia e direciona o foco ao primeiro erro", async () => {
+    current = { ...session, adminTenants: [] };
+    show();
+    const name = await screen.findByLabelText("Nome da paróquia");
+    const form = name.closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveAccessibleDescription(/Informe o nome da paróquia/);
+    const state = within(form).getByLabelText("Estado (UF)");
+    expect(state).toHaveAccessibleDescription(/Selecione o estado/);
+    fireEvent.change(name, { target: { value: "Paróquia São José" } });
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    fireEvent.submit(form);
+    await waitFor(() => expect(state).toHaveFocus());
+  });
+
   it("mostra a prévia na identificação mesmo sem confirmação do e-mail", async () => {
     current = { ...session, adminTenants: [] };
     show();
