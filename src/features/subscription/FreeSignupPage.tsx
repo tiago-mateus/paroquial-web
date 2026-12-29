@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
@@ -163,6 +164,8 @@ export function FreeSignupPage() {
   const [parishTouched, setParishTouched] = useState<Record<string, boolean>>({});
   const [welcomeMailState, setWelcomeMailState] = useState<"idle" | "sending" | "accepted" | "failed" | "rate_limited">("idle");
   const [copiedSlug, setCopiedSlug] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [parishState, setParishState] = useState("");
   const [city, setCity] = useState("");
@@ -266,6 +269,26 @@ export function FreeSignupPage() {
   useEffect(() => {
     if (activeStep > 0) heading.current?.focus();
   }, [activeStep]);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    previewCloseRef.current?.focus({ preventScroll: true });
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setPreviewOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [previewOpen]);
 
   const trimmedSlug = slug.replace(/-+$/, "");
 
@@ -496,8 +519,8 @@ export function FreeSignupPage() {
           {createdParish.name}
         </h2>
 
-        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-selection/55 px-3.5 py-2.5">
-          <div className="min-w-0 flex-1">
+        <div className="grid min-w-0 gap-2.5 rounded-xl bg-selection/55 p-3.5">
+          <div className="min-w-0">
             <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
               <LockKeyhole size={11} aria-hidden="true" /> Site privado
             </p>
@@ -505,15 +528,25 @@ export function FreeSignupPage() {
               paroquial.app/{createdParish.slug}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={copyParishAddress}
-            aria-label="Copiar endereço do site"
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-          >
-            {copiedSlug ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            <span>{copiedSlug ? "Copiado" : "Copiar"}</span>
-          </button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>Ver prévia</span>
+            </button>
+            <button
+              type="button"
+              onClick={copyParishAddress}
+              aria-label="Copiar endereço do site"
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
+            >
+              {copiedSlug ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copiedSlug ? "Copiado" : "Copiar"}</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -595,17 +628,51 @@ export function FreeSignupPage() {
           ) : null}
         </div>
 
-        <details className="group border-t border-line pt-1 lg:hidden">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2 text-sm font-semibold text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-            Ver prévia do site privado
-            <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-          </summary>
-          <div aria-label="Prévia do site da paróquia" inert className="mt-2 overflow-hidden rounded-xl border border-line bg-surface">
-            <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
-            <div className="p-3"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
-          </div>
-        </details>
       </footer>
+
+      {previewOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[70] flex bg-ink/60 p-2 backdrop-blur-xs sm:p-4"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) setPreviewOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Prévia do site de ${createdParish.name}`}
+            className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_80px_rgb(13_29_23/0.35)]"
+          >
+            <button
+              ref={previewCloseRef}
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              aria-label="Fechar prévia"
+              className="absolute right-3 top-3 z-20 grid size-11 place-items-center rounded-full border border-line/80 bg-surface/95 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-white hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas">
+              <div inert aria-label="Prévia do site da paróquia" className="min-h-full">
+                <HomeHeader
+                  preview
+                  tenantName={createdParish.name}
+                  cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")}
+                  linksHref="#"
+                  agendaHref="#"
+                />
+                <div className="mx-auto max-w-2xl p-4 sm:p-6">
+                  <DailyLiturgyCard
+                    reading={liturgyPreview.data}
+                    status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>,
+        document.querySelector(".public-home-theme, .landing-theme") ?? document.body,
+      )}
     </div>
   );
 
