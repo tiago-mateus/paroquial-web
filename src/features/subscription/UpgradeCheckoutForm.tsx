@@ -208,7 +208,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
                 if (error) setError("");
               }}
               placeholder="000.000.000-00"
-              className={fieldClass}
+              className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
             />
           </FormField>
           {showPhone ? (
@@ -221,7 +221,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="(00) 00000-0000"
-                className={fieldClass}
+                className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
               />
             </FormField>
           ) : (
@@ -250,20 +250,20 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
 
         <fieldset className="grid gap-2 border-0 p-0">
           <legend className="mb-2 text-sm font-semibold text-ink">Forma de pagamento</legend>
-          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 transition-all duration-150 active:scale-[0.99] has-[input:checked]:border-primary has-[input:checked]:bg-selection/40 motion-reduce:transition-none">
             <input type="radio" name="payment-method" checked={paymentMethod === "PIX"} onChange={() => setPaymentMethod("PIX")} />
             <QrCode size={20} aria-hidden="true" /> Pix no Paroquial
           </label>
-          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 transition-all duration-150 active:scale-[0.99] has-[input:checked]:border-primary has-[input:checked]:bg-selection/40 motion-reduce:transition-none">
             <input type="radio" name="payment-method" checked={paymentMethod === "BOLETO"} onChange={() => setPaymentMethod("BOLETO")} />
             <FileText size={20} aria-hidden="true" /> Boleto no Paroquial
           </label>
-          <label className="flex items-center gap-3 rounded-xl border border-line p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 transition-all duration-150 active:scale-[0.99] has-[input:checked]:border-primary has-[input:checked]:bg-selection/40 motion-reduce:transition-none">
             <input type="radio" name="payment-method" checked={paymentMethod === "CREDIT_CARD"} onChange={() => setPaymentMethod("CREDIT_CARD")} />
             <CreditCard size={20} aria-hidden="true" /> Cartão de crédito no Paroquial
           </label>
         </fieldset>
-        {paymentMethod === "CREDIT_CARD" && <div className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-2">
+        {paymentMethod === "CREDIT_CARD" && <div className="grid animate-motion-field gap-3 rounded-xl border border-line p-4 sm:grid-cols-2 motion-reduce:animate-none">
           {[
             ["holderName", "Nome no cartão", "cc-name", "text"],
             ["number", "Número do cartão", "cc-number", "numeric"],
@@ -276,7 +276,7 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
             ["addressNumber", "Número do endereço", "off", "text"],
             ["holderPhone", "Telefone do titular", "tel", "tel"],
           ].map(([name, label, autocomplete, mode]) => <FormField key={name} id={`card-${name}`} label={label}>
-            <input id={`card-${name}`} name={name} required autoComplete={autocomplete} inputMode={mode as "text" | "numeric" | "email" | "tel"} type={name === "ccv" ? "password" : mode === "email" ? "email" : "text"} className={fieldClass} />
+            <input id={`card-${name}`} name={name} required autoComplete={autocomplete} inputMode={mode as "text" | "numeric" | "email" | "tel"} type={name === "ccv" ? "password" : mode === "email" ? "email" : "text"} className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`} />
           </FormField>)}
         </div>}
         <Failure message={error} />
@@ -284,11 +284,19 @@ export function UpgradeCheckoutForm({ tenantSlug, offers, onInvoice, onBusy, ini
         <button
           type="submit"
           disabled={submitting}
-          className={`${bigButtonClass} shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`}
+          className={`${bigButtonClass} relative overflow-hidden shadow-xs transition-all hover:shadow-sm active:scale-[0.985] motion-reduce:transition-none`}
         >
-          {submitting
-            ? "Preparando pagamento…"
-            : `Continuar · ${cycle === "annual" ? activePrice.annualTotal : `${activePrice.equivalent}/mês`}`}
+          {(cpfCnpj.replace(/\D/g, "").length === 11 || cpfCnpj.replace(/\D/g, "").length === 14) && !submitting ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden"
+            />
+          ) : null}
+          <span className="relative z-10">
+            {submitting
+              ? "Preparando pagamento…"
+              : `Continuar · ${cycle === "annual" ? activePrice.annualTotal : `${activePrice.equivalent}/mês`}`}
+          </span>
         </button>
 
         <div className="grid gap-2 pt-0.5 text-center">

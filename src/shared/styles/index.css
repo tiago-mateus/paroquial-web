@@ -50,23 +50,49 @@
   --animate-motion-title: motion-title-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-motion-field: motion-field-in 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-motion-pill: motion-pill-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-motion-card: motion-card-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-motion-modal: motion-modal-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-motion-shake: motion-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-motion-burst: motion-burst 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-motion-connector: motion-connector-draw 520ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
   --animate-motion-halo: motion-step-halo 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
   --animate-motion-sheen: motion-cta-sheen 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 
   @keyframes motion-title-in {
     from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(6px); }
-    to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    to { opacity: 1; transform: none; filter: none; }
   }
 
   @keyframes motion-field-in {
     from { opacity: 0; transform: translateY(16px) scale(0.975); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 1; transform: none; }
   }
 
   @keyframes motion-pill-in {
     from { opacity: 0; transform: translateY(10px) scale(0.96); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes motion-card-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.975); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes motion-modal-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes motion-shake {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(-4px); }
+    45% { transform: translateX(4px); }
+    70% { transform: translateX(-2px); }
+  }
+
+  @keyframes motion-burst {
+    from { opacity: 0.7; transform: scale(0.82); }
+    to { opacity: 0; transform: scale(1.75); }
   }
 
   @keyframes motion-connector-draw {
@@ -108,12 +134,12 @@
 
   @keyframes signup-step {
     from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: none; }
   }
 
   @keyframes signup-panel {
     from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: none; }
   }
 
   @keyframes landing-screens {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Check, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
@@ -9,6 +9,8 @@ import { commercialPlans, type CommercialCycle, type CommercialPlan } from "../m
 import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
 import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
+import { AnimatedCheck } from "../../shared/components/AnimatedCheck";
+import { MotionReveal } from "../../shared/components/MotionReveal";
 import { SelectField } from "../../shared/components/SelectField";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
@@ -61,7 +63,7 @@ function SlugStatusMessage({
     <p
       id="free-slug-status"
       role="status"
-      className="mb-0 mt-1.5 flex min-h-5 items-center gap-1.5 text-xs font-semibold"
+      className="mb-0 mt-1.5 flex min-h-5 animate-fade-in items-center gap-1.5 text-xs font-semibold motion-reduce:animate-none"
     >
       {status.state === "checking" && status.slug === trimmedSlug ? (
         <>
@@ -70,7 +72,7 @@ function SlugStatusMessage({
         </>
       ) : status.state === "available" && status.slug === trimmedSlug ? (
         <>
-          <Check size={13} className="text-success" aria-hidden="true" />
+          <AnimatedCheck size={13} className="text-success" />
           <span className="text-success">Endereço disponível</span>
         </>
       ) : unavailable ? (
@@ -149,9 +151,9 @@ function ParishSitePreview({ name, slug, onDismiss, trigger }: {
       aria-label={`Prévia do site de ${name}`}
       onCancel={event => { event.preventDefault(); onDismiss(); }}
       onClick={event => { if (event.target === event.currentTarget) onDismiss(); }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-1 backdrop:bg-ink/60 backdrop:backdrop-blur-xs sm:p-1.5"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-1 backdrop:animate-fade-in backdrop:bg-ink/60 backdrop:backdrop-blur-xs sm:p-1.5"
     >
-      <div className="public-home-theme relative h-full w-full overflow-hidden rounded-xl border border-line bg-canvas shadow-sm sm:rounded-2xl">
+      <div className="public-home-theme relative h-full w-full animate-motion-modal overflow-hidden rounded-xl border border-line bg-canvas shadow-sm sm:rounded-2xl motion-reduce:animate-none">
         <button
           type="button"
           onClick={onDismiss}
@@ -370,12 +372,12 @@ export function FreeSignupPage() {
     const destinationLabel = isPlatformOnly ? "Ir para a Gestão" : `Abrir painel de ${parish!.name}`;
     return (
       <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
-        <h1 className="font-display text-3xl">Você já está conectado</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">
+        <h1 className="animate-motion-title font-display text-3xl motion-reduce:animate-none">Você já está conectado</h1>
+        <p className="mt-2 animate-motion-field text-sm leading-6 text-muted [animation-delay:60ms] motion-reduce:animate-none">
           Sua sessão atual está ativa com <strong className="text-ink">{account?.user.email}</strong>.
           Para criar um novo site com outra conta, saia primeiro.
         </p>
-        <div className="mt-6 grid gap-3">
+        <div className="mt-6 grid animate-motion-field gap-3 [animation-delay:120ms] motion-reduce:animate-none">
           <Link className={bigButtonClass} to={destination}>
             {destinationLabel}
             <ArrowRight size={18} aria-hidden="true" />
@@ -399,9 +401,11 @@ export function FreeSignupPage() {
     );
   }
   if (account?.linkedParishVerificationRequired || (account?.platformAdminEligible && !account.emailVerified)) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
-    <h1 className="font-display text-3xl">Confirme seu e-mail</h1>
-    <p className="text-sm leading-6 text-muted">{account.platformAdminEligible ? "Confirme o e-mail autorizado para acessar a gestão central." : "Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel."}</p>
-    <EmailVerificationNotice email={account.user.email} allowCorrection={false} initialCodeSent={Boolean(account.emailCodeSent)}/>
+    <h1 className="animate-motion-title font-display text-3xl motion-reduce:animate-none">Confirme seu e-mail</h1>
+    <p className="animate-motion-field text-sm leading-6 text-muted [animation-delay:60ms] motion-reduce:animate-none">{account.platformAdminEligible ? "Confirme o e-mail autorizado para acessar a gestão central." : "Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel."}</p>
+    <div className="mt-4 animate-motion-field [animation-delay:120ms] motion-reduce:animate-none">
+      <EmailVerificationNotice email={account.user.email} allowCorrection={false} initialCodeSent={Boolean(account.emailCodeSent)}/>
+    </div>
   </SignupJourney>;
 
   const headings = [
@@ -458,7 +462,7 @@ export function FreeSignupPage() {
   const showParishState = parishNameReady || parishStateReady || Boolean(city) || parishSubmitted || Boolean(error);
   const showParishCity = parishStateReady || Boolean(city) || citiesQuery.isError || cityManualMode || parishSubmitted || Boolean(error);
   const showParishAddress = parishNameReady || slugEdited || slugEditing || slugUnavailable;
-  const showParishSubmit = showParishCity || parishSubmitted || Boolean(error);
+  const showParishSubmit = showParishState || parishSubmitted || Boolean(error);
   const parishFormReady = parishNameReady && parishCityReady && !slugUnavailable && !parishFieldErrors.slug;
   const parishProgressCount = (parishNameReady ? 1 : 0) + (parishStateReady ? 1 : 0) + (parishCityReady ? 1 : 0);
 
@@ -511,6 +515,24 @@ export function FreeSignupPage() {
       ? "Aceite os Termos de uso e a Política de privacidade para continuar."
       : "",
   };
+  const accountNameReady = !accountErrors.name;
+  const accountEmailReady = !accountErrors.email;
+  const accountPasswordReady = !accountErrors.password;
+  const accountFormReady = accountNameReady && accountEmailReady && accountPasswordReady && acceptedTerms;
+  const accountProgressCount =
+    (accountNameReady ? 1 : 0) +
+    (accountEmailReady ? 1 : 0) +
+    (accountPasswordReady ? 1 : 0) +
+    (acceptedTerms ? 1 : 0);
+  const accountProgressLabel = accountFormReady
+    ? "Tudo pronto!"
+    : !accountNameReady
+      ? "Comece pelo seu nome"
+      : !accountEmailReady
+        ? "Informe seu e-mail"
+        : !accountPasswordReady
+          ? "Crie uma senha"
+          : "Aceite os termos";
 
   function showAccountError(fieldName: keyof typeof accountErrors) {
     return (accountSubmitted || accountTouched[fieldName]) ? accountErrors[fieldName] : "";
@@ -552,18 +574,23 @@ export function FreeSignupPage() {
   const welcome = createdParish && (
     <div className="mt-1 grid min-w-0 gap-7">
       <header className="grid min-w-0 gap-4">
-        <div className="flex items-center gap-2.5 text-sm font-semibold text-primary">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-selection text-primary">
-            <Check size={15} strokeWidth={2.75} aria-hidden="true" />
+        <div className="flex animate-motion-field items-center gap-2.5 text-sm font-semibold text-primary motion-reduce:animate-none">
+          <span className="relative grid size-7 shrink-0 animate-check-pop place-items-center rounded-full bg-selection text-primary motion-reduce:animate-none">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-motion-burst rounded-full border-2 border-primary/50 motion-reduce:hidden" />
+            <AnimatedCheck size={15} strokeWidth={2.75} delay={80} />
           </span>
           <span>Site criado com sucesso</span>
         </div>
 
-        <h2 className="m-0 break-words font-display text-[1.85rem] font-medium leading-[1.12] tracking-tight text-ink sm:text-[2.1rem]">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="m-0 animate-motion-title break-words font-display text-[1.85rem] font-medium leading-[1.12] tracking-tight text-ink outline-none [animation-delay:70ms] sm:text-[2.1rem] motion-reduce:animate-none"
+        >
           {createdParish.name}
-        </h2>
+        </h1>
 
-        <div className="grid min-w-0 gap-2.5 rounded-xl bg-selection/55 p-3.5">
+        <div className="grid min-w-0 animate-motion-pill gap-2.5 rounded-xl bg-selection/55 p-3.5 [animation-delay:140ms] motion-reduce:animate-none">
           <div className="min-w-0">
             <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
               <LockKeyhole size={11} aria-hidden="true" /> Site privado
@@ -578,7 +605,7 @@ export function FreeSignupPage() {
               ref={previewTrigger}
               aria-haspopup="dialog"
               onClick={() => setPreviewOpen(true)}
-              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-all hover:bg-white active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
             >
               <Eye size={14} aria-hidden="true" />
               <span>Ver prévia</span>
@@ -587,9 +614,9 @@ export function FreeSignupPage() {
               type="button"
               onClick={copyParishAddress}
               aria-label="Copiar endereço do site"
-              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-all hover:bg-white active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
             >
-              {copiedSlug ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              {copiedSlug ? <AnimatedCheck size={14} /> : <Copy size={14} aria-hidden="true" />}
               <span>{copiedSlug ? "Copiado" : "Copiar"}</span>
             </button>
           </div>
@@ -597,31 +624,39 @@ export function FreeSignupPage() {
       </header>
 
       <section aria-labelledby="welcome-start-heading" className="grid min-w-0 gap-3">
-        <h3 id="welcome-start-heading" className="m-0 font-display text-lg font-medium tracking-tight text-ink sm:text-xl">
+        <h2 id="welcome-start-heading" className="m-0 animate-motion-field font-display text-lg font-medium tracking-tight text-ink [animation-delay:210ms] sm:text-xl motion-reduce:animate-none">
           Quer começar por onde?
-        </h3>
+        </h2>
 
         <Link
           to={`/${createdParish.slug}/admin/paroquia/igrejas?action=new&inicio=matriz`}
-          className="group flex items-center gap-4 rounded-xl bg-primary px-4 py-4 text-left text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+          className="group relative flex animate-motion-field items-center gap-4 overflow-hidden rounded-xl bg-primary px-4 py-4 text-left text-white transition-all [animation-delay:260ms] hover:bg-primary-hover active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:animate-none motion-reduce:transition-none"
         >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/30 to-transparent [animation-delay:650ms] motion-reduce:hidden"
+          />
+          <span className="relative z-10 grid size-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white">
             <Church size={22} aria-hidden="true" />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className="relative z-10 min-w-0 flex-1">
             <strong className="block text-[15px] font-bold leading-5 text-white">Cadastrar a Matriz</strong>
             <span className="mt-0.5 block text-xs leading-4 text-white/85">Endereço e localização no mapa para os fiéis</span>
           </span>
           <ArrowRight
             size={18}
             aria-hidden="true"
-            className="shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+            className="relative z-10 shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
           />
         </Link>
 
         <ul className="m-0 list-none divide-y divide-line border-b border-line p-0">
-          {secondaryWelcomeActions.map(({ title, description, to, icon: Icon }) => (
-            <li key={to}>
+          {secondaryWelcomeActions.map(({ title, description, to, icon: Icon }, idx) => (
+            <li
+              key={to}
+              className="animate-motion-field motion-reduce:animate-none"
+              style={{ animationDelay: `${320 + idx * 50}ms` }}
+            >
               <Link
                 to={to}
                 className="group -mx-2 flex min-h-15 items-center gap-3.5 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-selection/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus motion-reduce:transition-none"
@@ -644,7 +679,7 @@ export function FreeSignupPage() {
         </ul>
       </section>
 
-      <footer className="grid gap-2">
+      <footer className="grid animate-fade-in gap-2 [animation-delay:470ms] motion-reduce:animate-none">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-selection/55 focus-visible:outline-2 focus-visible:outline-focus"
@@ -715,7 +750,7 @@ export function FreeSignupPage() {
                     : "border border-control-border"
               }`}
             >
-              {isDone ? <Check size={16} strokeWidth={2.5} /> : index + 1}
+              {isDone ? <AnimatedCheck size={16} strokeWidth={2.5} /> : index + 1}
             </span>
             <span className="truncate">{label}</span>
             <span className="sr-only"> {isDone ? " (concluída)" : `Etapa ${index + 1} de ${steps.length}`}</span>
@@ -744,9 +779,7 @@ export function FreeSignupPage() {
         <h1
           ref={heading}
           tabIndex={-1}
-          className={`m-0 break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem] ${
-            activeStep === 1 ? "animate-motion-title motion-reduce:animate-none" : ""
-          }`}
+          className="m-0 animate-motion-title break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem] motion-reduce:animate-none"
         >
           {headings[activeStep]}
         </h1>
@@ -772,7 +805,7 @@ export function FreeSignupPage() {
           <Link className="font-semibold text-primary underline" to="/#planos">Voltar aos planos</Link>
         </div>
       ) : stepOverride === 0 && account ? (
-        <div className="mt-4 grid gap-4">
+        <div className="mt-4 grid animate-motion-field gap-4 motion-reduce:animate-none">
           <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
             <div className="py-3">
               <dt className="text-xs text-muted">Responsável</dt>
@@ -793,7 +826,7 @@ export function FreeSignupPage() {
           </button>
         </div>
       ) : stepOverride === 1 && createdParish ? (
-        <div className="mt-4 grid gap-4">
+        <div className="mt-4 grid animate-motion-field gap-4 motion-reduce:animate-none">
           <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
             <div className="py-3">
               <dt className="text-xs text-muted">Paróquia</dt>
@@ -810,12 +843,35 @@ export function FreeSignupPage() {
         </div>
       ) : createdParish ? welcome : !account && terms ? (
         <>
-          <p className="mb-4 mt-1.5 text-sm leading-5 text-muted">
+          <p className="mb-4 mt-1.5 animate-motion-field text-sm leading-5 text-muted [animation-delay:60ms] motion-reduce:animate-none">
             {requestedPlan
               ? "Você só paga ao ativar o plano após confirmar seu e-mail."
               : "Use seu e-mail para acessar o painel da paróquia."}
           </p>
-          {planSummary}
+          <div className="animate-motion-field [animation-delay:110ms] motion-reduce:animate-none">
+            {planSummary}
+          </div>
+          <div aria-live="polite" className="mb-4 -mt-1 flex animate-motion-field items-center justify-between gap-3 px-0.5 [animation-delay:135ms] motion-reduce:animate-none">
+            <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
+              {[1, 2, 3, 4].map((segment) => (
+                <span key={segment} className="relative h-1 flex-1 overflow-hidden rounded-full bg-line">
+                  <span
+                    className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                      accountProgressCount >= segment ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </span>
+              ))}
+            </div>
+            <span
+              key={accountFormReady ? "ready" : accountProgressCount}
+              className={`shrink-0 animate-fade-in text-[11px] font-semibold motion-reduce:animate-none ${
+                accountFormReady ? "text-primary" : "text-muted"
+              }`}
+            >
+              {accountProgressLabel}
+            </span>
+          </div>
           <form
             key="account"
             noValidate
@@ -847,127 +903,151 @@ export function FreeSignupPage() {
             }}
           >
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-              <FormField
-                id="free-name"
-                label="Seu nome"
-                error={showAccountError("name") || undefined}
-              >
-                <input
+              <div className="animate-motion-field [animation-delay:150ms] motion-reduce:animate-none">
+                <FormField
                   id="free-name"
-                  name="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Ex.: Maria Silva"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={accountName}
-                  aria-invalid={Boolean(showAccountError("name")) || undefined}
-                  aria-describedby={showAccountError("name") ? "free-name-error" : undefined}
-                  onChange={(event) => { markSignupFormStarted(); setAccountName(event.target.value); }}
-                  onBlur={() => touchAccountField("name")}
-                  className={fieldClass}
-                />
-              </FormField>
-
-              <FormField
-                id="free-email"
-                label="E-mail"
-                error={showAccountError("email") || undefined}
-              >
-                <input
-                  id="free-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nome@exemplo.com"
-                  required
-                  maxLength={254}
-                  value={accountEmail}
-                  aria-invalid={Boolean(showAccountError("email")) || undefined}
-                  aria-describedby={showAccountError("email") ? "free-email-error" : undefined}
-                  onChange={(event) => {
-                    markSignupFormStarted();
-                    setAccountEmail(event.target.value);
-                    if (errorCode === "EMAIL_EXISTS") {
-                      setError("");
-                      setErrorCode(undefined);
-                    }
-                  }}
-                  onBlur={() => touchAccountField("email")}
-                  className={fieldClass}
-                />
-              </FormField>
-
-              <FormField
-                id="free-password"
-                label="Senha"
-                error={showAccountError("password") || undefined}
-              >
-                <div className="relative">
-                  <input
-                    id="free-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Pelo menos 8 caracteres"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    value={password}
-                    aria-invalid={Boolean(showAccountError("password")) || undefined}
-                    aria-describedby={
-                      showAccountError("password") ? "free-password-rules free-password-error" : "free-password-rules"
-                    }
-                    onChange={(event) => { markSignupFormStarted(); setPassword(event.target.value); }}
-                    onBlur={() => touchAccountField("password")}
-                    className={fieldClass + " pr-12"}
-                  />
-                  <button
-                    type="button"
-                    aria-controls="free-password"
-                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-1 top-1/2 inline-flex size-11 -translate-y-1/2 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-                  >
-                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                  </button>
-                </div>
-
-                <div id="free-password-rules" className={password ? "mt-2" : undefined}>
-                  <span className="sr-only">Pelo menos 8 caracteres.</span>
-                  {password.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <div className="flex flex-1 gap-1" aria-hidden="true">
-                        {[1, 2, 3].map((step) => (
-                          <span
-                            key={step}
-                            className={
-                              "h-1.5 flex-1 rounded-full transition-colors " +
-                              (step <= passwordStrength.level ? passwordStrength.colorClass : "bg-line")
-                            }
-                          />
-                        ))}
-                      </div>
-                      <span
-                        className={
-                          "text-xs font-semibold " +
-                          (passwordStrength.level === 3
-                            ? "text-success"
-                            : !hasMinPassword
-                              ? "text-danger"
-                              : "text-muted")
-                        }
-                      >
-                        {passwordStrength.label}
+                  label="Seu nome"
+                  error={showAccountError("name") || undefined}
+                >
+                  <div className="relative">
+                    <input
+                      id="free-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Ex.: Maria Silva"
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={accountName}
+                      aria-invalid={Boolean(showAccountError("name")) || undefined}
+                      aria-describedby={showAccountError("name") ? "free-name-error" : undefined}
+                      onChange={(event) => { markSignupFormStarted(); setAccountName(event.target.value); }}
+                      onBlur={() => touchAccountField("name")}
+                      className={`${fieldClass} pr-10 transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
+                    />
+                    {accountNameReady ? (
+                      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 animate-check-pop text-success motion-reduce:animate-none">
+                        <AnimatedCheck size={16} />
                       </span>
-                    </div>
-                  )}
-                </div>
-              </FormField>
+                    ) : null}
+                  </div>
+                </FormField>
+              </div>
 
-              <div className="mb-4">
+              <div className="animate-motion-field [animation-delay:200ms] motion-reduce:animate-none">
+                <FormField
+                  id="free-email"
+                  label="E-mail"
+                  error={showAccountError("email") || undefined}
+                >
+                  <div className="relative">
+                    <input
+                      id="free-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="nome@exemplo.com"
+                      required
+                      maxLength={254}
+                      value={accountEmail}
+                      aria-invalid={Boolean(showAccountError("email")) || undefined}
+                      aria-describedby={showAccountError("email") ? "free-email-error" : undefined}
+                      onChange={(event) => {
+                        markSignupFormStarted();
+                        setAccountEmail(event.target.value);
+                        if (errorCode === "EMAIL_EXISTS") {
+                          setError("");
+                          setErrorCode(undefined);
+                        }
+                      }}
+                      onBlur={() => touchAccountField("email")}
+                      className={`${fieldClass} pr-10 transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
+                    />
+                    {accountEmailReady && errorCode !== "EMAIL_EXISTS" ? (
+                      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 animate-check-pop text-success motion-reduce:animate-none">
+                        <AnimatedCheck size={16} />
+                      </span>
+                    ) : null}
+                  </div>
+                </FormField>
+              </div>
+
+              <div className="animate-motion-field [animation-delay:250ms] motion-reduce:animate-none">
+                <FormField
+                  id="free-password"
+                  label="Senha"
+                  error={showAccountError("password") || undefined}
+                >
+                  <div className="relative">
+                    <input
+                      id="free-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Pelo menos 8 caracteres"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={password}
+                      aria-invalid={Boolean(showAccountError("password")) || undefined}
+                      aria-describedby={
+                        showAccountError("password") ? "free-password-rules free-password-error" : "free-password-rules"
+                      }
+                      onChange={(event) => { markSignupFormStarted(); setPassword(event.target.value); }}
+                      onBlur={() => touchAccountField("password")}
+                      className={`${fieldClass} pr-12 transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
+                    />
+                    <button
+                      type="button"
+                      aria-controls="free-password"
+                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-1 top-1/2 inline-flex size-11 -translate-y-1/2 touch-manipulation items-center justify-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+                    >
+                      {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                    </button>
+                  </div>
+
+                  <div id="free-password-rules">
+                    <span className="sr-only">Pelo menos 8 caracteres.</span>
+                    <MotionReveal open={password.length > 0}>
+                      <div className="flex items-center gap-2 pt-2">
+                        <div className="flex flex-1 gap-1" aria-hidden="true">
+                          {[1, 2, 3].map((step) => (
+                            <span
+                              key={step}
+                              className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line"
+                            >
+                              <span
+                                className={`block h-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                                  step <= passwordStrength.level ? `scale-x-100 ${passwordStrength.colorClass}` : "scale-x-0 bg-line"
+                                }`}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                        <span
+                          key={passwordStrength.label}
+                          className={
+                            "animate-fade-in text-xs font-semibold motion-reduce:animate-none " +
+                            (passwordStrength.level === 3
+                              ? "text-success"
+                              : !hasMinPassword
+                                ? "text-danger"
+                                : "text-muted")
+                          }
+                        >
+                          {passwordStrength.label}
+                        </span>
+                      </div>
+                    </MotionReveal>
+                  </div>
+                </FormField>
+              </div>
+
+              <div className="mb-4 animate-motion-field [animation-delay:300ms] motion-reduce:animate-none">
                 <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm leading-6 text-ink">
                   <input
                     id="free-terms"
@@ -1002,7 +1082,7 @@ export function FreeSignupPage() {
                   </span>
                 </label>
                 {showAccountError("terms") ? (
-                  <p id="free-terms-error" className="mb-0 mt-1.5 flex items-start gap-1.5 text-sm font-medium leading-5 text-danger">
+                  <p id="free-terms-error" className="mb-0 mt-1.5 flex animate-motion-field items-start gap-1.5 text-sm font-medium leading-5 text-danger motion-reduce:animate-none">
                     <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                     <span>{showAccountError("terms")}</span>
                   </p>
@@ -1011,18 +1091,31 @@ export function FreeSignupPage() {
 
               {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
               {errorCode === "EMAIL_EXISTS" ? (
-                <Link className={outlineClass + " mb-3 w-full"} to={login} state={{ email: trimmedAccountEmail }}>
+                <Link className={`${outlineClass} mb-3 w-full animate-motion-pill motion-reduce:animate-none`} to={login} state={{ email: trimmedAccountEmail }}>
                   Entrar e continuar cadastro
                 </Link>
               ) : null}
 
-              <button className={`${bigButtonClass} group shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`} type="submit">
-                <span>{busy ? "Criando conta…" : "Criar conta e continuar"}</span>
-                {!busy ? <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" /> : null}
-              </button>
-              <Link to="/#planos" className="mt-2 inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted hover:text-primary hover:underline">
-                Voltar aos planos
-              </Link>
+              <div className="animate-motion-field [animation-delay:350ms] motion-reduce:animate-none">
+                <button
+                  className={`${bigButtonClass} group relative overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
+                    accountFormReady ? "shadow-[0_14px_30px_-12px_rgb(23_101_77/0.55)]" : "shadow-xs hover:shadow-sm"
+                  }`}
+                  type="submit"
+                >
+                  {accountFormReady && !busy ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{busy ? "Criando conta…" : "Criar conta e continuar"}</span>
+                  {!busy ? <ArrowRight size={17} aria-hidden="true" className="relative z-10 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" /> : null}
+                </button>
+                <Link to="/#planos" className="mt-2 inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted hover:text-primary hover:underline">
+                  Voltar aos planos
+                </Link>
+              </div>
             </fieldset>
           </form>
         </>
@@ -1088,26 +1181,32 @@ export function FreeSignupPage() {
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
               <div className="animate-motion-field [animation-delay:180ms] motion-reduce:animate-none">
                 <FormField id="free-parish" label="Nome da paróquia" error={showParishError("name") || undefined}>
-                  <input
-                    id="free-parish"
-                    name="name"
-                    autoFocus
-                    autoComplete="organization"
-                    placeholder="Ex.: Paróquia Santo Antônio…"
-                    className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
-                    required
-                    minLength={3}
-                    maxLength={120}
-                    value={name}
-                    aria-invalid={Boolean(showParishError("name")) || undefined}
-                    aria-describedby={showParishError("name") ? "free-parish-error" : "free-parish-progress"}
-                    onBlur={() => touchParishField("name")}
-                    onChange={(event) => {
-                      if (error) setError("");
-                      setName(event.target.value);
-                      if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
-                    }}
-                  />
+                  <div className="relative">
+                    <input
+                      id="free-parish"
+                      name="name"
+                      autoComplete="organization"
+                      placeholder="Ex.: Paróquia Santo Antônio…"
+                      className={`${fieldClass} pr-10 transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
+                      required
+                      minLength={3}
+                      maxLength={120}
+                      value={name}
+                      aria-invalid={Boolean(showParishError("name")) || undefined}
+                      aria-describedby={showParishError("name") ? "free-parish-error" : "free-parish-progress"}
+                      onBlur={() => touchParishField("name")}
+                      onChange={(event) => {
+                        if (error) setError("");
+                        setName(event.target.value);
+                        if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
+                      }}
+                    />
+                    {parishNameReady ? (
+                      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 animate-check-pop text-success motion-reduce:animate-none">
+                        <AnimatedCheck size={16} />
+                      </span>
+                    ) : null}
+                  </div>
                 </FormField>
 
                 <div id="free-parish-progress" aria-live="polite" className="mb-3 -mt-2 flex items-center justify-between gap-3 px-0.5">
@@ -1118,8 +1217,8 @@ export function FreeSignupPage() {
                         className="relative h-1 flex-1 overflow-hidden rounded-full bg-line"
                       >
                         <span
-                          className={`block h-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                            parishProgressCount >= step ? "scale-x-100 bg-primary" : "scale-x-0 bg-primary"
+                          className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                            parishProgressCount >= step ? "scale-x-100" : "scale-x-0"
                           }`}
                         />
                       </span>
@@ -1127,7 +1226,7 @@ export function FreeSignupPage() {
                   </div>
                   <span
                     key={parishFormReady ? "ready" : parishProgressCount}
-                    className={`shrink-0 text-[11px] font-semibold animate-fade-in motion-reduce:animate-none ${
+                    className={`shrink-0 animate-fade-in text-[11px] font-semibold motion-reduce:animate-none ${
                       parishFormReady ? "text-primary" : "text-muted"
                     }`}
                   >
@@ -1142,237 +1241,207 @@ export function FreeSignupPage() {
                 </div>
               </div>
 
-              <div
-                inert={!showParishState || undefined}
-                aria-hidden={!showParishState || undefined}
-                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  showParishState ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
-                }`}
-              >
-                <div className={showParishState ? "overflow-visible" : "overflow-hidden"}>
-                  <div className={`grid min-w-0 gap-x-3 pt-1 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
-                    <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
-                      <SelectField
-                        id="free-state"
-                        name="state"
-                        value={parishState}
-                        onChange={(nextUf) => {
-                          setParishState(nextUf);
-                          setCity("");
-                          touchParishField("state");
-                          if (error) setError("");
-                        }}
-                        invalid={Boolean(showParishError("state"))}
-                        ariaDescribedBy={showParishError("state") ? "free-state-error" : undefined}
-                        options={stateOptions}
-                        placeholder="Selecione…"
-                        searchPlaceholder="Buscar estado…"
-                        searchable
-                        required={showParishState}
-                        disabled={busy || !showParishState}
-                      />
-                    </FormField>
+              <MotionReveal open={showParishState} allowOverflow>
+                <div className={`grid min-w-0 gap-x-3 pt-1 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                  <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
+                    <SelectField
+                      id="free-state"
+                      name="state"
+                      value={parishState}
+                      onChange={(nextUf) => {
+                        setParishState(nextUf);
+                        setCity("");
+                        touchParishField("state");
+                        if (error) setError("");
+                      }}
+                      invalid={Boolean(showParishError("state"))}
+                      ariaDescribedBy={showParishError("state") ? "free-state-error" : undefined}
+                      options={stateOptions}
+                      placeholder="Selecione…"
+                      searchPlaceholder="Buscar estado…"
+                      searchable
+                      required={showParishState}
+                      disabled={busy || !showParishState}
+                    />
+                  </FormField>
 
-                    <div
-                      inert={!showParishCity || undefined}
-                      aria-hidden={!showParishCity || undefined}
-                      className={`min-w-0 transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                        showParishCity ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0 pointer-events-none"
-                      }`}
+                  <MotionReveal open={showParishCity} allowOverflow>
+                    <FormField
+                      id="free-city"
+                      label="Cidade"
+                      error={showParishError("city") || undefined}
+                      hint={
+                        citiesQuery.isError || cityManualMode
+                          ? "Digite o nome da cidade ou volte para a lista."
+                          : undefined
+                      }
                     >
-                      <FormField
-                        id="free-city"
-                        label="Cidade"
-                        error={showParishError("city") || undefined}
-                        hint={
-                          citiesQuery.isError || cityManualMode
-                            ? "Digite o nome da cidade ou volte para a lista."
-                            : undefined
-                        }
-                      >
-                        {citiesQuery.isError || cityManualMode ? (
-                          <div className="grid gap-1.5">
-                            <input
-                              id="free-city"
-                              name="city"
-                              type="text"
-                              autoComplete="address-level2"
-                              placeholder="Ex.: Itaitinga…"
-                              className={fieldClass}
-                              required={showParishCity}
-                              minLength={2}
-                              maxLength={100}
-                              value={city}
-                              aria-invalid={Boolean(showParishError("city")) || undefined}
-                              aria-describedby={showParishError("city") ? "free-city-error" : undefined}
-                              onBlur={() => touchParishField("city")}
-                              onChange={(event) => {
-                                setCity(event.target.value);
-                                if (error) setError("");
-                              }}
-                            />
-                            {citiesQuery.isError || (cityManualMode && (citiesQuery.data?.length ?? 0) > 0) ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCityManualMode(false);
-                                  if (citiesQuery.isError) void citiesQuery.refetch();
-                                }}
-                                className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-                              >
-                                {citiesQuery.isError ? "Tentar carregar lista novamente" : "Escolher da lista de cidades"}
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <SelectField
+                      {citiesQuery.isError || cityManualMode ? (
+                        <div className="grid gap-1.5">
+                          <input
                             id="free-city"
                             name="city"
+                            type="text"
+                            autoComplete="address-level2"
+                            placeholder="Ex.: Itaitinga…"
+                            className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
+                            required={showParishCity}
+                            minLength={2}
+                            maxLength={100}
                             value={city}
-                            onChange={(nextCity) => {
-                              setCity(nextCity);
-                              touchParishField("city");
+                            aria-invalid={Boolean(showParishError("city")) || undefined}
+                            aria-describedby={showParishError("city") ? "free-city-error" : undefined}
+                            onBlur={() => touchParishField("city")}
+                            onChange={(event) => {
+                              setCity(event.target.value);
                               if (error) setError("");
                             }}
-                            invalid={Boolean(showParishError("city"))}
-                            ariaDescribedBy={showParishError("city") ? "free-city-error" : undefined}
-                            options={cityOptions}
-                            placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
-                            searchPlaceholder="Buscar cidade…"
-                            emptyMessage="Nenhuma cidade encontrada."
-                            searchable
-                            loading={citiesQuery.isLoading}
-                            disabled={busy || !parishState || citiesQuery.isLoading}
-                            required={showParishCity}
                           />
-                        )}
-                      </FormField>
-                    </div>
-                  </div>
+                          {citiesQuery.isError || (cityManualMode && (citiesQuery.data?.length ?? 0) > 0) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCityManualMode(false);
+                                if (citiesQuery.isError) void citiesQuery.refetch();
+                              }}
+                              className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                            >
+                              {citiesQuery.isError ? "Tentar carregar lista novamente" : "Escolher da lista de cidades"}
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <SelectField
+                          id="free-city"
+                          name="city"
+                          value={city}
+                          onChange={(nextCity) => {
+                            setCity(nextCity);
+                            touchParishField("city");
+                            if (error) setError("");
+                          }}
+                          invalid={Boolean(showParishError("city"))}
+                          ariaDescribedBy={showParishError("city") ? "free-city-error" : undefined}
+                          options={cityOptions}
+                          placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
+                          searchPlaceholder="Buscar cidade…"
+                          emptyMessage="Nenhuma cidade encontrada."
+                          searchable
+                          loading={citiesQuery.isLoading}
+                          disabled={busy || !parishState || citiesQuery.isLoading}
+                          required={showParishCity}
+                        />
+                      )}
+                    </FormField>
+                  </MotionReveal>
                 </div>
-              </div>
+              </MotionReveal>
 
-              <div
-                inert={!showParishAddress || undefined}
-                aria-hidden={!showParishAddress || undefined}
-                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  showParishAddress ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
-                }`}
-              >
-                <div className="overflow-hidden">
-                  {showParishAddress ? (
-                    <div className="pt-1 animate-motion-pill motion-reduce:animate-none">
-                      <FormField
-                        id="free-slug"
-                        error={slugEditing ? showParishError("slug") || undefined : undefined}
-                        label="Endereço público"
-                        hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
-                      >
-                        {!slugEditing && !slugUnavailable ? (
-                          <div className="rounded-xl border border-primary/15 bg-selection/45 px-3.5 py-1 transition-colors duration-300">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
-                                <span className="text-muted">paroquial.app/</span><wbr />
-                                <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => setSlugEditing(true)}
-                                className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-xl px-3 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-                              >
-                                Editar
-                              </button>
-                            </div>
-                            <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={false} editing={false} />
-                          </div>
-                        ) : (
-                          <>
-                            <div className="overflow-hidden rounded-xl border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
-                              <div className="flex min-h-11 items-center justify-between border-b border-line bg-canvas pl-3.5 pr-1 text-xs font-medium text-muted">
-                                <span>paroquial.app/</span>
-                                {!slugUnavailable ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setSlugEditing(false)}
-                                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-                                  >
-                                    Concluir
-                                  </button>
-                                ) : null}
-                              </div>
-                              <input
-                                id="free-slug"
-                                name="slug"
-                                value={slug}
-                                spellCheck={false}
-                                autoCapitalize="none"
-                                autoComplete="off"
-                                placeholder="minha-paroquia"
-                                onChange={(event) => {
-                                  setSlugEdited(true);
-                                  changeSlug(sanitizeSlugInput(event.target.value));
-                                }}
-                                required={showParishAddress}
-                                minLength={3}
-                                maxLength={64}
-                                aria-invalid={slugUnavailable || Boolean(showParishError("slug"))}
-                                aria-describedby={showParishError("slug") ? "free-slug-error free-slug-status" : "free-slug-hint free-slug-status"}
-                                className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
-                              />
-                            </div>
-                            <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={slugUnavailable} editing />
-                          </>
-                        )}
-                        {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
-                          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-line px-3 text-left text-sm font-semibold text-primary break-all animate-motion-field motion-reduce:animate-none" onClick={() => { setSlugEdited(true); changeSlug(suggestedAddress); }}>
-                            Tentar {suggestedAddress}
-                          </button>
-                        )}
-                      </FormField>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              <div
-                inert={!showParishSubmit || undefined}
-                aria-hidden={!showParishSubmit || undefined}
-                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  showParishSubmit ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
-                }`}
-              >
-                <div className="overflow-hidden">
-                  <div className={`pt-1 ${showParishSubmit ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
-                    <p className="mb-4 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
-                      <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
-                      <span>Seu site fica privado até você decidir publicá-lo.</span>
-                    </p>
-                    {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
-                    <button
-                      type="submit"
-                      className={`${bigButtonClass} group relative mt-2 overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
-                        parishFormReady ? "shadow-[0_14px_30px_-12px_rgb(23_101_77/0.55)]" : ""
-                      }`}
-                      disabled={busy || slugUnavailable}
+              <MotionReveal open={showParishAddress}>
+                {showParishAddress ? (
+                  <div className="pt-1 animate-motion-pill motion-reduce:animate-none">
+                    <FormField
+                      id="free-slug"
+                      error={slugEditing ? showParishError("slug") || undefined : undefined}
+                      label="Endereço público"
+                      hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
                     >
-                      {parishFormReady && !busy ? (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-motion-sheen motion-reduce:hidden"
-                        />
-                      ) : null}
-                      <span className="relative z-10">{busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}</span>
-                      {!busy ? (
-                        <ArrowRight
-                          size={18}
-                          aria-hidden="true"
-                          className="relative z-10 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
-                        />
-                      ) : null}
-                    </button>
+                      {!slugEditing && !slugUnavailable ? (
+                        <div className="rounded-xl border border-primary/15 bg-selection/45 px-3.5 py-1 transition-colors duration-300">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
+                              <span className="text-muted">paroquial.app/</span><wbr />
+                              <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setSlugEditing(true)}
+                              className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-xl px-3 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                            >
+                              Editar
+                            </button>
+                          </div>
+                          <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={false} editing={false} />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="overflow-hidden rounded-xl border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
+                            <div className="flex min-h-11 items-center justify-between border-b border-line bg-canvas pl-3.5 pr-1 text-xs font-medium text-muted">
+                              <span>paroquial.app/</span>
+                              {!slugUnavailable ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSlugEditing(false)}
+                                  className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                                >
+                                  Concluir
+                                </button>
+                              ) : null}
+                            </div>
+                            <input
+                              id="free-slug"
+                              name="slug"
+                              value={slug}
+                              spellCheck={false}
+                              autoCapitalize="none"
+                              autoComplete="off"
+                              placeholder="minha-paroquia"
+                              onChange={(event) => {
+                                setSlugEdited(true);
+                                changeSlug(sanitizeSlugInput(event.target.value));
+                              }}
+                              required={showParishAddress}
+                              minLength={3}
+                              maxLength={64}
+                              aria-invalid={slugUnavailable || Boolean(showParishError("slug"))}
+                              aria-describedby={showParishError("slug") ? "free-slug-error free-slug-status" : "free-slug-hint free-slug-status"}
+                              className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
+                            />
+                          </div>
+                          <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={slugUnavailable} editing />
+                        </>
+                      )}
+                      {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
+                        <button type="button" className="mt-2 min-h-11 w-full animate-motion-field rounded-xl border border-line px-3 text-left text-sm font-semibold text-primary break-all motion-reduce:animate-none" onClick={() => { setSlugEdited(true); changeSlug(suggestedAddress); }}>
+                          Tentar {suggestedAddress}
+                        </button>
+                      )}
+                    </FormField>
                   </div>
+                ) : null}
+              </MotionReveal>
+
+              <MotionReveal open={showParishSubmit}>
+                <div className={`pt-1 ${showParishSubmit ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                  <p className="mb-4 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
+                    <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                    <span>Seu site fica privado até você decidir publicá-lo.</span>
+                  </p>
+                  {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
+                  <button
+                    type="submit"
+                    className={`${bigButtonClass} group relative mt-2 overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
+                      parishFormReady ? "shadow-[0_14px_30px_-12px_rgb(23_101_77/0.55)]" : ""
+                    }`}
+                    disabled={busy || slugUnavailable}
+                  >
+                    {parishFormReady && !busy ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}</span>
+                    {!busy ? (
+                      <ArrowRight
+                        size={18}
+                        aria-hidden="true"
+                        className="relative z-10 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                      />
+                    ) : null}
+                  </button>
                 </div>
-              </div>
+              </MotionReveal>
             </fieldset>
           </form>
         </>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, ChevronDown, Church, Clock3, ExternalLink, LockKeyhole } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AnimatedCheck } from "../../shared/components/AnimatedCheck";
 import { HomeHeader } from "../home/HomeHeader";
 import { commercialPrice, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
 import { BoletoPayment, PixPayment } from "./PaymentDocuments";
@@ -27,8 +28,14 @@ export function BillingCycleToggle({
     <div
       role="group"
       aria-label="Ciclo de cobrança"
-      className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-line bg-canvas p-1"
+      className="relative grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-line bg-canvas p-1"
     >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute bottom-1 top-1 left-1 w-[calc(50%-0.375rem)] rounded-lg bg-primary shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+          cycle === "monthly" ? "translate-x-[calc(100%+0.25rem)]" : "translate-x-0"
+        }`}
+      />
       {(["annual", "monthly"] as const).map((value) => {
         const active = cycle === value;
         return (
@@ -37,8 +44,8 @@ export function BillingCycleToggle({
             key={value}
             aria-pressed={active}
             onClick={() => onChange(value)}
-            className={`min-h-11 min-w-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${
-              active ? "bg-primary text-white" : "text-muted hover:text-ink"
+            className={`relative z-10 min-h-11 min-w-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${
+              active ? "text-white" : "text-muted hover:text-ink"
             }`}
           >
             {value === "annual" ? annualLabel : monthlyLabel}
@@ -70,7 +77,7 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
         <div className="flex items-center justify-between gap-2 py-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <Church size={20} aria-hidden="true" className="shrink-0 text-primary" />
-            <div className="flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
+            <div key={`${plan.id}:${cycle}`} className="flex animate-fade-in flex-wrap items-baseline gap-x-2 text-sm leading-5 motion-reduce:animate-none">
               <strong className="font-bold text-primary">{plan.name}</strong>
               <span className="text-xs font-medium tabular-nums text-muted">
                 {plan.id === "free" ? "Sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? `${price.annualTotal}/ano` : "cobrança mensal"}`}
@@ -84,7 +91,7 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
             className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
           >
             Alterar
-            <ChevronDown size={14} aria-hidden="true" />
+            <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${editing ? "rotate-180" : ""}`} />
           </button>
         </div>
       </div>
@@ -107,7 +114,7 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
                     type="button"
                     aria-pressed={selected}
                     onClick={() => { changePlan(item.id, cycle); setEditing(false); }}
-                    className={`flex min-h-14 w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${selected ? "border-primary bg-selection/40 ring-1 ring-primary/20" : "border-line bg-surface hover:border-primary/40"}`}
+                    className={`flex min-h-14 w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none ${selected ? "border-primary bg-selection/40 ring-1 ring-primary/20" : "border-line bg-surface hover:border-primary/40"}`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
@@ -138,14 +145,14 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
             <Church className="text-[#ffdb86]" size={29} aria-hidden="true" />paroquial.
           </Link>
           <div className="max-w-lg">
-            <p className="m-0 wrap-anywhere font-display text-[clamp(2.5rem,3.9vw,4.25rem)] leading-[1.06] text-balance">
+            <p className="m-0 animate-motion-title wrap-anywhere font-display text-[clamp(2.5rem,3.9vw,4.25rem)] leading-[1.06] text-balance motion-reduce:animate-none">
               {name || <>Sua paróquia,<br /><em className="text-[#ffdb86]">mais perto</em> dos fiéis.</>}
             </p>
-            <p className="mb-0 mt-5 max-w-sm text-base leading-7 wrap-anywhere text-white/95">
+            <p className="mb-0 mt-5 max-w-sm animate-motion-field text-base leading-7 wrap-anywhere text-white/95 [animation-delay:80ms] motion-reduce:animate-none">
               {city || "Compartilhe horários de missa, avisos e contatos em um só lugar."}
             </p>
             {name && (
-              <div inert aria-label="Prévia ao vivo da capa" className="mt-5 overflow-hidden rounded-2xl border border-white/15 bg-surface text-ink shadow-xl">
+              <div inert aria-label="Prévia ao vivo da capa" className="mt-5 animate-motion-card overflow-hidden rounded-2xl border border-white/15 bg-surface text-ink shadow-xl motion-reduce:animate-none">
                 <HomeHeader preview tenantName={name} cidade={city} linksHref="#" agendaHref="#" />
               </div>
             )}
@@ -169,12 +176,12 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
           {!inlinePlan ? planSummary : null}
           {typeof children === "function" ? children(inlinePlan ? planSummary : null) : children}
           {preview && name && (
-            <details aria-label="Prévia da paróquia" className="group mt-4 rounded-2xl border border-line bg-surface">
+            <details aria-label="Prévia da paróquia" className="group mt-4 animate-motion-pill rounded-2xl border border-line bg-surface motion-reduce:animate-none">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm font-semibold text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
                 <span>Ver prévia da página</span>
                 <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
               </summary>
-              <div inert className="animate-signup-panel overflow-hidden border-t border-line">
+              <div inert className="animate-signup-panel overflow-hidden border-t border-line motion-reduce:animate-none">
                 <HomeHeader preview tenantName={name} cidade={city} linksHref="#" agendaHref="#" />
               </div>
             </details>
@@ -229,7 +236,7 @@ export function SignupPayment({ slug, offers, onContinue, welcome, headingRef, c
   useEffect(() => { onStateChange?.(currentState); }, [currentState, onStateChange]);
   const title = data?.status === "active" ? "Seu site foi criado!" : awaitingPayment ? "Acompanhe seu pagamento" : "Finalize sua assinatura";
   const heading = !compact ? (
-    <h1 ref={headingRef} tabIndex={-1} className="m-0 break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[1.875rem]">{title}</h1>
+    <h1 ref={headingRef} tabIndex={-1} className="m-0 animate-motion-title break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[1.875rem] motion-reduce:animate-none">{title}</h1>
   ) : null;
   useEffect(() => {
     if (data?.status === "pending") seenPending.current = true;
@@ -241,15 +248,15 @@ export function SignupPayment({ slug, offers, onContinue, welcome, headingRef, c
     }
   }, [data, client, slug]);
 
-  if (query.isPending || (!query.isFetchedAfterMount && query.isFetching)) return <>{heading}<p role="status" className={compact ? "m-0 py-4 text-center text-sm text-muted" : undefined}>Consultando assinatura…</p></>;
-  if (query.isError) return <>{heading}<Failure message="Não foi possível consultar a assinatura." />
-    <button type="button" className={outlineClass} onClick={() => void query.refetch()}>Tentar novamente</button></>;
-  if (data?.status === "active") return <>{heading}<p role="status" className={`mb-0 flex items-center gap-2 rounded-xl bg-selection px-4 py-3 text-sm font-semibold text-primary ${compact ? "mt-0" : "mt-4"}`}><Check size={18} aria-hidden="true" /> Assinatura ativa · {data.planId === "pro" ? "Pro" : data.planId === "premium" ? "Essencial" : "Básico"}</p>{welcome}</>;
+  if (query.isPending || (!query.isFetchedAfterMount && query.isFetching)) return <div key="loading" className="animate-signup-step motion-reduce:animate-none">{heading}<p role="status" className={compact ? "m-0 py-4 text-center text-sm text-muted" : undefined}>Consultando assinatura…</p></div>;
+  if (query.isError) return <div key="error" className="animate-signup-step motion-reduce:animate-none">{heading}<Failure message="Não foi possível consultar a assinatura." />
+    <button type="button" className={outlineClass} onClick={() => void query.refetch()}>Tentar novamente</button></div>;
+  if (data?.status === "active") return <div key="active" className="animate-signup-step motion-reduce:animate-none">{heading}<p role="status" className={`mb-0 flex animate-motion-pill items-center gap-2 rounded-xl bg-selection px-4 py-3 text-sm font-semibold text-primary motion-reduce:animate-none ${compact ? "mt-0" : "mt-4"}`}><AnimatedCheck size={18} /> Assinatura ativa · {data.planId === "pro" ? "Pro" : data.planId === "premium" ? "Essencial" : "Básico"}</p>{welcome}</div>;
   if (awaitingPayment) {
     const href = safeInvoice(data?.lastInvoiceUrl ?? invoice);
-    return <>{heading}<div className={`grid gap-3 ${compact ? "mt-0" : "mt-5 gap-4"}`}>
-      <div className="grid gap-2.5 rounded-xl bg-selection/45 p-4">
-        <span className="grid size-10 place-items-center rounded-xl bg-selection text-primary"><Clock3 size={22} aria-hidden="true" /></span>
+    return <div key="pending" className="animate-signup-step motion-reduce:animate-none">{heading}<div className={`grid gap-3 ${compact ? "mt-0" : "mt-5 gap-4"}`}>
+      <div className="grid animate-motion-field gap-2.5 rounded-xl bg-selection/45 p-4 motion-reduce:animate-none">
+        <span className="grid size-10 animate-motion-halo place-items-center rounded-xl bg-selection text-primary motion-reduce:animate-none"><Clock3 size={22} aria-hidden="true" /></span>
         <p role="status" className="m-0 text-base font-semibold text-ink">{data?.status === "past_due" ? "Pagamento em atraso" : "Aguardando confirmação do pagamento"}</p>
         {data && <p className="m-0 text-sm font-semibold text-muted">{data.planId === "pro" ? "Pro" : data.planId === "premium" ? "Essencial" : "Básico"} · {data.price.interval === "year" ? "Anual" : "Mensal"}</p>}
         <p className="m-0 text-sm leading-6 text-muted">Assim que o pagamento for confirmado, você poderá usar os recursos da assinatura.</p>
@@ -260,9 +267,9 @@ export function SignupPayment({ slug, offers, onContinue, welcome, headingRef, c
       {onDismiss
         ? <button type="button" onClick={onDismiss} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">Fechar e continuar no painel <ArrowRight size={16} aria-hidden="true" /></button>
         : <Link to={`/${slug}/admin`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary hover:bg-selection focus-visible:outline-2 focus-visible:outline-focus">Continuar no painel <ArrowRight size={16} aria-hidden="true" /></Link>}
-    </div></>;
+    </div></div>;
   }
-  return <>{heading}<div className={`grid ${compact ? "gap-2.5" : "mt-5 gap-4"}`}>
+  return <div key="checkout" className="animate-signup-step motion-reduce:animate-none">{heading}<div className={`grid ${compact ? "gap-2.5" : "mt-5 gap-4"}`}>
     {!compact ? <p className="m-0 text-sm leading-6 text-muted">Revise o plano e informe os dados para gerar sua fatura.</p> : null}
     <UpgradeCheckoutForm tenantSlug={slug} offers={offers} compact={compact} onBusy={setBusy} initialSelection={initialSelection} onInvoice={url => {
       seenPending.current = Boolean(url);
@@ -275,5 +282,5 @@ export function SignupPayment({ slug, offers, onContinue, welcome, headingRef, c
         {compact ? "Seguir no Gratuito por enquanto" : <>Continuar com o plano Gratuito <ArrowRight size={16} aria-hidden="true" /></>}
       </button>
     </div>
-  </div></>;
+  </div></div>;
 }

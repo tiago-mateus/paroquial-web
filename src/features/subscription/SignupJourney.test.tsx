@@ -7,6 +7,7 @@ import { clearRecentProductEvents, getRecentProductEvents } from "../../shared/l
 import { FreePlanPanel } from "../admin/dashboard/FreePlanPanel";
 import { commercialPlans } from "../marketing/commercialCatalog";
 import { LoginPage } from "../auth/LoginPage";
+import { SelectField } from "../../shared/components/SelectField";
 import { FreeSignupPage } from "./FreeSignupPage";
 import { SignupPayment } from "./SignupJourney";
 import { saveParishDraft } from "./signupDraft";
@@ -246,5 +247,77 @@ describe("Jornada de contratação", () => {
       usage: { churches: 0, channels: 0, events: 0, highlights: 0 }, limits: commercialPlans[2].limits,
     }} />);
     expect(screen.getByRole("button", { name: "Publicar página" })).toBeDisabled();
+  });
+
+  it("atualiza o indicador de progresso da Etapa 0 mantendo os campos visíveis", async () => {
+    current = null;
+    show(<FreeSignupPage />, "/assinar/gratuito");
+    const name = await screen.findByLabelText("Seu nome");
+    expect(screen.getByText("Comece pelo seu nome")).toBeVisible();
+    expect(screen.getByLabelText("E-mail")).toBeVisible();
+    expect(screen.getByLabelText("Senha")).toBeVisible();
+
+    fireEvent.change(name, { target: { value: "Maria Silva" } });
+    expect(screen.getByText("Informe seu e-mail")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "maria@paroquia.org.br" } });
+    expect(screen.getByText("Crie uma senha")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha-segura" } });
+    expect(screen.getByText("Aceite os termos")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByText("Tudo pronto!")).toBeVisible();
+  });
+
+  it("exibe o nome da paróquia como h1 com foco na tela de boas-vindas", async () => {
+    current = { ...session, adminTenants: [] };
+    saveParishDraft("1", { values: { name: "Paróquia de Exemplo", state: "CE", city: "Fortaleza", slug: "exemplo" }, step: 0, slugEdited: true });
+    const original = vi.mocked(apiFetch).getMockImplementation()!;
+    vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+      if (path === "/api/v1/freemium/parish") return session;
+      if (path.startsWith("/api/v1/freemium/addresses/")) return { available: true };
+      return original(path, options);
+    });
+    show(<FreeSignupPage />, "/assinar/gratuito");
+    await waitFor(() => expect(screen.getByLabelText("Nome da paróquia")).toHaveValue("Paróquia de Exemplo"));
+    fireEvent.click(screen.getByRole("button", { name: "Criar meu site gratuito" }));
+    const mainHeading = await screen.findByRole("heading", { level: 1, name: "Paróquia de Exemplo" });
+    expect(mainHeading).toBeVisible();
+    await waitFor(() => expect(mainHeading).toHaveFocus());
+    expect(screen.getByRole("heading", { level: 2, name: "Quer começar por onde?" })).toBeVisible();
+  });
+
+  it("fecha o SelectField quando desabilitado e ao pressionar Tab", () => {
+    const options = [{ value: "CE", label: "CE — Ceará" }, { value: "SP", label: "SP — São Paulo" }];
+    const { rerender } = render(
+      <SelectField id="uf-test" value="" onChange={vi.fn()} options={options} placeholder="Selecione" />,
+    );
+    const trigger = screen.getByRole("button", { name: "Selecione" });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    fireEvent.keyDown(trigger, { key: "Tab" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    fireEvent.blur(trigger, { relatedTarget: null });
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    fireEvent.blur(trigger, { relatedTarget: outside });
+    outside.remove();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    rerender(
+      <SelectField id="uf-test" value="" onChange={vi.fn()} options={options} placeholder="Selecione" disabled />,
+    );
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 });

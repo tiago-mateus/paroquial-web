@@ -15,12 +15,13 @@ export function SignupHero({ title, description, headingRef, headingId = "signup
   title: string; description?: ReactNode; headingRef?: Ref<HTMLHeadingElement>; headingId?: string;
 }) {
   return <div className="mb-6">
-    <h1 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="m-0 text-2xl font-extrabold leading-tight tracking-tight focus:outline-none sm:text-3xl">{title}</h1>
-    {description ? <div className="mt-2 text-base leading-6 text-muted">{description}</div> : null}
+    <h1 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="m-0 animate-motion-title text-2xl font-extrabold leading-tight tracking-tight focus:outline-none motion-reduce:animate-none sm:text-3xl">{title}</h1>
+    {description ? <div className="mt-2 animate-motion-field text-base leading-6 text-muted [animation-delay:60ms] motion-reduce:animate-none">{description}</div> : null}
   </div>;
 }
 
-const signupFieldClass = `${fieldClass} data-[filled=true]:border-primary/40 aria-[invalid=true]:bg-danger/5`;
+const focusGlowClass = "transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none";
+const signupFieldClass = `${fieldClass} ${focusGlowClass} data-[filled=true]:border-primary/40 aria-[invalid=true]:bg-danger/5`;
 const accountFields = [
   { key: "name", label: "Seu nome", autoComplete: "name" },
   { key: "email", label: "E-mail", autoComplete: "email" },
@@ -64,26 +65,32 @@ export function AccountForm({ planId, action, pending, alert }: { planId: PlanId
 
   return <form ref={form} onSubmit={submit} noValidate aria-labelledby="signup-question">
     <SignupHero headingRef={heading} title="Crie sua conta" description="Use seus dados para acessar o Paroquial. Você revisa a contratação antes de pagar." />
-    {restored && (restored.name || restored.email) ? <p role="status" className="mb-5 text-sm leading-6 text-muted">Nome e e-mail recuperados. Por segurança, preencha sua senha novamente.</p> : null}
+    {restored && (restored.name || restored.email) ? <p role="status" className="mb-5 animate-motion-pill text-sm leading-6 text-muted motion-reduce:animate-none">Nome e e-mail recuperados. Por segurança, preencha sua senha novamente.</p> : null}
     <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
-      {accountFields.map((field) => <FormField key={field.key} id={`signup-${field.key}`} label={field.label} error={errors[field.key]} hint={field.key === "password" ? "Use pelo menos 10 caracteres." : undefined}>
-        <div className="relative"><input
-          id={`signup-${field.key}`} type={field.key === "email" ? "email" : field.key === "password" && !visible ? "password" : "text"}
-          autoComplete={field.autoComplete} value={values[field.key]} required maxLength={field.key === "name" ? 160 : field.key === "email" ? 254 : undefined}
-          data-filled={Boolean(values[field.key]) && !errors[field.key]}
-          onChange={(event) => { setErrors((current) => ({ ...current, [field.key]: undefined })); setValues({ ...values, [field.key]: event.target.value }); }}
-          className={`${signupFieldClass} ${field.key === "password" ? "pr-14 [&::-ms-reveal]:hidden" : ""}`} aria-invalid={Boolean(errors[field.key])}
-          aria-describedby={[errors[field.key] ? `signup-${field.key}-error` : "", field.key === "password" ? "signup-password-hint" : ""].filter(Boolean).join(" ") || undefined}
-          autoCapitalize={field.key === "email" || field.key === "password" ? "none" : undefined} spellCheck={field.key === "email" || field.key === "password" ? false : undefined} inputMode={field.key === "email" ? "email" : undefined}
-        />{field.key === "password" ? <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visible} className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-selection" onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={20} /> : <Eye size={20} />}</button> : null}</div>
-      </FormField>)}
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-base leading-6"><input id="signup-terms" type="checkbox" checked={accepted} onChange={(event) => { setErrors((current) => ({ ...current, acceptedTerms: undefined })); setAccepted(event.target.checked); }} className="mt-0.5 size-5 shrink-0 accent-primary" aria-invalid={Boolean(errors.acceptedTerms)} aria-describedby={errors.acceptedTerms ? "terms-error" : undefined} /><span>Li e aceito os <Link to="/termos" target="_blank" className="font-semibold text-primary underline">Termos de uso<span className="sr-only"> (abre em nova aba)</span></Link> e conheço a <Link to="/privacidade" target="_blank" className="font-semibold text-primary underline">Política de privacidade<span className="sr-only"> (abre em nova aba)</span></Link>.</span></label>
-      {errors.acceptedTerms ? <p id="terms-error" role="alert" className="mt-1 text-sm text-danger">{errors.acceptedTerms}</p> : null}
+      {accountFields.map((field, index) => <div key={field.key} className="animate-motion-field motion-reduce:animate-none" style={{ animationDelay: `${90 + index * 50}ms` }}>
+        <FormField id={`signup-${field.key}`} label={field.label} error={errors[field.key]} hint={field.key === "password" ? "Use pelo menos 10 caracteres." : undefined}>
+          <div className="relative"><input
+            id={`signup-${field.key}`} type={field.key === "email" ? "email" : field.key === "password" && !visible ? "password" : "text"}
+            autoComplete={field.autoComplete} value={values[field.key]} required maxLength={field.key === "name" ? 160 : field.key === "email" ? 254 : undefined}
+            data-filled={Boolean(values[field.key]) && !errors[field.key]}
+            onChange={(event) => { setErrors((current) => ({ ...current, [field.key]: undefined })); setValues({ ...values, [field.key]: event.target.value }); }}
+            className={`${signupFieldClass} ${field.key === "password" ? "pr-14 [&::-ms-reveal]:hidden" : ""}`} aria-invalid={Boolean(errors[field.key])}
+            aria-describedby={[errors[field.key] ? `signup-${field.key}-error` : "", field.key === "password" ? "signup-password-hint" : ""].filter(Boolean).join(" ") || undefined}
+            autoCapitalize={field.key === "email" || field.key === "password" ? "none" : undefined} spellCheck={field.key === "email" || field.key === "password" ? false : undefined} inputMode={field.key === "email" ? "email" : undefined}
+          />{field.key === "password" ? <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visible} className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-selection hover:text-primary motion-reduce:transition-none" onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={20} /> : <Eye size={20} />}</button> : null}</div>
+        </FormField>
+      </div>)}
+      <div className="animate-motion-field [animation-delay:240ms] motion-reduce:animate-none">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-base leading-6"><input id="signup-terms" type="checkbox" checked={accepted} onChange={(event) => { setErrors((current) => ({ ...current, acceptedTerms: undefined })); setAccepted(event.target.checked); }} className="mt-0.5 size-5 shrink-0 accent-primary" aria-invalid={Boolean(errors.acceptedTerms)} aria-describedby={errors.acceptedTerms ? "terms-error" : undefined} /><span>Li e aceito os <Link to="/termos" target="_blank" className="font-semibold text-primary underline">Termos de uso<span className="sr-only"> (abre em nova aba)</span></Link> e conheço a <Link to="/privacidade" target="_blank" className="font-semibold text-primary underline">Política de privacidade<span className="sr-only"> (abre em nova aba)</span></Link>.</span></label>
+        {errors.acceptedTerms ? <p id="terms-error" role="alert" className="mt-1 animate-motion-shake text-sm text-danger motion-reduce:animate-none">{errors.acceptedTerms}</p> : null}
+      </div>
     </fieldset>
     {legal.isPending ? <p role="status" className="text-sm text-muted">Carregando termos…</p> : null}
     {legal.isError ? <div><Failure message="Não foi possível carregar os termos. Tente novamente antes de criar sua conta." /><button type="button" className={secondaryClass} onClick={() => void legal.refetch()}>Carregar termos</button></div> : null}
     {alert}
-    <button type="submit" disabled={pending || !legal.data} className={`${bigButtonClass} mt-5`}>{pending ? "Criando conta…" : "Criar conta"}<ArrowRight size={18} aria-hidden="true" /></button>
+    <div className="mt-5 animate-motion-field [animation-delay:290ms] motion-reduce:animate-none">
+      <button type="submit" disabled={pending || !legal.data} className={`${bigButtonClass} group transition-transform active:scale-[0.985] motion-reduce:transition-none`}>{pending ? "Criando conta…" : "Criar conta"}<ArrowRight size={18} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-disabled:translate-x-0 motion-reduce:transition-none" /></button>
+    </div>
   </form>;
 }
 
@@ -134,19 +141,23 @@ export function ParishForm({ data, action, pending, onSaved, editField, onCancel
   return <form ref={form} noValidate onSubmit={submit} aria-labelledby="signup-question">
     <SignupHero headingRef={heading} title={singleEdit ? editField === "location" ? "Editar localização" : `Editar ${parishFields.find((field) => field.key === editField)!.label.toLowerCase()}` : "Dados da paróquia"} description={singleEdit ? undefined : "Informe os dados básicos. Fotos, horários e igrejas podem ser adicionados depois da assinatura."} />
     <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
-      {fields.map((field) => <FormField key={field.key} id={`parish-${field.key}`} label={field.label} error={errors[field.key]} hint={field.key === "slug" ? <>Endereço: <span className="break-all">{publicPageUrl(values.slug || "nome-da-paroquia")}</span></> : undefined}>
-        {field.key === "state" ? <select id="parish-state" className={signupFieldClass} data-filled={Boolean(values.state) && !errors.state} value={values.state} onChange={(event) => update("state", event.target.value)} autoComplete="address-level1" required aria-invalid={Boolean(errors.state)} aria-describedby={errors.state ? "parish-state-error" : undefined}><option value="">Selecione o estado</option>{sortedStates.map((uf) => <option key={uf} value={uf}>{stateLabel(uf)}</option>)}</select> : <input
-          id={`parish-${field.key}`} className={signupFieldClass} placeholder={field.placeholder} value={values[field.key]} maxLength={field.key === "slug" ? 64 : 160} required
-          data-filled={Boolean(values[field.key]) && !errors[field.key]}
-          autoCapitalize={field.key === "slug" ? "none" : undefined} spellCheck={field.key === "slug" ? false : undefined} autoComplete={field.key === "city" ? "address-level2" : "off"}
-          aria-invalid={Boolean(errors[field.key])} aria-describedby={[errors[field.key] ? `parish-${field.key}-error` : "", field.key === "slug" ? "parish-slug-hint" : ""].filter(Boolean).join(" ") || undefined}
-          onChange={(event) => update(field.key, event.target.value)}
-        />}
-      </FormField>)}
-      {!singleEdit && !showSlug ? <div className="mb-5 text-sm leading-6 text-muted"><span className="block">Link da página</span><div className="flex flex-wrap items-center gap-x-3"><span className="min-w-0 break-all text-ink">{publicPageUrl(values.slug || "nome-da-paroquia")}</span><button type="button" className={secondaryClass} onClick={() => { setShowSlug(true); requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("#parish-slug")?.focus()); }}>Editar link</button></div></div> : null}
+      {fields.map((field, index) => <div key={field.key} className="animate-motion-field motion-reduce:animate-none" style={{ animationDelay: `${90 + index * 50}ms` }}>
+        <FormField id={`parish-${field.key}`} label={field.label} error={errors[field.key]} hint={field.key === "slug" ? <>Endereço: <span className="break-all">{publicPageUrl(values.slug || "nome-da-paroquia")}</span></> : undefined}>
+          {field.key === "state" ? <select id="parish-state" className={signupFieldClass} data-filled={Boolean(values.state) && !errors.state} value={values.state} onChange={(event) => update("state", event.target.value)} autoComplete="address-level1" required aria-invalid={Boolean(errors.state)} aria-describedby={errors.state ? "parish-state-error" : undefined}><option value="">Selecione o estado</option>{sortedStates.map((uf) => <option key={uf} value={uf}>{stateLabel(uf)}</option>)}</select> : <input
+            id={`parish-${field.key}`} className={signupFieldClass} placeholder={field.placeholder} value={values[field.key]} maxLength={field.key === "slug" ? 64 : 160} required
+            data-filled={Boolean(values[field.key]) && !errors[field.key]}
+            autoCapitalize={field.key === "slug" ? "none" : undefined} spellCheck={field.key === "slug" ? false : undefined} autoComplete={field.key === "city" ? "address-level2" : "off"}
+            aria-invalid={Boolean(errors[field.key])} aria-describedby={[errors[field.key] ? `parish-${field.key}-error` : "", field.key === "slug" ? "parish-slug-hint" : ""].filter(Boolean).join(" ") || undefined}
+            onChange={(event) => update(field.key, event.target.value)}
+          />}
+        </FormField>
+      </div>)}
+      {!singleEdit && !showSlug ? <div className="mb-5 animate-motion-field text-sm leading-6 text-muted [animation-delay:240ms] motion-reduce:animate-none"><span className="block">Link da página</span><div className="flex flex-wrap items-center gap-x-3"><span className="min-w-0 break-all text-ink">{publicPageUrl(values.slug || "nome-da-paroquia")}</span><button type="button" className={secondaryClass} onClick={() => { setShowSlug(true); requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("#parish-slug")?.focus()); }}>Editar link</button></div></div> : null}
     </fieldset>
     {alert}
-    <button type="submit" disabled={pending} className={bigButtonClass}>{pending ? "Salvando…" : singleEdit ? "Salvar alteração" : "Revisar contratação"}<ArrowRight size={18} aria-hidden="true" /></button>
-    {singleEdit ? <button type="button" disabled={pending} className={`${secondaryClass} mt-2 w-full`} onClick={() => { clearSignupDraft(parishDraftKey(registrationId)); onCancel?.(); }}>Cancelar</button> : null}
+    <div className="animate-motion-field [animation-delay:290ms] motion-reduce:animate-none">
+      <button type="submit" disabled={pending} className={`${bigButtonClass} group transition-transform active:scale-[0.985] motion-reduce:transition-none`}>{pending ? "Salvando…" : singleEdit ? "Salvar alteração" : "Revisar contratação"}<ArrowRight size={18} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-disabled:translate-x-0 motion-reduce:transition-none" /></button>
+      {singleEdit ? <button type="button" disabled={pending} className={`${secondaryClass} mt-2 w-full`} onClick={() => { clearSignupDraft(parishDraftKey(registrationId)); onCancel?.(); }}>Cancelar</button> : null}
+    </div>
   </form>;
 }

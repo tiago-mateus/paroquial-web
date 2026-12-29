@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, Check, Globe } from "lucide-react";
+import { ArrowRight, Globe } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { CommercialPlan } from "../../marketing/commercialCatalog";
 import { SignupPayment } from "../../subscription/SignupJourney";
+import { AnimatedCheck } from "../../../shared/components/AnimatedCheck";
 import { PublicDialog } from "../../../shared/components/PublicDialog";
 import { buttonClasses } from "../../../shared/styles/controls";
 
@@ -13,8 +14,8 @@ function CompletedChips({ items }: { items: readonly ActivationItem[] }) {
   if (completedCount === 0) return null;
   const allDone = completedCount === items.length;
   return (
-    <p className="m-0 inline-flex w-fit items-center gap-1.5 rounded-full bg-selection px-3 py-1 text-xs font-semibold text-primary">
-      <Check size={13} strokeWidth={2.75} aria-hidden="true" />
+    <p className="m-0 inline-flex w-fit animate-motion-pill items-center gap-1.5 rounded-full bg-selection px-3 py-1 text-xs font-semibold text-primary motion-reduce:animate-none">
+      <AnimatedCheck size={13} strokeWidth={2.75} />
       <span>{allDone ? `Tudo pronto · ${completedCount} de ${items.length} etapas` : `${completedCount} de ${items.length} etapas concluídas`}</span>
     </p>
   );
@@ -43,11 +44,14 @@ export function FreeReadyDialog({ slug, items, onClose, onPublish, publishing }:
           <button
             type="button"
             disabled={publishing}
-            className={`${buttonClasses.primary.lg} w-full shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`}
+            className={`${buttonClasses.primary.lg} relative w-full overflow-hidden shadow-xs transition-all hover:shadow-sm active:scale-[0.985] motion-reduce:transition-none`}
             onClick={onPublish}
           >
-            <Globe size={18} aria-hidden="true" />
-            {publishing ? "Publicando…" : "Publicar site da paróquia"}
+            {!publishing ? (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden" />
+            ) : null}
+            <Globe size={18} aria-hidden="true" className="relative z-10" />
+            <span className="relative z-10">{publishing ? "Publicando…" : "Publicar site da paróquia"}</span>
           </button>
           <Link
             to={`/${slug}/admin/assinatura`}
@@ -111,10 +115,14 @@ export function PlanActivationDialog({ slug, planLabel, selection, items, offers
           onDismiss={onClose}
           onContinue={onUseFree}
           welcome={
-            <div className="mt-4 grid gap-3">
+            <div className="mt-4 grid animate-motion-field gap-3 motion-reduce:animate-none">
               <p className="m-0 text-sm font-semibold text-primary">Plano ativado! Agora você já pode publicar seu site.</p>
-              <button type="button" disabled={publishing} className={`${buttonClasses.primary.lg} w-full`} onClick={onPublish}>
-                <Globe size={18} aria-hidden="true" />{publishing ? "Publicando…" : "Publicar site da paróquia"}
+              <button type="button" disabled={publishing} className={`${buttonClasses.primary.lg} relative w-full overflow-hidden`} onClick={onPublish}>
+                {!publishing ? (
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden" />
+                ) : null}
+                <Globe size={18} aria-hidden="true" className="relative z-10" />
+                <span className="relative z-10">{publishing ? "Publicando…" : "Publicar site da paróquia"}</span>
               </button>
             </div>
           }
