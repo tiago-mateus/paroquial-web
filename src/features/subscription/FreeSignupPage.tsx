@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Church, CircleAlert, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Church, CircleAlert, Copy, Eye, EyeOff, Link2, ListChecks, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
@@ -162,6 +162,7 @@ export function FreeSignupPage() {
   const [parishSubmitted, setParishSubmitted] = useState(false);
   const [parishTouched, setParishTouched] = useState<Record<string, boolean>>({});
   const [welcomeMailState, setWelcomeMailState] = useState<"idle" | "sending" | "accepted" | "failed" | "rate_limited">("idle");
+  const [copiedSlug, setCopiedSlug] = useState(false);
   const [name, setName] = useState("");
   const [parishState, setParishState] = useState("");
   const [city, setCity] = useState("");
@@ -452,81 +453,109 @@ export function FreeSignupPage() {
     setAccountTouched((previous) => (previous[fieldName] ? previous : { ...previous, [fieldName]: true }));
   }
 
-  const welcomeActions = createdParish ? [
-    {
-      title: "Cadastrar a Matriz",
-      description: "Endereço e localização no mapa",
-      to: `/${createdParish.slug}/admin/paroquia/igrejas?action=new&inicio=matriz`,
-      icon: Church,
-      featured: true,
-    },
+  const secondaryWelcomeActions = createdParish ? [
     {
       title: "Criar os links da Bio",
       description: "WhatsApp, Instagram e canais oficiais",
       to: `/${createdParish.slug}/admin/site/canais?action=new&inicio=canal`,
       icon: Link2,
-      featured: false,
     },
     {
       title: "Adicionar horários de missas",
       description: "Celebrações semanais e confissões",
       to: `/${createdParish.slug}/admin/calendario?action=new&inicio=agenda`,
       icon: CalendarDays,
-      featured: false,
     },
     {
       title: "Seguir o passo a passo guiado",
       description: "Configure tudo na ordem em poucos minutos",
       to: `/${createdParish.slug}/admin?inicio=onboarding`,
       icon: ListChecks,
-      featured: false,
     },
   ] : [];
 
-  const welcome = createdParish && (
-    <div className="mt-1 grid gap-6">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-selection text-primary">
-          <Check size={20} strokeWidth={2.5} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="m-0 break-words font-display text-2xl leading-tight tracking-tight text-ink">
-            {createdParish.name}
-          </h2>
-          <p className="mb-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-            <span className="inline-flex items-center gap-1 font-semibold text-primary">
-              <LockKeyhole size={12} aria-hidden="true" /> Site privado
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="wrap-anywhere font-medium text-ink">paroquial.app/{createdParish.slug}</span>
-          </p>
-        </div>
-      </div>
+  function copyParishAddress() {
+    if (!createdParish || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(`https://paroquial.app/${createdParish.slug}`).then(() => {
+      setCopiedSlug(true);
+      window.setTimeout(() => setCopiedSlug(false), 2000);
+    }).catch(() => undefined);
+  }
 
-      <section aria-labelledby="welcome-start-heading" className="grid gap-1">
-        <h3 id="welcome-start-heading" className="m-0 pb-2 font-display text-xl font-medium tracking-tight text-ink">
+  const welcome = createdParish && (
+    <div className="mt-1 grid gap-7">
+      <header className="grid gap-4">
+        <div className="flex items-center gap-2.5 text-sm font-semibold text-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-selection text-primary">
+            <Check size={15} strokeWidth={2.75} aria-hidden="true" />
+          </span>
+          <span>Site criado com sucesso</span>
+        </div>
+
+        <h2 className="m-0 break-words font-display text-[1.85rem] font-medium leading-[1.12] tracking-tight text-ink sm:text-[2.1rem]">
+          {createdParish.name}
+        </h2>
+
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-selection/55 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
+              <LockKeyhole size={11} aria-hidden="true" /> Site privado
+            </p>
+            <p className="m-0 mt-0.5 truncate text-sm font-bold text-ink">
+              paroquial.app/{createdParish.slug}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyParishAddress}
+            aria-label="Copiar endereço do site"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+          >
+            {copiedSlug ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            <span>{copiedSlug ? "Copiado" : "Copiar"}</span>
+          </button>
+        </div>
+      </header>
+
+      <section aria-labelledby="welcome-start-heading" className="grid gap-3">
+        <h3 id="welcome-start-heading" className="m-0 font-display text-lg font-medium tracking-tight text-ink sm:text-xl">
           Quer começar por onde?
         </h3>
-        <ul className="m-0 list-none divide-y divide-line border-y border-line p-0">
-          {welcomeActions.map(({ title, description, to, icon: Icon, featured }) => (
+
+        <Link
+          to={`/${createdParish.slug}/admin/paroquia/igrejas?action=new&inicio=matriz`}
+          className="group flex items-center gap-4 rounded-xl bg-primary px-4 py-4 text-left text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white">
+            <Church size={22} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <strong className="block text-[15px] font-bold leading-5 text-white">Cadastrar a Matriz</strong>
+            <span className="mt-0.5 block text-xs leading-4 text-white/85">Endereço e localização no mapa para os fiéis</span>
+          </span>
+          <ArrowRight
+            size={18}
+            aria-hidden="true"
+            className="shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+          />
+        </Link>
+
+        <ul className="m-0 list-none divide-y divide-line border-b border-line p-0">
+          {secondaryWelcomeActions.map(({ title, description, to, icon: Icon }) => (
             <li key={to}>
               <Link
                 to={to}
-                className="group -mx-2 flex min-h-16 items-center gap-3.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-selection/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus motion-reduce:transition-none sm:-mx-3 sm:px-3"
+                className="group -mx-2 flex min-h-15 items-center gap-3.5 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-selection/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus motion-reduce:transition-none"
               >
-                <span
-                  className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
-                    featured ? "bg-primary text-white" : "bg-selection text-primary"
-                  }`}
-                >
-                  <Icon size={20} aria-hidden="true" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-selection/80 text-primary">
+                  <Icon size={18} aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <strong className="block text-sm font-bold leading-5 text-ink">{title}</strong>
                   <span className="block text-xs leading-4 text-muted">{description}</span>
                 </span>
                 <ChevronRight
-                  size={18}
+                  size={17}
                   aria-hidden="true"
                   className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
                 />
@@ -536,10 +565,10 @@ export function FreeSignupPage() {
         </ul>
       </section>
 
-      <div className="grid gap-1">
+      <footer className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
-            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus"
+            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-selection/55 focus-visible:outline-2 focus-visible:outline-focus"
             to={`/${createdParish.slug}/admin`}
           >
             Ir para o painel
@@ -549,7 +578,7 @@ export function FreeSignupPage() {
               type="button"
               disabled={welcomeMailState === "sending"}
               onClick={() => void requestWelcomeCode()}
-              className="inline-flex min-h-11 items-center rounded-xl px-2 text-xs font-semibold text-muted transition-colors hover:bg-selection/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
+              className="inline-flex min-h-11 items-center rounded-xl px-2 text-xs font-semibold text-muted transition-colors hover:bg-selection/55 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
             >
               {welcomeMailState === "sending"
                 ? "Solicitando código…"
@@ -566,7 +595,7 @@ export function FreeSignupPage() {
           ) : null}
         </div>
 
-        <details className="group border-t border-line pt-1">
+        <details className="group border-t border-line pt-1 lg:hidden">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2 text-sm font-semibold text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
             Ver prévia do site privado
             <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -576,7 +605,7 @@ export function FreeSignupPage() {
             <div className="p-3"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
           </div>
         </details>
-      </div>
+      </footer>
     </div>
   );
 
