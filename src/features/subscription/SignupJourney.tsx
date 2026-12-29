@@ -73,14 +73,14 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
   const price = plan && commercialPrice(plan, cycle);
   const planSummary = plan && price && (
     <>
-      <div className={inlinePlan ? "mb-5 rounded-xl bg-selection/70 px-3.5" : "mb-4 border-b border-line"}>
+      <div className={inlinePlan ? "mb-4 rounded-xl bg-selection/70 px-3.5" : "mb-4 border-b border-line"}>
         <div className="flex items-center justify-between gap-2 py-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <Church size={20} aria-hidden="true" className="shrink-0 text-primary" />
             <div key={`${plan.id}:${cycle}`} className="flex animate-fade-in flex-wrap items-baseline gap-x-2 text-sm leading-5 motion-reduce:animate-none">
-              <strong className="font-bold text-primary">{plan.name}</strong>
+              <strong className="font-bold text-primary">{plan.id === "free" ? plan.name : `${plan.name} ${cycle === "annual" ? "anual" : "mensal"}`}</strong>
               <span className="text-xs font-medium tabular-nums text-muted">
-                {plan.id === "free" ? "Sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? `${price.annualTotal}/ano` : "cobrança mensal"}`}
+                {plan.id === "free" ? "Sem cartão de crédito" : cycle === "annual" ? `${price.annualTotal}/ano · equivale a ${price.equivalent}/mês` : `${price.equivalent}/mês · cobrança mensal`}
               </span>
             </div>
           </div>
@@ -160,7 +160,7 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
         </div>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="mx-auto flex w-full max-w-[33rem] items-center justify-between gap-2 px-5 py-2 sm:px-8 lg:max-w-none lg:justify-end lg:px-10 lg:pt-4">
+        <header className="mx-auto flex w-full max-w-[33rem] items-center justify-between gap-2 px-5 py-1 sm:px-8 lg:max-w-none lg:justify-end lg:px-10 lg:pt-4">
           <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-xl font-extrabold tracking-tight text-ink lg:hidden">
             <Church className="text-primary" size={22} aria-hidden="true" />paroquial.
           </Link>
@@ -171,7 +171,7 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
             </Link>
           </div>}
         </header>
-        <main className="mx-auto my-auto w-full min-w-0 max-w-[33rem] px-5 pt-3 pb-8 sm:px-8 lg:pb-12">
+        <main className="mx-auto w-full min-w-0 max-w-[33rem] px-5 pt-2 pb-6 sm:px-8 lg:my-auto lg:pb-12">
           {topBar}
           {!inlinePlan ? planSummary : null}
           {typeof children === "function" ? children(inlinePlan ? planSummary : null) : children}

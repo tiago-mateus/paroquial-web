@@ -127,13 +127,27 @@ describe("Jornada de contratação", () => {
     current = { ...session, adminTenants: [] };
     show();
     const parishName = await screen.findByLabelText("Nome da paróquia");
-    expect(screen.queryByText("Endereço público")).not.toBeInTheDocument();
+    // Campos, prévia do endereço e CTA visíveis desde o início, sem barrinhas.
+    expect(screen.getByLabelText("Estado (UF)")).toBeVisible();
+    expect(screen.getByLabelText("Cidade")).toBeVisible();
+    expect(screen.getByText("Endereço público")).toBeVisible();
+    expect(screen.getByText("sua-paroquia")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Criar paróquia e começar" })).toBeVisible();
+    expect(screen.queryByText("Comece pelo nome")).not.toBeInTheDocument();
     expect(screen.getByText("Etapa 2 de 2")).toBeVisible();
     fireEvent.change(parishName, { target: { value: "Matriz de Exemplo" } });
     expect(screen.getByText("matriz-de-exemplo")).toBeVisible();
     expect(screen.getByText("Endereço público")).toBeVisible();
     expect(screen.getByLabelText("Prévia da paróquia")).toHaveTextContent("Matriz de Exemplo");
     expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("mostra a periodicidade real do plano anual antes do equivalente mensal", async () => {
+    current = { ...session, adminTenants: [] };
+    show(<FreeSignupPage />, "/assinar/gratuito?plano=premium&ciclo=annual");
+    expect(await screen.findByText("Essencial anual")).toBeVisible();
+    expect(screen.getByText(/R\$\s*299,00\/ano · equivale a R\$\s*24,92\/mês/)).toBeVisible();
+    expect(screen.getByText(/Nenhuma cobrança nesta etapa/)).toBeVisible();
   });
 
   it("abre a rota pública do slug salvo e devolve o foco ao fechar a prévia", async () => {
