@@ -54,7 +54,7 @@ export function MotionReveal({
         className,
       )}
     >
-      <div className={classNames("min-h-0", open && allowOverflow && settled ? "overflow-visible" : "overflow-hidden")}>
+      <div className={classNames("min-h-0 min-w-0", open && allowOverflow && settled ? "overflow-visible" : "overflow-hidden")}>
         {children}
       </div>
     </div>

@@ -1,5 +1,7 @@
 import { AlertCircle, Check, Church, HousePlus, UsersRound, ChevronDown, MapPin } from "lucide-react";
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useParams } from "react-router-dom";
+import { usePublicTenant } from "../../shared/hooks/usePublicTenant";
 import type { PublicChurch, UpsertChurchRequest } from "../../shared/api/churches";
 import { normalizeChurchSearch } from "../churches/churches.utils";
 import { AdminChoiceGroup } from "./AdminChoiceGroup";
@@ -27,6 +29,9 @@ const types = [
 ];
 
 export function ChurchRegistrationForm({ step, form, setForm, center, centerZoom, searchNear, churches, nameRef, onLocationChange, onOpenExisting }: Props) {
+  const { tenantSlug = "" } = useParams();
+  const parish = usePublicTenant(tenantSlug);
+  const initialSearch = [form.nome.trim(), parish.data?.cidade, parish.data?.estado].filter(Boolean).join(", ");
   const locationRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (step === "details") nameRef.current?.focus();
@@ -34,7 +39,7 @@ export function ChurchRegistrationForm({ step, form, setForm, center, centerZoom
   }, [nameRef, step]);
   const normalizedName = normalizeChurchSearch(form.nome);
   const matches = normalizedName ? churches.filter(church => normalizeChurchSearch(church.nome) === normalizedName) : [];
-  return <div className="grid gap-5 md:gap-6">
+  return <div className="grid grid-cols-1 gap-5 md:gap-6">
     <ol aria-label="Etapas do cadastro" className="m-0 flex list-none items-center gap-2 p-0 sm:gap-4">
       {[{ id: "details", label: "Identificação" }, { id: "location", label: "Localização" }].map(({ id, label }, index) => {
         const complete = id === "details" && step === "location";
@@ -68,9 +73,9 @@ export function ChurchRegistrationForm({ step, form, setForm, center, centerZoom
       />
       <p className="m-0 text-sm text-muted">Foto e telefone são opcionais e podem ser adicionados depois.</p>
     </div> : null}
-    <div ref={locationRef} hidden={step !== "location"} className="church-registration-step">
+    <div ref={locationRef} hidden={step !== "location"} className="church-registration-step min-w-0">
       <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-canvas px-3 py-2"><div className="min-w-0"><p className="m-0 break-words text-sm font-semibold">{form.nome}</p><p className="m-0 mt-0.5 text-xs text-muted">{types.find(type => type.value === form.tipo)?.label}</p></div></div>
-      <ChurchLocationPicker registration placeLabel={churchTypeLabel(form.tipo)} active={step === "location"} location={{ latitude: form.latitude, longitude: form.longitude }} center={center} centerZoom={centerZoom} searchNear={searchNear} address={form.endereco} onLocationChange={onLocationChange} onAddressChange={endereco => setForm(current => ({ ...current, endereco }))} />
+      <ChurchLocationPicker registration initialSearch={initialSearch} placeLabel={churchTypeLabel(form.tipo)} active={step === "location"} location={{ latitude: form.latitude, longitude: form.longitude }} center={center} centerZoom={centerZoom} searchNear={searchNear} address={form.endereco} onLocationChange={onLocationChange} onAddressChange={endereco => setForm(current => ({ ...current, endereco }))} />
       <details className="group mt-4 border-t border-line pt-2 text-sm text-muted"><summary className="flex min-h-11 cursor-pointer items-center gap-2 py-3 font-medium"><MapPin size={15} aria-hidden="true" /><span className="min-w-0 flex-1">Informar coordenadas manualmente</span><ChevronDown size={16} aria-hidden="true" className="shrink-0 group-open:rotate-180" /></summary><div className="grid gap-3 pb-2 sm:grid-cols-2">{(["latitude", "longitude"] as const).map(key => <label key={key} className={labelClassName}>{key === "latitude" ? "Latitude" : "Longitude"}<input type="number" min={key === "latitude" ? -90 : -180} max={key === "latitude" ? 90 : 180} step="any" value={form[key] === 0 ? "" : form[key]} onChange={event => setForm(current => ({ ...current, [key]: Number(event.target.value) }))} className={fieldClassName} /></label>)}</div></details>
     </div>
   </div>;

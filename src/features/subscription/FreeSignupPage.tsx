@@ -1213,7 +1213,7 @@ export function FreeSignupPage() {
               </div>
 
               <MotionReveal open={showParishState} allowOverflow>
-                <div className={`grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 pt-1 ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                <div className={`grid min-w-0 grid-cols-1 gap-x-3 pt-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
                   <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
                     <SelectField
                       id="free-state"

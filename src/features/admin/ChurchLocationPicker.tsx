@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type K
 import { createPortal } from "react-dom";
 import { reversePlace, searchPlaces, type GeocodedPlace } from "../../shared/api/geocoding";
 import { formatCep, lookupCep } from "../../shared/api/cep";
+import { fieldClasses } from "../../shared/styles/controls";
 import { classNames } from "../../shared/lib/classNames";
 import { fieldClassName, labelClassName } from "./AdminFormStyles";
 import { pinHeight, pinHtml, pinSize } from "./churchLocationPin";
@@ -132,8 +133,8 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
     }, 700);
   }
 
-  function selectSearchResult(place: GeocodedPlace) {
-    setMapDraft({ point: place, address: place.address });
+  function selectSearchResult(place: ChurchLocation, address?: string) {
+    setMapDraft({ point: place, address });
     setExpanded(true);
   }
 
@@ -167,10 +168,10 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
   if (!active) return null;
 
   return (
-    <section aria-labelledby="church-location-title" className={classNames("sm:col-span-2", registration && "flex flex-col", registration && hasLocation && "md:grid md:grid-cols-2 md:items-start md:gap-x-5")}>
+    <section aria-labelledby="church-location-title" className={classNames("min-w-0 sm:col-span-2", registration && "flex flex-col", registration && hasLocation && "md:grid md:grid-cols-2 md:items-start md:gap-x-5")}>
       <h3 id="church-location-title" className="order-first col-span-full m-0 flex items-center gap-2 text-base font-semibold text-ink"><MapPin size={18} className="text-primary" aria-hidden="true" />{registration && hasLocation ? "Revise a localização" : `Onde fica a ${placeLabel}?`}</h3>
       {!hasLocation && !registration ? <p role="status" className="mb-3 mt-1 text-sm text-muted">Nenhum local selecionado. Busque um endereço ou marque a localização no mapa.</p> : null}
-      {!expanded ? <div className={classNames("mt-3", registration && hasLocation && "order-2 md:col-start-2 md:row-span-3 md:row-start-2 md:mt-0")}>
+      {!expanded ? <div className={classNames("mt-3 min-w-0", registration && hasLocation && "order-2 md:col-start-2 md:row-span-3 md:row-start-2 md:mt-0")}>
         {!registration || !hasLocation ? (
           <>
             <div className="mb-3">
@@ -198,6 +199,19 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
               ) : null}
             </div>
             <LocationSearch search={search} onSelect={selectSearchResult} />
+            {!search.tooShort && !search.point ? (
+              <div className="mt-3 border-t border-line pt-2 text-sm">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search.query.trim())}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4"
+                >
+                  <MapPin size={16} aria-hidden="true" />Procurar no Google Maps
+                </a>
+                <p className="m-0 text-xs leading-5 text-muted">Toque e segure o local no mapa. Copie as coordenadas e cole no campo de busca acima.</p>
+              </div>
+            ) : null}
           </>
         ) : null}
         {hasLocation ? (
@@ -257,7 +271,8 @@ export function ChurchLocationPicker({ location, center, centerZoom, searchNear,
 }
 
 function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
-  const [query, setQuery] = useState(initialQuery);
+  const [editedQuery, setQuery] = useState<string>();
+  const query = editedQuery ?? initialQuery;
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const abortRef = useRef<AbortController | null>(null);
@@ -284,11 +299,6 @@ function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
     }
   }
 
-  async function run() {
-    if (tooShort || status === "loading") return;
-    await runQuery(query);
-  }
-
   function change(value: string) {
     abortRef.current?.abort();
     setQuery(value);
@@ -296,21 +306,39 @@ function useLocationSearch(near?: ChurchLocation, initialQuery = "") {
     setStatus("idle");
   }
 
-  return { query, status, results, tooShort, run, runQuery, change };
+  const coordinates = /^([+-]?\d+(?:\.\d+)?)\s*[,;]\s*([+-]?\d+(?:\.\d+)?)$/.exec(query.trim());
+  const point = coordinates && { latitude: Number(coordinates[1]), longitude: Number(coordinates[2]) };
+  return { query, status, results, tooShort, runQuery, change, point };
 }
 
 type LocationSearchState = ReturnType<typeof useLocationSearch>;
 
-function LocationSearch({ search, onSelect, compact = false }: { search: LocationSearchState; onSelect: (place: GeocodedPlace) => void; compact?: boolean }) {
+function LocationSearch({ search, onSelect, compact = false }: {
+  search: LocationSearchState;
+  onSelect: (point: ChurchLocation, address?: string) => void;
+  compact?: boolean;
+}) {
   const id = useId();
   const inputId = `${id}-search`;
   const hintId = `${id}-hint`;
   const resultsRef = useRef<HTMLDivElement>(null);
-  const { query, status, results, tooShort, run, change } = search;
+  const { query, status, results, tooShort, runQuery, change, point } = search;
+  const invalidPoint = Boolean(point && !validLocation(point));
+  const actionLabel = point ? "Ver no mapa" : "Buscar";
+
+  function run() {
+    if (tooShort || invalidPoint || status === "loading") return;
+    if (point) {
+      change(query);
+      onSelect(point);
+    } else {
+      void runQuery(query);
+    }
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // O campo está dentro do formulário da igreja: Enter busca em vez de salvar.
-    if (event.key === "Enter") { event.preventDefault(); void run(); }
+    if (event.key === "Enter") { event.preventDefault(); run(); }
     if (event.key === "ArrowDown" && results.length) {
       event.preventDefault();
       resultsRef.current?.querySelector("button")?.focus();
@@ -319,29 +347,39 @@ function LocationSearch({ search, onSelect, compact = false }: { search: Locatio
   }
 
   return (
-    <div className={compact ? "relative" : undefined}>
-      <label htmlFor={inputId} className="sr-only">Buscar localização</label>
-      <div className="flex gap-1.5">
-        <div className="relative min-w-0 flex-1">
-          <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input
-            id={inputId}
-            type="search"
-            value={query}
-            onChange={event => change(event.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Igreja ou endereço, cidade"
-            autoComplete="off"
-            enterKeyHint="search"
-            aria-describedby={hintId}
-            className={`${fieldClassName} mt-0 pl-10`}
-          />
-        </div>
-        <button type="button" aria-label="Buscar endereço" onClick={() => void run()} disabled={tooShort || status === "loading"} className={classNames("inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:bg-line disabled:text-muted", compact ? "w-12 border border-line bg-surface text-primary hover:bg-selection" : "w-12 bg-primary text-white hover:bg-primary-hover sm:w-auto")}>
-          {status === "loading" ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}<span className={compact ? "sr-only" : "hidden sm:inline"}>Buscar</span>
+    <div className={compact ? "relative min-w-0" : "min-w-0"}>
+      <label htmlFor={inputId} className={compact ? "sr-only" : "mb-2 block text-sm font-semibold text-ink"}>Buscar localização</label>
+      <div className={classNames("flex items-stretch gap-2", !compact && "flex-col sm:flex-row")}>
+        <input
+          id={inputId}
+          type="search"
+          value={query}
+          onChange={event => change(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="Nome, endereço ou coordenadas"
+          autoComplete="off"
+          enterKeyHint="search"
+          aria-describedby={hintId}
+          aria-invalid={invalidPoint || undefined}
+          className={`${fieldClasses.lg} h-12 flex-auto`}
+        />
+        <button
+          type="button"
+          aria-label={point ? actionLabel : "Buscar endereço"}
+          onClick={run}
+          disabled={tooShort || invalidPoint || status === "loading"}
+          className={classNames(
+            "inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:bg-line disabled:text-muted",
+            compact ? "w-12 border border-line bg-surface text-primary hover:bg-selection" : "w-full bg-primary text-white hover:bg-primary-hover sm:w-auto",
+          )}
+        >
+          {status === "loading" ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : point ? <MapPin size={17} aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
+          <span className={compact ? "sr-only" : undefined}>{actionLabel}</span>
         </button>
       </div>
-      <p id={hintId} className={compact ? "sr-only" : "m-0 mt-1.5 text-xs text-muted"}>Inclua a cidade na busca. Dados do OpenStreetMap.</p>
+      <p id={hintId} className={classNames("m-0 mt-1.5 text-xs leading-5", compact && !invalidPoint && "sr-only", invalidPoint ? "text-danger" : "text-muted")}>
+        {invalidPoint ? "Coordenadas inválidas. Confira o ponto e copie a latitude e a longitude novamente." : point ? "Confira o pino antes de confirmar." : "Inclua a cidade na busca. Dados do OpenStreetMap."}
+      </p>
 
       {/* No mapa ampliado os resultados flutuam sobre o mapa em vez de empurrá-lo. */}
       <div ref={resultsRef} aria-live="polite" className={compact ? "absolute inset-x-0 top-full z-[1100] max-h-[50dvh] overflow-y-auto rounded-xl border border-line bg-surface empty:hidden" : undefined}>
@@ -354,7 +392,7 @@ function LocationSearch({ search, onSelect, compact = false }: { search: Locatio
               <li key={place.id}>
                 <button
                   type="button"
-                  onClick={() => { change(query); onSelect(place); }}
+                  onClick={() => { change(query); onSelect(place, place.address); }}
                   onKeyDown={event => {
                     const buttons = Array.from(resultsRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
                     const current = buttons.indexOf(event.currentTarget);
@@ -478,13 +516,14 @@ function ExpandedLocationPicker({ location, center, centerZoom, initialDraft, pl
     setFocus((current) => ({ key: current.key + 1, location: next }));
   }
 
-  function selectPlace(place: GeocodedPlace) {
+  function selectPlace(place: ChurchLocation, address?: string) {
     const next = { latitude: place.latitude, longitude: place.longitude };
     setAccuracy(undefined);
     window.clearTimeout(reverseTimer.current);
     reverseAbort.current?.abort();
-    setPointAddress({ status: "ready", address: place.address });
     moveTo(next);
+    if (address) setPointAddress({ status: "ready", address });
+    else lookUpAddress(next);
   }
 
   function locateMe() {

@@ -30,6 +30,26 @@ function renderPage() {
 }
 
 describe("cadastro de igrejas pelo mapa", () => {
+  it("usa o nome na busca e só aplica as coordenadas depois de confirmar o pino", async () => {
+    renderPage();
+    openLocation();
+    const search = screen.getByRole("searchbox", { name: "Buscar localização" });
+    expect(search).toHaveDisplayValue(/^Capela do bairro/);
+    const maps = screen.getByRole<HTMLAnchorElement>("link", { name: "Procurar no Google Maps" });
+    expect(new URL(maps.href).searchParams.get("query")).toBe(search.getAttribute("value"));
+    fireEvent.change(search, { target: { value: "-91, -47" } });
+    expect(screen.getByRole("button", { name: "Ver no mapa" })).toBeDisabled();
+    fireEvent.change(search, { target: { value: "-22.9056, -47.0608" } });
+    expect(screen.queryByRole("link", { name: "Procurar no Google Maps" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver no mapa" }));
+    expect(screen.getByLabelText("Latitude")).toHaveValue(null);
+    const map = await screen.findByRole("dialog", { name: /Marcar local/ });
+    expect(within(map).getByText("-22.905600, -47.060800")).toBeInTheDocument();
+    fireEvent.click(within(map).getByRole("button", { name: "Confirmar local" }));
+    expect(screen.getByLabelText("Latitude")).toHaveValue(-22.9056);
+    expect(screen.getByLabelText("Longitude")).toHaveValue(-47.0608);
+  });
+
   it("começa pelo nome e tipo sem pedir foto ou telefone", () => {
     renderPage(); openCreate();
     expect(screen.getByLabelText("Nome")).toHaveFocus();
