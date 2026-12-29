@@ -452,6 +452,16 @@ export function FreeSignupPage() {
     setParishTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
   }
 
+  const parishNameReady = name.trim().length >= 3;
+  const parishStateReady = Boolean(parishState);
+  const parishCityReady = parishStateReady && city.trim().length >= 2;
+  const showParishState = parishNameReady || parishStateReady || Boolean(city) || parishSubmitted || Boolean(error);
+  const showParishCity = parishStateReady || Boolean(city) || citiesQuery.isError || cityManualMode || parishSubmitted || Boolean(error);
+  const showParishAddress = parishNameReady || slugEdited || slugEditing || slugUnavailable;
+  const showParishSubmit = showParishCity || parishSubmitted || Boolean(error);
+  const parishFormReady = parishNameReady && parishCityReady && !slugUnavailable && !parishFieldErrors.slug;
+  const parishProgressCount = (parishNameReady ? 1 : 0) + (parishStateReady ? 1 : 0) + (parishCityReady ? 1 : 0);
+
   async function requestWelcomeCode() {
     if (welcomeMailState === "sending" || welcomeMailState === "accepted") return;
     setWelcomeMailState("sending");
@@ -679,16 +689,39 @@ export function FreeSignupPage() {
 
   const topBar = activeStep < steps.length && (
     <ol aria-label="Etapas do cadastro" className="m-0 mb-5 flex list-none items-center gap-3 p-0 text-sm font-bold sm:mb-6">
-      {steps.map((label, index) => (
-        <li key={label} aria-current={index === activeStep ? "step" : undefined}
-          className={`flex items-center gap-2 last:grow last:before:mr-1 last:before:h-px last:before:grow last:before:bg-line ${index <= activeStep ? "text-primary" : "text-muted"}`}>
-          <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${index <= activeStep ? "bg-primary text-white" : "border border-control-border"}`}>
-            {index < activeStep ? <Check size={16} /> : index + 1}
-          </span>
-          {label}
-          <span className="sr-only"> {index < activeStep ? " (concluída)" : `Etapa ${index + 1} de ${steps.length}`}</span>
-        </li>
-      ))}
+      {steps.map((label, index) => {
+        const isDone = index < activeStep;
+        const isCurrent = index === activeStep;
+        return (
+          <li
+            key={label}
+            aria-current={isCurrent ? "step" : undefined}
+            className={`flex items-center gap-2 ${index === 1 ? "min-w-0 grow" : "shrink-0"} ${isDone || isCurrent ? "text-primary" : "text-muted"}`}
+          >
+            {index === 1 ? (
+              <span aria-hidden="true" className="relative mr-1 h-0.5 min-w-6 grow overflow-hidden rounded-full bg-line">
+                {activeStep >= 1 ? (
+                  <span className="absolute inset-0 origin-left rounded-full bg-primary animate-motion-connector motion-reduce:animate-none" />
+                ) : null}
+              </span>
+            ) : null}
+            <span
+              aria-hidden="true"
+              className={`grid size-7 shrink-0 place-items-center rounded-full text-xs transition-colors duration-300 motion-reduce:transition-none ${
+                isDone
+                  ? "bg-primary text-white animate-check-pop motion-reduce:animate-none"
+                  : isCurrent
+                    ? "bg-primary text-white animate-motion-halo motion-reduce:animate-none"
+                    : "border border-control-border"
+              }`}
+            >
+              {isDone ? <Check size={16} strokeWidth={2.5} /> : index + 1}
+            </span>
+            <span className="truncate">{label}</span>
+            <span className="sr-only"> {isDone ? " (concluída)" : `Etapa ${index + 1} de ${steps.length}`}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 
@@ -706,10 +739,18 @@ export function FreeSignupPage() {
       inlinePlan={activeStep < 2 && !createdParish && session.isSuccess && Boolean(catalog.data) && (activeStep === 1 || (!account && Boolean(terms)))}
     >
       {(planSummary) => <>
-      <div key={activeStep} className="animate-signup-step">
-      {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && <h1 ref={heading} tabIndex={-1} className="m-0 break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem]">
-        {headings[activeStep]}
-      </h1>}
+      <div key={activeStep} className="animate-signup-step motion-reduce:animate-none">
+      {(activeStep !== 2 || session.isPending || session.isError || catalog.isPending || !catalog.data) && (
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className={`m-0 break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem] ${
+            activeStep === 1 ? "animate-motion-title motion-reduce:animate-none" : ""
+          }`}
+        >
+          {headings[activeStep]}
+        </h1>
+      )}
 
       {session.isPending || ((!account || requestedPlan) && catalog.isPending) ? (
         <p role="status" className="mt-3 text-muted">
@@ -987,10 +1028,12 @@ export function FreeSignupPage() {
         </>
       ) : (
         <>
-          <p className="mb-4 mt-1.5 text-sm leading-5 text-muted">
+          <p className="mb-4 mt-1.5 text-sm leading-5 text-muted animate-motion-field [animation-delay:70ms] motion-reduce:animate-none">
             Informe o nome e a localização para gerar o endereço do site.
           </p>
-          {planSummary}
+          <div className="animate-motion-field [animation-delay:120ms] motion-reduce:animate-none">
+            {planSummary}
+          </div>
           <form
             key="parish"
             noValidate
@@ -1043,196 +1086,293 @@ export function FreeSignupPage() {
             }}
           >
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-              <FormField id="free-parish" label="Nome da paróquia" error={showParishError("name") || undefined}>
-                <input
-                  id="free-parish"
-                  name="name"
-                  autoComplete="organization"
-                  placeholder="Ex.: Paróquia Santo Antônio…"
-                  className={fieldClass}
-                  required
-                  minLength={3}
-                  maxLength={120}
-                  value={name}
-                  aria-invalid={Boolean(showParishError("name")) || undefined}
-                  aria-describedby={showParishError("name") ? "free-parish-error" : undefined}
-                  onBlur={() => touchParishField("name")}
-                  onChange={(event) => {
-                    if (error) setError("");
-                    setName(event.target.value);
-                    if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
-                  }}
-                />
-              </FormField>
-
-              <div className="grid gap-x-3 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
-                  <SelectField
-                    id="free-state"
-                    name="state"
-                    value={parishState}
-                    onChange={(nextUf) => {
-                      setParishState(nextUf);
-                      setCity("");
-                      touchParishField("state");
-                      if (error) setError("");
-                    }}
-                    invalid={Boolean(showParishError("state"))}
-                    ariaDescribedBy={showParishError("state") ? "free-state-error" : undefined}
-                    options={stateOptions}
-                    placeholder="Selecione…"
-                    searchPlaceholder="Buscar estado…"
-                    searchable
+              <div className="animate-motion-field [animation-delay:180ms] motion-reduce:animate-none">
+                <FormField id="free-parish" label="Nome da paróquia" error={showParishError("name") || undefined}>
+                  <input
+                    id="free-parish"
+                    name="name"
+                    autoFocus
+                    autoComplete="organization"
+                    placeholder="Ex.: Paróquia Santo Antônio…"
+                    className={`${fieldClass} transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
                     required
-                    disabled={busy}
+                    minLength={3}
+                    maxLength={120}
+                    value={name}
+                    aria-invalid={Boolean(showParishError("name")) || undefined}
+                    aria-describedby={showParishError("name") ? "free-parish-error" : "free-parish-progress"}
+                    onBlur={() => touchParishField("name")}
+                    onChange={(event) => {
+                      if (error) setError("");
+                      setName(event.target.value);
+                      if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
+                    }}
                   />
                 </FormField>
 
-                <FormField
-                  id="free-city"
-                  label="Cidade"
-                  error={showParishError("city") || undefined}
-                  hint={
-                    citiesQuery.isError || cityManualMode
-                      ? "Digite o nome da cidade ou volte para a lista."
-                      : undefined
-                  }
-                >
-                  {citiesQuery.isError || cityManualMode ? (
-                    <div className="grid gap-1.5">
-                      <input
-                        id="free-city"
-                        name="city"
-                        type="text"
-                        autoComplete="address-level2"
-                        placeholder="Ex.: Itaitinga…"
-                        className={fieldClass}
-                        required
-                        minLength={2}
-                        maxLength={100}
-                        value={city}
-                        aria-invalid={Boolean(showParishError("city")) || undefined}
-                        aria-describedby={showParishError("city") ? "free-city-error" : undefined}
-                        onBlur={() => touchParishField("city")}
-                        onChange={(event) => {
-                          setCity(event.target.value);
-                          if (error) setError("");
-                        }}
-                      />
-                      {citiesQuery.isError || (cityManualMode && (citiesQuery.data?.length ?? 0) > 0) ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCityManualMode(false);
-                            if (citiesQuery.isError) void citiesQuery.refetch();
-                          }}
-                          className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-                        >
-                          {citiesQuery.isError ? "Tentar carregar lista novamente" : "Escolher da lista de cidades"}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <SelectField
-                      id="free-city"
-                      name="city"
-                      value={city}
-                      onChange={(nextCity) => {
-                        setCity(nextCity);
-                        touchParishField("city");
-                        if (error) setError("");
-                      }}
-                      invalid={Boolean(showParishError("city"))}
-                      ariaDescribedBy={showParishError("city") ? "free-city-error" : undefined}
-                      options={cityOptions}
-                      placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
-                      searchPlaceholder="Buscar cidade…"
-                      emptyMessage="Nenhuma cidade encontrada."
-                      searchable
-                      loading={citiesQuery.isLoading}
-                      disabled={busy || !parishState || citiesQuery.isLoading}
-                      required
-                    />
-                  )}
-                </FormField>
+                <div id="free-parish-progress" aria-live="polite" className="mb-3 -mt-2 flex items-center justify-between gap-3 px-0.5">
+                  <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
+                    {[1, 2, 3].map((step) => (
+                      <span
+                        key={step}
+                        className="relative h-1 flex-1 overflow-hidden rounded-full bg-line"
+                      >
+                        <span
+                          className={`block h-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                            parishProgressCount >= step ? "scale-x-100 bg-primary" : "scale-x-0 bg-primary"
+                          }`}
+                        />
+                      </span>
+                    ))}
+                  </div>
+                  <span
+                    key={parishFormReady ? "ready" : parishProgressCount}
+                    className={`shrink-0 text-[11px] font-semibold animate-fade-in motion-reduce:animate-none ${
+                      parishFormReady ? "text-primary" : "text-muted"
+                    }`}
+                  >
+                    {parishFormReady
+                      ? "Tudo pronto!"
+                      : parishProgressCount === 0
+                        ? "Comece pelo nome"
+                        : parishProgressCount === 1
+                          ? "Agora o estado"
+                          : "Escolha a cidade"}
+                  </span>
+                </div>
               </div>
 
-              {(name.trim() || slugEdited || slugEditing || slugUnavailable) ? <FormField
-                id="free-slug"
-                error={slugEditing ? showParishError("slug") || undefined : undefined}
-                label="Endereço público"
-                hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
+              <div
+                inert={!showParishState || undefined}
+                aria-hidden={!showParishState || undefined}
+                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                  showParishState ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                }`}
               >
-                {!slugEditing && !slugUnavailable ? (
-                  <div className="rounded-xl bg-selection/40 px-3.5 py-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
-                        <span className="text-muted">paroquial.app/</span><wbr />
-                        <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setSlugEditing(true)}
-                        className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-xl px-3 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-                      >
-                        Editar
-                      </button>
-                    </div>
-                    <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={false} editing={false} />
-                  </div>
-                ) : (
-                  <>
-                    <div className="overflow-hidden rounded-xl border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
-                      <div className="flex min-h-11 items-center justify-between border-b border-line bg-canvas pl-3.5 pr-1 text-xs font-medium text-muted">
-                        <span>paroquial.app/</span>
-                        {!slugUnavailable ? (
-                          <button
-                            type="button"
-                            onClick={() => setSlugEditing(false)}
-                            className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-                          >
-                            Concluir
-                          </button>
-                        ) : null}
-                      </div>
-                      <input
-                        id="free-slug"
-                        name="slug"
-                        value={slug}
-                        spellCheck={false}
-                        autoCapitalize="none"
-                        autoComplete="off"
-                        placeholder="minha-paroquia"
-                        onChange={(event) => {
-                          setSlugEdited(true);
-                          changeSlug(sanitizeSlugInput(event.target.value));
+                <div className={showParishState ? "overflow-visible" : "overflow-hidden"}>
+                  <div className={`grid min-w-0 gap-x-3 pt-1 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                    <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
+                      <SelectField
+                        id="free-state"
+                        name="state"
+                        value={parishState}
+                        onChange={(nextUf) => {
+                          setParishState(nextUf);
+                          setCity("");
+                          touchParishField("state");
+                          if (error) setError("");
                         }}
-                        required
-                        minLength={3}
-                        maxLength={64}
-                        aria-invalid={slugUnavailable || Boolean(showParishError("slug"))}
-                        aria-describedby={showParishError("slug") ? "free-slug-error free-slug-status" : "free-slug-hint free-slug-status"}
-                        className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
+                        invalid={Boolean(showParishError("state"))}
+                        ariaDescribedBy={showParishError("state") ? "free-state-error" : undefined}
+                        options={stateOptions}
+                        placeholder="Selecione…"
+                        searchPlaceholder="Buscar estado…"
+                        searchable
+                        required={showParishState}
+                        disabled={busy || !showParishState}
                       />
+                    </FormField>
+
+                    <div
+                      inert={!showParishCity || undefined}
+                      aria-hidden={!showParishCity || undefined}
+                      className={`min-w-0 transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                        showParishCity ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0 pointer-events-none"
+                      }`}
+                    >
+                      <FormField
+                        id="free-city"
+                        label="Cidade"
+                        error={showParishError("city") || undefined}
+                        hint={
+                          citiesQuery.isError || cityManualMode
+                            ? "Digite o nome da cidade ou volte para a lista."
+                            : undefined
+                        }
+                      >
+                        {citiesQuery.isError || cityManualMode ? (
+                          <div className="grid gap-1.5">
+                            <input
+                              id="free-city"
+                              name="city"
+                              type="text"
+                              autoComplete="address-level2"
+                              placeholder="Ex.: Itaitinga…"
+                              className={fieldClass}
+                              required={showParishCity}
+                              minLength={2}
+                              maxLength={100}
+                              value={city}
+                              aria-invalid={Boolean(showParishError("city")) || undefined}
+                              aria-describedby={showParishError("city") ? "free-city-error" : undefined}
+                              onBlur={() => touchParishField("city")}
+                              onChange={(event) => {
+                                setCity(event.target.value);
+                                if (error) setError("");
+                              }}
+                            />
+                            {citiesQuery.isError || (cityManualMode && (citiesQuery.data?.length ?? 0) > 0) ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCityManualMode(false);
+                                  if (citiesQuery.isError) void citiesQuery.refetch();
+                                }}
+                                className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                              >
+                                {citiesQuery.isError ? "Tentar carregar lista novamente" : "Escolher da lista de cidades"}
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <SelectField
+                            id="free-city"
+                            name="city"
+                            value={city}
+                            onChange={(nextCity) => {
+                              setCity(nextCity);
+                              touchParishField("city");
+                              if (error) setError("");
+                            }}
+                            invalid={Boolean(showParishError("city"))}
+                            ariaDescribedBy={showParishError("city") ? "free-city-error" : undefined}
+                            options={cityOptions}
+                            placeholder={parishState ? "Selecione a cidade…" : "Escolha o estado primeiro"}
+                            searchPlaceholder="Buscar cidade…"
+                            emptyMessage="Nenhuma cidade encontrada."
+                            searchable
+                            loading={citiesQuery.isLoading}
+                            disabled={busy || !parishState || citiesQuery.isLoading}
+                            required={showParishCity}
+                          />
+                        )}
+                      </FormField>
                     </div>
-                    <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={slugUnavailable} editing />
-                  </>
-                )}
-                {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
-                  <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-line px-3 text-left text-sm font-semibold text-primary break-all" onClick={() => { setSlugEdited(true); changeSlug(suggestedAddress); }}>
-                    Tentar {suggestedAddress}
-                  </button>
-                )}
-              </FormField> : null}
-              <p className="mb-5 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
-                <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
-                <span>Seu site fica privado até você decidir publicá-lo.</span>
-              </p>
-              {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
-              <button type="submit" className={bigButtonClass + " mt-2"} disabled={busy || slugUnavailable}>
-                {busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}
-                {!busy ? <ArrowRight size={18} aria-hidden="true" /> : null}
-              </button>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                inert={!showParishAddress || undefined}
+                aria-hidden={!showParishAddress || undefined}
+                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                  showParishAddress ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  {showParishAddress ? (
+                    <div className="pt-1 animate-motion-pill motion-reduce:animate-none">
+                      <FormField
+                        id="free-slug"
+                        error={slugEditing ? showParishError("slug") || undefined : undefined}
+                        label="Endereço público"
+                        hint={slugEditing ? "Use apenas letras minúsculas, números e hífens." : undefined}
+                      >
+                        {!slugEditing && !slugUnavailable ? (
+                          <div className="rounded-xl border border-primary/15 bg-selection/45 px-3.5 py-1 transition-colors duration-300">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
+                                <span className="text-muted">paroquial.app/</span><wbr />
+                                <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setSlugEditing(true)}
+                                className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-xl px-3 text-xs font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                              >
+                                Editar
+                              </button>
+                            </div>
+                            <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={false} editing={false} />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="overflow-hidden rounded-xl border border-control-border bg-canvas/60 focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
+                              <div className="flex min-h-11 items-center justify-between border-b border-line bg-canvas pl-3.5 pr-1 text-xs font-medium text-muted">
+                                <span>paroquial.app/</span>
+                                {!slugUnavailable ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSlugEditing(false)}
+                                    className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-primary transition-colors hover:bg-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                                  >
+                                    Concluir
+                                  </button>
+                                ) : null}
+                              </div>
+                              <input
+                                id="free-slug"
+                                name="slug"
+                                value={slug}
+                                spellCheck={false}
+                                autoCapitalize="none"
+                                autoComplete="off"
+                                placeholder="minha-paroquia"
+                                onChange={(event) => {
+                                  setSlugEdited(true);
+                                  changeSlug(sanitizeSlugInput(event.target.value));
+                                }}
+                                required={showParishAddress}
+                                minLength={3}
+                                maxLength={64}
+                                aria-invalid={slugUnavailable || Boolean(showParishError("slug"))}
+                                aria-describedby={showParishError("slug") ? "free-slug-error free-slug-status" : "free-slug-hint free-slug-status"}
+                                className="min-h-12 w-full border-0 bg-transparent px-3.5 text-base text-ink focus:outline-none"
+                              />
+                            </div>
+                            <SlugStatusMessage status={slugStatus} trimmedSlug={trimmedSlug} unavailable={slugUnavailable} editing />
+                          </>
+                        )}
+                        {slugUnavailable && suggestedAddress.length >= 3 && suggestedAddress !== trimmedSlug && (
+                          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-line px-3 text-left text-sm font-semibold text-primary break-all animate-motion-field motion-reduce:animate-none" onClick={() => { setSlugEdited(true); changeSlug(suggestedAddress); }}>
+                            Tentar {suggestedAddress}
+                          </button>
+                        )}
+                      </FormField>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div
+                inert={!showParishSubmit || undefined}
+                aria-hidden={!showParishSubmit || undefined}
+                className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                  showParishSubmit ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className={`pt-1 ${showParishSubmit ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                    <p className="mb-4 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
+                      <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                      <span>Seu site fica privado até você decidir publicá-lo.</span>
+                    </p>
+                    {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
+                    <button
+                      type="submit"
+                      className={`${bigButtonClass} group relative mt-2 overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
+                        parishFormReady ? "shadow-[0_14px_30px_-12px_rgb(23_101_77/0.55)]" : ""
+                      }`}
+                      disabled={busy || slugUnavailable}
+                    >
+                      {parishFormReady && !busy ? (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-motion-sheen motion-reduce:hidden"
+                        />
+                      ) : null}
+                      <span className="relative z-10">{busy ? "Criando espaço…" : requestedPlan ? "Criar paróquia e começar" : "Criar meu site gratuito"}</span>
+                      {!busy ? (
+                        <ArrowRight
+                          size={18}
+                          aria-hidden="true"
+                          className="relative z-10 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                        />
+                      ) : null}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </fieldset>
           </form>
         </>
