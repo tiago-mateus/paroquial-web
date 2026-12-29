@@ -75,7 +75,10 @@ it("só compartilha após a resposta da publicação e encerra o guia", async ()
   expect(screen.queryByText("Copiar link")).toBeNull();
   fireEvent.click(screen.getByText("Publicar página"));
   expect(await screen.findByText("Sua paróquia está no ar!")).toBeVisible();
-  expect(apiFetch).toHaveBeenCalledWith("/api/v1/admin/tenants/teste/commercial/publish", { method: "POST" });
+  expect(apiFetch).toHaveBeenCalledWith(
+    "/api/v1/admin/tenants/teste/commercial/publish",
+    expect.objectContaining({ method: "POST", headers: expect.objectContaining({ "X-Product-Visitor": expect.any(String) }) }),
+  );
   expect(screen.getByText("Copiar link")).toBeVisible();
   fireEvent.click(screen.getByText("Voltar ao painel"));
   expect(screen.queryByRole("progressbar")).toBeNull();

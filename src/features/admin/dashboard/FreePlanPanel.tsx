@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { apiFetch } from "../../../shared/api/http";
-import { trackProductEvent } from "../../../shared/lib/productAnalytics";
+import { getProductVisitorId, trackProductEvent } from "../../../shared/lib/productAnalytics";
 import { buttonClasses } from "../../../shared/styles/controls";
 import { ActivationGuide, type SetupProps } from "./ActivationGuide";
 import { PlanDiscovery } from "./PlanDiscovery";
@@ -29,9 +29,14 @@ export function FreePlanPanel(props: SetupProps) {
   const [copied, setCopied] = useState(false);
   const publishInFlight = useRef(false);
   const publish = useMutation({
-    mutationFn: () => apiFetch<void>(`/api/v1/admin/tenants/${slug}/commercial/publish`, { method: "POST" }),
+    mutationFn: () => {
+      const visitor = getProductVisitorId();
+      return apiFetch<void>(`/api/v1/admin/tenants/${slug}/commercial/publish`, {
+        method: "POST",
+        ...(visitor ? { headers: { "X-Product-Visitor": visitor } } : {}),
+      });
+    },
     onSuccess: async () => {
-      trackProductEvent("parish_published", { plan: data?.plan });
       onCelebrate?.(true);
       clearOnboardingDraft(slug);
       remember(slug, "onboarding-dismissed", false);

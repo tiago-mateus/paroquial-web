@@ -51,9 +51,17 @@ export async function fetchCitiesByState(uf: string, signal?: AbortSignal): Prom
   const cached = memoryCache.get(normalized);
   if (cached) return cached;
 
+  const timeout = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(8000)
+    : undefined;
+  const combinedSignal =
+    signal && timeout && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([signal, timeout])
+      : signal ?? timeout;
+
   const response = await fetch(
     `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${encodeURIComponent(normalized)}/municipios?orderBy=nome`,
-    { signal },
+    { signal: combinedSignal },
   );
   if (!response.ok) {
     throw new Error("Não foi possível carregar as cidades do estado selecionado.");

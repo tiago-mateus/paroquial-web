@@ -1,21 +1,51 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, MailCheck } from "lucide-react";
+import { ArrowRight, CircleAlert, LoaderCircle, MailCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../../shared/api/http";
-import { trackProductEvent } from "../../shared/lib/productAnalytics";
+import { getProductVisitorId } from "../../shared/lib/productAnalytics";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
 import type { LoginSession } from "../auth/auth.api";
 
+type VerificationState = "not_requested" | "sending" | "accepted" | "failed" | "expired" | "rate_limited";
+
 const RESEND_COOLDOWN_SECONDS = 60;
-const post = (path: string, data?: unknown) =>
-  apiFetch<void>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data) });
+const post = (path: string, data?: unknown) => {
+  const visitor = getProductVisitorId();
+  return apiFetch<void>(`/api/v1/${path}`, {
+    method: "POST",
+    body: data === undefined ? undefined : JSON.stringify(data),
+    ...(visitor ? { headers: { "X-Product-Visitor": visitor } } : {}),
+  });
+};
+
+const statusLabel: Record<VerificationState, string> = {
+  not_requested: "Código ainda não solicitado",
+  sending: "Solicitando envio…",
+  accepted: "Envio aceito pelo provedor",
+  failed: "Falha ao enviar",
+  expired: "Código inválido ou expirado",
+  rate_limited: "Aguarde para reenviar",
+};
 
 /** Quiet inline prompt: the e-mail only needs confirming before the site goes public. */
-export function EmailVerificationNotice({ slug, email, allowCorrection = true }: { slug?: string; email?: string; allowCorrection?: boolean }) {
+export function EmailVerificationNotice({
+  slug,
+  email,
+  allowCorrection = true,
+  initialCodeSent = false,
+}: {
+  slug?: string;
+  email?: string;
+  allowCorrection?: boolean;
+  initialCodeSent?: boolean;
+}) {
   const client = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialCodeSent);
   const [code, setCode] = useState("");
-  const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<VerificationState>(initialCodeSent ? "accepted" : "not_requested");
+  const [message, setMessage] = useState(
+    initialCodeSent ? "Um código foi solicitado anteriormente. Se não chegou, aguarde e peça outro envio." : "",
+  );
   const [cooldown, setCooldown] = useState(0);
   const [correcting, setCorrecting] = useState(false);
   const [newEmail, setNewEmail] = useState("");
@@ -37,31 +67,42 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
   }, [cooldown]);
 
   const send = useMutation({
-    mutationFn: () => post("freemium/send-verification"),
+    mutationFn: () => {
+      setStatus("sending");
+      setMessage("");
+      return post("freemium/send-verification");
+    },
     onSuccess: () => {
       setOpen(true);
+      setStatus("accepted");
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      setMessage("Código enviado. Confira também a caixa de spam.");
+      setMessage("Envio aceito pelo nosso servidor de e-mail. A chegada na caixa de entrada pode levar alguns instantes; confira também o spam.");
     },
     onError: (error: unknown) => {
       if (error && typeof error === "object" && "code" in error && error.code === "RATE_LIMITED") {
         setOpen(true);
+        setStatus("rate_limited");
         setCooldown(RESEND_COOLDOWN_SECONDS);
-        setMessage("Aguarde antes de reenviar. Se já recebeu o código, pode digitá-lo abaixo.");
-      } else setMessage("Não foi possível enviar o código agora. Tente novamente em instantes.");
+        setMessage("Aguarde antes de solicitar outro código. Se já recebeu um código válido, você pode digitá-lo abaixo.");
+      } else {
+        setStatus("failed");
+        setMessage("Não foi possível enviar o código agora. Tente novamente em instantes.");
+      }
     },
   });
   const verify = useMutation({
     mutationFn: (value: string) => post("freemium/verify", { code: value }),
     onSuccess: async () => {
-      trackProductEvent("email_verified");
       await Promise.all([
         slug ? client.invalidateQueries({ queryKey: ["commercial", slug] }) : Promise.resolve(),
         client.invalidateQueries({ queryKey: ["session"] }),
         client.invalidateQueries({ queryKey: ["free-session"] }),
       ]);
     },
-    onError: () => setMessage("Código inválido ou expirado. Confira o e-mail ou peça outro código."),
+    onError: () => {
+      setStatus("expired");
+      setMessage("Código inválido ou expirado. Confira os 6 dígitos ou solicite outro código.");
+    },
   });
 
   const correct = useMutation({
@@ -74,33 +115,53 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
       setCorrectedEmail(session.user.email);
       setNewEmail(""); setPassword(""); setCorrecting(false);
       setOpen(false); setCode(""); setCooldown(0);
-      setMessage("E-mail atualizado. Envie o código para o novo endereço.");
+      setStatus("not_requested");
+      setMessage("E-mail atualizado. Solicite um novo código para este endereço.");
     },
-    onError: (error: unknown) => setMessage(error && typeof error === "object" && "message" in error ? String(error.message) : "Não foi possível corrigir o e-mail. Tente novamente."),
+    onError: (error: unknown) => {
+      setMessage(error && typeof error === "object" && "message" in error ? String(error.message) : "Não foi possível corrigir o e-mail. Tente novamente.");
+    },
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!/^[0-9]{6}$/.test(code)) {
       setMessage("Digite os 6 números do código.");
+      codeInput.current?.focus();
       return;
     }
     setMessage("");
     verify.mutate(code);
   }
 
+  const badgeTone =
+    status === "failed" || status === "expired"
+      ? "bg-danger/10 text-danger"
+      : status === "accepted"
+        ? "bg-selection text-primary"
+        : status === "rate_limited"
+          ? "bg-accent/25 text-accent-ink"
+          : "bg-surface text-muted border border-line";
+
   return (
     <aside id="confirmar-email" aria-label="Confirmação de e-mail" className="grid min-w-0 gap-4 rounded-xl border border-line bg-canvas p-4 text-sm sm:p-5">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-selection text-primary"><MailCheck size={21} aria-hidden="true" /></span>
         <div className="min-w-0">
-          <p className="m-0 font-semibold leading-5 text-ink">Confirme seu e-mail</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="m-0 font-semibold leading-5 text-ink">Confirme seu e-mail</p>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeTone}`}>
+              {status === "sending" ? <LoaderCircle size={11} className="animate-spin" aria-hidden="true" /> : null}
+              {status === "failed" || status === "expired" ? <CircleAlert size={11} aria-hidden="true" /> : null}
+              {statusLabel[status]}
+            </span>
+          </div>
           <p className="mb-0 mt-1 text-sm leading-5 text-muted">{allowCorrection ? "A confirmação libera a publicação do site." : "A confirmação libera o acesso ao painel da paróquia."}</p>
           {displayedEmail && <p className="mb-0 mt-1.5 break-all font-semibold leading-5 text-primary">{displayedEmail}</p>}
         </div>
       </div>
       {!open && !correcting && <button type="button" className={`${buttonClasses.primary.md} w-full disabled:opacity-50`} disabled={send.isPending} onClick={() => (cooldown > 0 ? setOpen(true) : send.mutate())}>
-        {send.isPending ? "Enviando…" : "Enviar código de confirmação"} <ArrowRight size={16} aria-hidden="true" />
+        {send.isPending ? "Solicitando envio…" : status === "failed" ? "Tentar enviar novamente" : "Enviar código de confirmação"} <ArrowRight size={16} aria-hidden="true" />
       </button>}
       {open && !correcting ? (
         <form onSubmit={submit} noValidate className="grid gap-3">
@@ -119,7 +180,7 @@ export function EmailVerificationNotice({ slug, email, allowCorrection = true }:
               className={`${fieldClasses.lg} text-center font-mono text-2xl tracking-[0.35em] tabular-nums`}
             />
           </label>
-          <p id="panel-verification-hint" className="m-0 text-xs leading-5 text-muted">Digite os seis dígitos recebidos. Confira também a caixa de spam.</p>
+          <p id="panel-verification-hint" className="m-0 text-xs leading-5 text-muted">Digite os seis dígitos do e-mail. Confira também a caixa de spam.</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className={`${buttonClasses.primary.md} flex-1`} disabled={verify.isPending}>{verify.isPending ? "Confirmando…" : "Confirmar"}</button>
             <button type="button" className={`${buttonClasses.ghost.md} flex-1`} disabled={send.isPending || cooldown > 0} onClick={() => send.mutate()}>{cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}</button>

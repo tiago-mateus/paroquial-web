@@ -77,9 +77,9 @@ export function PlatformTraffic({ onPeriodChange, onScopeChange }: { onPeriodCha
             { label:"Visitantes distintos", value:data.summary.visitors, icon:Users, hint:"Por identificador de navegador" },
             { label:"Novos", value:data.summary.newVisitors, icon:UserRound, hint:"Primeira visita registrada no período" },
             { label:"Recorrentes", value:data.summary.returningVisitors, icon:Clock, hint:"Já visitaram antes do período" },
-            { label:"Cadastros iniciados", value:data.summary.signupStarts, icon:MousePointerClick, hint:countLabel(data.summary.signupVisitors,"visitante iniciou","visitantes iniciaram") },
+            { label:"Acessos ao cadastro", value:data.summary.signupStarts, icon:MousePointerClick, hint:countLabel(data.summary.signupVisitors,"visitante acessou","visitantes acessaram") },
           ].map(({label,value,icon:Icon,hint}) => (
-            <div key={label} className={`min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4 ${label==="Cadastros iniciados" ? "col-span-2 lg:col-span-1" : ""}`}>
+            <div key={label} className={`min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4 ${label==="Acessos ao cadastro" ? "col-span-2 lg:col-span-1" : ""}`}>
               <div className="flex items-center gap-2 text-muted"><Icon size={16} className="shrink-0 text-primary" aria-hidden="true"/><span className="text-xs font-semibold sm:text-sm">{label}</span></div>
               <p className="mb-0 mt-2 text-2xl font-bold tabular-nums text-ink">{nf.format(value)}</p>
               <p className="mb-0 mt-1 text-xs text-muted">{hint}</p>

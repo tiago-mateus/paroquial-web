@@ -77,15 +77,15 @@ describe("Página de apresentação", () => {
     clearRecentProductEvents();
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     const hero = screen.getByRole("region", { name: "O site oficial da sua paróquia, mais perto de cada fiel." });
-    fireEvent.click(within(hero).getByRole("link", { name: freemiumEnabled ? "Criar site gratuito" : "Ver planos e começar grátis" }));
+    fireEvent.click(within(hero).getByRole("link", { name: freemiumEnabled ? "Criar site oficial gratuito" : "Ver planos e começar grátis" }));
     expect(getRecentProductEvents()).toEqual(expect.arrayContaining([
       expect.objectContaining({ event: "landing_viewed" }),
-      expect.objectContaining({ event: "landing_cta_clicked", props: { placement: "hero", plan: "free", self_service: freemiumEnabled } }),
+      expect.objectContaining({ event: "landing_cta_clicked", props: { placement: "hero", plan: "free" } }),
     ]));
   });
   it("destaca o começo gratuito e preserva os planos pagos e o gratuito", () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
-    const startLinks = screen.getAllByRole("link", { name: freemiumEnabled ? "Criar site gratuito" : /Ver planos e começar grátis/ });
+    const startLinks = screen.getAllByRole("link", { name: freemiumEnabled ? "Criar site oficial gratuito" : /Ver planos e começar grátis/ });
     expect(startLinks.length).toBeGreaterThanOrEqual(2);
     const plans = screen.getByRole("region", { name: "Planos para a sua paróquia" });
     const cards = within(plans).getAllByRole("article");
