@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -123,6 +123,27 @@ describe("PublicHomePage", () => {
     renderHome("/erro-links");
     fireEvent.click(await screen.findByRole("button", { name: /Confissões/i }));
     expect(screen.getByText("Nenhum horário publicado")).toBeInTheDocument();
+  });
+
+  it("ignora visitas na prévia mesmo quando a navegação remove a consulta", async () => {
+    const views = vi.fn();
+    server.use(http.post("*/api/v1/tenants/sao-jose/analytics/views", () => {
+      views();
+      return new HttpResponse(null, { status: 204 });
+    }));
+    const frame = document.createElement("iframe");
+    frame.dataset.parishPreview = "";
+    const frameElement = vi.spyOn(window, "frameElement", "get").mockReturnValue(frame);
+    try {
+      const preview = renderHome("/sao-jose");
+      await screen.findByRole("heading", { level: 1 });
+      preview.unmount();
+      expect(views).not.toHaveBeenCalled();
+    } finally {
+      frameElement.mockRestore();
+    }
+    renderHome("/sao-jose");
+    await waitFor(() => expect(views).toHaveBeenCalledTimes(1));
   });
 
   it("mostra um estado claro quando a paróquia não existe", async () => {

@@ -8,7 +8,7 @@ import { BottomNavigation } from '../shared/components/BottomNavigation';
 import { LaunchDataBoundary } from './LaunchDataBoundary';
 import { RouteLoading } from './RouteLoading';
 import { useApplyParishTheme } from '../shared/theme/parishTheme';
-import { matchPublicParishPage, publicFormPath, publicParishPath, type PublicParishPage } from '../shared/lib/publicParishRoutes';
+import { isParishPreview, matchPublicParishPage, publicFormPath, publicParishPath, type PublicParishPage } from '../shared/lib/publicParishRoutes';
 
 export function LegacyPublicParishRedirect({ page }: { page: PublicParishPage }) {
   const { tenantSlug = '' } = useParams();
@@ -36,7 +36,7 @@ function PublicShell() {
   const tenant = usePublicTenant(tenantSlug);
   const previousView = useRef<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(search).get("previa") === "painel") return;
+    if (isParishPreview(search)) return;
     if (!page || page === "community" || !tenant.isSuccess) {
       previousView.current = null;
       return;

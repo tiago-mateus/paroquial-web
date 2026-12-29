@@ -8,14 +8,10 @@ import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
 import { commercialPlans, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
 import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
-import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
+import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { SelectField } from "../../shared/components/SelectField";
-import { SectionHeading } from "../../shared/components/SectionHeading";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
-import { DailyLiturgyCard } from "../home/DailyLiturgyCard";
-import { HomeHeader } from "../home/HomeHeader";
-import { TodayEventsList } from "../home/TodayEventsList";
 import { logout, type LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
@@ -125,6 +121,66 @@ function sanitizeSlugInput(value: string) {
     .slice(0, 64);
 }
 
+function ParishSitePreview({ name, slug, onDismiss, trigger }: {
+  name: string;
+  slug: string;
+  onDismiss: () => void;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current!;
+    const opener = trigger.current;
+    const overflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog.close();
+      document.body.style.overflow = overflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [trigger]);
+
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Prévia do site de ${name}`}
+      onCancel={event => { event.preventDefault(); onDismiss(); }}
+      onClick={event => { if (event.target === event.currentTarget) onDismiss(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-1 backdrop:bg-ink/60 backdrop:backdrop-blur-xs sm:p-1.5"
+    >
+      <div className="public-home-theme relative h-full w-full overflow-hidden rounded-xl border border-line bg-canvas shadow-sm sm:rounded-2xl">
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Fechar prévia"
+          className="absolute right-1 top-1 z-20 sm:right-3 sm:top-3 grid size-11 place-items-center rounded-full border border-line/80 bg-surface/95 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-white hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+        <iframe
+          data-parish-preview
+          onLoad={event => {
+            // O teclado fica no documento da prévia após navegar dentro do iframe.
+            const frameDocument = event.currentTarget.contentDocument;
+            frameDocument?.defaultView?.addEventListener("keydown", key => {
+              if (key.key !== "Escape" || key.defaultPrevented || frameDocument.querySelector(":modal")) return;
+              key.preventDefault();
+              onDismiss();
+            });
+          }}
+          title={`Site de ${name}`}
+          src={publicParishRootPath(slug) + "?previa=painel"}
+          className="block size-full border-0"
+        />
+      </div>
+    </dialog>,
+    document.querySelector(".landing-theme") ?? document.body,
+  );
+}
+
 export function FreeSignupPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedPlanParam = searchParams.get("plano");
@@ -167,7 +223,7 @@ export function FreeSignupPage() {
   const [welcomeMailState, setWelcomeMailState] = useState<"idle" | "sending" | "accepted" | "failed" | "rate_limited">("idle");
   const [copiedSlug, setCopiedSlug] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [parishState, setParishState] = useState("");
   const [city, setCity] = useState("");
@@ -189,13 +245,6 @@ export function FreeSignupPage() {
   const trackedViewRef = useRef(false);
   const trackedFormStartRef = useRef(false);
   const [cityManualMode, setCityManualMode] = useState(false);
-  const liturgyPreview = useQuery({
-    queryKey: ["liturgy", getLiturgyDateKey()],
-    queryFn: getTodayLiturgy,
-    enabled: Boolean(createdParish),
-    retry: false,
-  });
-
   const citiesQuery = useBrazilCities(parishState);
   useEffect(() => {
     setCityManualMode(false);
@@ -271,26 +320,6 @@ export function FreeSignupPage() {
   useEffect(() => {
     if (activeStep > 0) heading.current?.focus();
   }, [activeStep]);
-
-  useEffect(() => {
-    if (!previewOpen) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    previewCloseRef.current?.focus({ preventScroll: true });
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setPreviewOpen(false);
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-    };
-  }, [previewOpen]);
 
   const trimmedSlug = slug.replace(/-+$/, "");
 
@@ -533,6 +562,8 @@ export function FreeSignupPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               type="button"
+              ref={previewTrigger}
+              aria-haspopup="dialog"
               onClick={() => setPreviewOpen(true)}
               className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-bold text-primary transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none sm:flex-initial"
             >
@@ -632,71 +663,13 @@ export function FreeSignupPage() {
 
       </footer>
 
-      {previewOpen && createPortal(
-        <div
-          className="fixed inset-0 z-[70] flex bg-ink/60 p-1 backdrop-blur-xs sm:p-1.5"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) setPreviewOpen(false);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Prévia do site de ${createdParish.name}`}
-            className="public-home-theme relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-canvas shadow-[0_24px_80px_rgb(13_29_23/0.35)] sm:rounded-2xl"
-          >
-            <button
-              ref={previewCloseRef}
-              type="button"
-              onClick={() => setPreviewOpen(false)}
-              aria-label="Fechar prévia"
-              className="absolute right-3 top-3 z-20 grid size-11 place-items-center rounded-full border border-line/80 bg-surface/95 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-white hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas">
-              <div inert aria-label="Prévia do site da paróquia" className="min-h-full bg-canvas text-ink">
-                <HomeHeader
-                  preview
-                  tenantName={createdParish.name}
-                  cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")}
-                  linksHref="#"
-                  agendaHref="#"
-                />
-                <section className="mx-auto max-w-6xl px-5 sm:px-6">
-                  <div className="pb-10 pt-3.5 sm:pt-5">
-                    <div className="grid min-w-0 gap-5 sm:gap-6">
-                      <DailyLiturgyCard
-                        reading={liturgyPreview.data}
-                        status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"}
-                      />
-                      <section className="grid min-w-0 gap-3" aria-labelledby="preview-today-agenda-title">
-                        <SectionHeading
-                          id="preview-today-agenda-title"
-                          title="Agenda de hoje"
-                          description={
-                            <span className="font-medium leading-5">
-                              {new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).replace(".", "")}
-                            </span>
-                          }
-                          className="flex-wrap items-start gap-x-2 gap-y-1"
-                          action={
-                            <span className="-mr-2 inline-flex min-h-11 flex-none items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary">
-                              Ver agenda
-                              <ChevronRight aria-hidden="true" size={15} />
-                            </span>
-                          }
-                        />
-                        <TodayEventsList events={[]} agendaHref="#" onSelect={() => undefined} />
-                      </section>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </section>
-        </div>,
-        document.querySelector(".public-home-theme, .landing-theme") ?? document.body,
+      {previewOpen && (
+        <ParishSitePreview
+          name={createdParish.name}
+          slug={createdParish.slug}
+          onDismiss={() => setPreviewOpen(false)}
+          trigger={previewTrigger}
+        />
       )}
     </div>
   );

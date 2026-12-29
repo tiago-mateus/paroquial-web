@@ -18,11 +18,6 @@ vi.mock("../../shared/api/http", async original => ({
   ...await original<typeof import("../../shared/api/http")>(),
   apiFetch: vi.fn(),
 }));
-vi.mock("../../shared/api/liturgy", () => ({
-  getLiturgyDateKey: () => "2026-12-21",
-  getTodayLiturgy: async () => null,
-}));
-
 const session = { user: { name: "Exemplo", id: "1", email: "teste@example.invalid" }, emailVerified: false,
   adminTenants: [{ name: "Paróquia de Exemplo", slug: "exemplo", role: "admin", id: "1" }] };
 const pending = {
@@ -122,6 +117,33 @@ describe("Jornada de contratação", () => {
     expect(screen.getByText("Endereço público")).toBeVisible();
     expect(screen.getByLabelText("Prévia da paróquia")).toHaveTextContent("Matriz de Exemplo");
     expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("abre a rota pública do slug salvo e devolve o foco ao fechar a prévia", async () => {
+    current = { ...session, adminTenants: [] };
+    saveParishDraft("1", { values: { name: "Paróquia de Exemplo", state: "CE", city: "Fortaleza", slug: "exemplo" }, step: 0, slugEdited: true });
+    const original = vi.mocked(apiFetch).getMockImplementation()!;
+    vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+      if (path === "/api/v1/freemium/parish") return session;
+      if (path.startsWith("/api/v1/freemium/addresses/")) return { available: true };
+      return original(path, options);
+    });
+    show(<FreeSignupPage />, "/assinar/gratuito");
+    await waitFor(() => expect(screen.getByLabelText("Nome da paróquia")).toHaveValue("Paróquia de Exemplo"));
+    fireEvent.click(screen.getByRole("button", { name: "Criar meu site gratuito" }));
+    const trigger = await screen.findByRole("button", { name: "Ver prévia" });
+    const overflow = document.body.style.overflow;
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: /Prévia do site de Paróquia de Exemplo/ });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(document.body.style.overflow).toBe("hidden");
+    const frame = within(dialog).getByTitle("Site de Paróquia de Exemplo");
+    expect(frame).toHaveAttribute("src", "/exemplo?previa=painel");
+    expect(frame).toHaveAttribute("data-parish-preview");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fechar prévia" }));
+    expect(dialog).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe(overflow);
+    expect(trigger).toHaveFocus();
   });
 
   it("restaura os dados da paróquia e libera novo endereço após conflito de disponibilidade", async () => {

@@ -14,6 +14,12 @@ export function publicParishPath(page: PublicParishPage, tenantSlug: string) {
   return segment ? `/${slug}/${segment}` : `/${slug}`;
 }
 
+/** Internal navigation can remove the query string while the preview stays open. */
+export function isParishPreview(search = window.location.search) {
+  return new URLSearchParams(search).get("previa") === "painel" ||
+    Boolean(window.frameElement?.hasAttribute("data-parish-preview"));
+}
+
 /** Public address of the parish, to show or share as "the site". */
 export function publicParishRootPath(tenantSlug: string) {
   return publicParishPath("home", tenantSlug);
