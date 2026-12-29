@@ -459,12 +459,12 @@ export function FreeSignupPage() {
   const parishNameReady = name.trim().length >= 3;
   const parishStateReady = Boolean(parishState);
   const parishCityReady = parishStateReady && city.trim().length >= 2;
-  const showParishState = parishNameReady || parishStateReady || Boolean(city) || parishSubmitted || Boolean(error);
-  const showParishCity = parishStateReady || Boolean(city) || citiesQuery.isError || cityManualMode || parishSubmitted || Boolean(error);
-  const showParishAddress = parishNameReady || slugEdited || slugEditing || slugUnavailable;
-  const showParishSubmit = showParishState || parishSubmitted || Boolean(error);
+  // Todos os campos e o CTA ficam visíveis desde o início: a pessoa vê o que
+  // falta preencher e qual é o próximo passo sem precisar digitar para revelar.
+  const showParishState = true;
+  const showParishCity = true;
+  const showParishAddress = true;
   const parishFormReady = parishNameReady && parishCityReady && !slugUnavailable && !parishFieldErrors.slug;
-  const parishProgressCount = (parishNameReady ? 1 : 0) + (parishStateReady ? 1 : 0) + (parishCityReady ? 1 : 0);
 
   async function requestWelcomeCode() {
     if (welcomeMailState === "sending" || welcomeMailState === "accepted") return;
@@ -723,7 +723,7 @@ export function FreeSignupPage() {
   );
 
   const topBar = activeStep < steps.length && (
-    <ol aria-label="Etapas do cadastro" className="m-0 mb-5 flex list-none items-center gap-3 p-0 text-sm font-bold sm:mb-6">
+    <ol aria-label="Etapas do cadastro" className="m-0 mb-4 flex list-none items-center gap-3 p-0 text-sm font-bold sm:mb-5">
       {steps.map((label, index) => {
         const isDone = index < activeStep;
         const isCurrent = index === activeStep;
@@ -779,7 +779,7 @@ export function FreeSignupPage() {
         <h1
           ref={heading}
           tabIndex={-1}
-          className="m-0 animate-motion-title break-words font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.375rem] motion-reduce:animate-none"
+          className="m-0 animate-motion-title break-words font-display text-[1.75rem] leading-tight text-ink outline-none sm:text-[2.375rem] motion-reduce:animate-none"
         >
           {headings[activeStep]}
         </h1>
@@ -1122,7 +1122,7 @@ export function FreeSignupPage() {
       ) : (
         <>
           <p className="mb-4 mt-1.5 text-sm leading-5 text-muted animate-motion-field [animation-delay:70ms] motion-reduce:animate-none">
-            Informe o nome e a localização para gerar o endereço do site.
+            Informe o nome, o estado e a cidade. O endereço do site é gerado automaticamente e você pode conferi-lo abaixo.
           </p>
           <div className="animate-motion-field [animation-delay:120ms] motion-reduce:animate-none">
             {planSummary}
@@ -1186,14 +1186,15 @@ export function FreeSignupPage() {
                       id="free-parish"
                       name="name"
                       autoComplete="organization"
-                      placeholder="Ex.: Paróquia Santo Antônio…"
+                      autoCapitalize="words"
+                      placeholder="Ex.: Paróquia Santo Antônio de Pádua"
                       className={`${fieldClass} pr-10 transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none`}
                       required
                       minLength={3}
                       maxLength={120}
                       value={name}
                       aria-invalid={Boolean(showParishError("name")) || undefined}
-                      aria-describedby={showParishError("name") ? "free-parish-error" : "free-parish-progress"}
+                      aria-describedby={showParishError("name") ? "free-parish-error" : undefined}
                       onBlur={() => touchParishField("name")}
                       onChange={(event) => {
                         if (error) setError("");
@@ -1209,40 +1210,10 @@ export function FreeSignupPage() {
                   </div>
                 </FormField>
 
-                <div id="free-parish-progress" aria-live="polite" className="mb-3 -mt-2 flex items-center justify-between gap-3 px-0.5">
-                  <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
-                    {[1, 2, 3].map((step) => (
-                      <span
-                        key={step}
-                        className="relative h-1 flex-1 overflow-hidden rounded-full bg-line"
-                      >
-                        <span
-                          className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                            parishProgressCount >= step ? "scale-x-100" : "scale-x-0"
-                          }`}
-                        />
-                      </span>
-                    ))}
-                  </div>
-                  <span
-                    key={parishFormReady ? "ready" : parishProgressCount}
-                    className={`shrink-0 animate-fade-in text-[11px] font-semibold motion-reduce:animate-none ${
-                      parishFormReady ? "text-primary" : "text-muted"
-                    }`}
-                  >
-                    {parishFormReady
-                      ? "Tudo pronto!"
-                      : parishProgressCount === 0
-                        ? "Comece pelo nome"
-                        : parishProgressCount === 1
-                          ? "Agora o estado"
-                          : "Escolha a cidade"}
-                  </span>
-                </div>
               </div>
 
               <MotionReveal open={showParishState} allowOverflow>
-                <div className={`grid min-w-0 gap-x-3 pt-1 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+                <div className={`grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 pt-1 ${showParishState ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
                   <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
                     <SelectField
                       id="free-state"
@@ -1349,7 +1320,7 @@ export function FreeSignupPage() {
                       {!slugEditing && !slugUnavailable ? (
                         <div className="rounded-xl border border-primary/15 bg-selection/45 px-3.5 py-1 transition-colors duration-300">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
+                            <p aria-live="polite" className="m-0 min-w-0 flex-1 wrap-anywhere text-sm leading-5 text-ink">
                               <span className="text-muted">paroquial.app/</span><wbr />
                               <strong className="font-semibold text-ink">{trimmedSlug || "sua-paroquia"}</strong>
                             </p>
@@ -1411,13 +1382,14 @@ export function FreeSignupPage() {
                 ) : null}
               </MotionReveal>
 
-              <MotionReveal open={showParishSubmit}>
-                <div className={`pt-1 ${showParishSubmit ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
-                  <p className="mb-4 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
+              <div className="animate-motion-field pt-1 motion-reduce:animate-none">
+                  <p className="mb-1 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
                     <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
                     <span>Seu site fica privado até você decidir publicá-lo.</span>
                   </p>
                   {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
+              </div>
+              <div className="sticky bottom-0 z-10 -mx-5 bg-surface/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
                   <button
                     type="submit"
                     className={`${bigButtonClass} group relative mt-2 overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
@@ -1440,8 +1412,12 @@ export function FreeSignupPage() {
                       />
                     ) : null}
                   </button>
-                </div>
-              </MotionReveal>
+                  <p className="mb-0 mt-2 text-center text-xs leading-5 text-muted">
+                    {requestedPlan
+                      ? "Nenhuma cobrança nesta etapa. Você só paga ao ativar o plano, após confirmar o e-mail."
+                      : "Sem cartão de crédito."}
+                  </p>
+              </div>
             </fieldset>
           </form>
         </>
