@@ -159,6 +159,9 @@ export function FreeSignupPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [accountTouched, setAccountTouched] = useState<Record<string, boolean>>({});
   const [accountSubmitted, setAccountSubmitted] = useState(false);
+  const [parishSubmitted, setParishSubmitted] = useState(false);
+  const [parishTouched, setParishTouched] = useState<Record<string, boolean>>({});
+  const [welcomeMailState, setWelcomeMailState] = useState<"idle" | "sending" | "accepted" | "failed" | "rate_limited">("idle");
   const [name, setName] = useState("");
   const [parishState, setParishState] = useState("");
   const [city, setCity] = useState("");
@@ -374,9 +377,37 @@ export function FreeSignupPage() {
 
   const slugUnavailable =
     (slugStatus.state === "taken" && slugStatus.slug === trimmedSlug) || errorCode === "SLUG_TAKEN";
-  const addressSuffix = suggestSlug(city || parishState).slice(0, 24).replace(/-+$/, "");
+  const addressSuffix = suggestSlug(city || parishState).slice(0, 24).replace(/-+$/, "") || "matriz";
   const suggestedBase = suggestSlug(name).slice(0, Math.max(3, 63 - addressSuffix.length)).replace(/-+$/, "");
   const suggestedAddress = sanitizeSlugInput([suggestedBase, addressSuffix].filter(Boolean).join("-")).replace(/-+$/, "");
+
+  const parishFieldErrors = {
+    name: name.trim().length < 3 ? "Informe o nome da paróquia (mínimo de 3 caracteres)." : "",
+    state: !parishState ? "Selecione o estado (UF)." : "",
+    city: city.trim().length < 2 ? "Informe ou selecione a cidade." : "",
+    slug: trimmedSlug.length < 3 || !SLUG_PATTERN.test(trimmedSlug) ? "Escolha um endereço com pelo menos 3 caracteres." : "",
+  };
+  function showParishError(field: keyof typeof parishFieldErrors) {
+    return (parishSubmitted || parishTouched[field]) ? parishFieldErrors[field] : "";
+  }
+  function touchParishField(field: keyof typeof parishFieldErrors) {
+    setParishTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  }
+
+  async function requestWelcomeCode() {
+    if (welcomeMailState === "sending" || welcomeMailState === "accepted") return;
+    setWelcomeMailState("sending");
+    try {
+      const visitor = getProductVisitorId();
+      await apiFetch<void>("/api/v1/freemium/send-verification", {
+        method: "POST",
+        ...(visitor ? { headers: { "X-Product-Visitor": visitor } } : {}),
+      });
+      setWelcomeMailState("accepted");
+    } catch (failure) {
+      setWelcomeMailState(code(failure) === "RATE_LIMITED" ? "rate_limited" : "failed");
+    }
+  }
 
   function changeSlug(value: string) {
     if (value === slug) return;
@@ -462,8 +493,28 @@ export function FreeSignupPage() {
           <span>Configurar meu site</span>
           <ArrowRight size={18} aria-hidden="true" />
         </Link>
-        <Link className="inline-flex min-h-10 items-center justify-center rounded-xl text-sm font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus" to={`/${createdParish.slug}/admin`}>
-          Ir para o painel
+        {!account?.emailVerified && !account?.emailCodeSent && welcomeMailState !== "accepted" ? (
+          <button
+            type="button"
+            disabled={welcomeMailState === "sending"}
+            onClick={() => void requestWelcomeCode()}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl text-xs font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
+          >
+            {welcomeMailState === "sending"
+              ? "Solicitando código…"
+              : welcomeMailState === "failed"
+                ? "Falha ao enviar — tentar novamente"
+                : welcomeMailState === "rate_limited"
+                  ? "Código já solicitado recentemente"
+                  : "Já enviar código de confirmação para meu e-mail"}
+          </button>
+        ) : !account?.emailVerified && (welcomeMailState === "accepted" || account?.emailCodeSent) ? (
+          <p role="status" className="m-0 rounded-lg bg-selection/40 px-3 py-2 text-center text-xs text-primary">
+            Envio do código aceito pelo servidor. Ele estará no seu e-mail enquanto você configura o site.
+          </p>
+        ) : null}
+        <Link className="inline-flex min-h-10 items-center justify-center rounded-xl text-sm font-semibold text-muted transition-colors hover:bg-selection/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus" to={`/${createdParish.slug}/admin`}>
+          Ir direto para o painel
         </Link>
       </div>
 
@@ -783,7 +834,7 @@ export function FreeSignupPage() {
 
               {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
               {errorCode === "EMAIL_EXISTS" ? (
-                <Link className={outlineClass + " mb-3 w-full"} to={login}>
+                <Link className={outlineClass + " mb-3 w-full"} to={login} state={{ email: trimmedAccountEmail }}>
                   Entrar e continuar cadastro
                 </Link>
               ) : null}
@@ -809,29 +860,27 @@ export function FreeSignupPage() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              if (name.trim().length < 3) {
+              setParishSubmitted(true);
+              if (parishFieldErrors.name) {
                 trackProductEvent("signup_validation_failed", { errorCategory: "validation_parish", ...selection });
-                setError("Informe o nome da paróquia (mínimo de 3 caracteres).");
                 document.getElementById("free-parish")?.focus();
                 return;
               }
-              if (!parishState) {
+              if (parishFieldErrors.state) {
                 trackProductEvent("signup_validation_failed", { errorCategory: "validation_state", ...selection });
-                setError("Selecione o estado (UF) da paróquia.");
                 document.getElementById("free-state")?.focus();
                 return;
               }
-              if (city.trim().length < 2) {
+              if (parishFieldErrors.city) {
                 trackProductEvent("signup_validation_failed", { errorCategory: "validation_city", ...selection });
-                setError("Informe ou selecione a cidade da paróquia.");
                 document.getElementById("free-city")?.focus();
                 return;
               }
               const normalizedSlug = trimmedSlug;
-              if (normalizedSlug.length < 3 || !SLUG_PATTERN.test(normalizedSlug)) {
+              if (parishFieldErrors.slug) {
                 trackProductEvent("signup_validation_failed", { errorCategory: "validation_slug", ...selection });
                 setSlugEditing(true);
-                setError("Escolha um endereço com pelo menos três caracteres.");
+                requestAnimationFrame(() => document.getElementById("free-slug")?.focus());
                 return;
               }
               const trimmedParishName = name.trim();
@@ -858,7 +907,7 @@ export function FreeSignupPage() {
             }}
           >
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-              <FormField id="free-parish" label="Nome da paróquia">
+              <FormField id="free-parish" label="Nome da paróquia" error={showParishError("name") || undefined}>
                 <input
                   id="free-parish"
                   name="name"
@@ -869,6 +918,9 @@ export function FreeSignupPage() {
                   minLength={3}
                   maxLength={120}
                   value={name}
+                  aria-invalid={Boolean(showParishError("name")) || undefined}
+                  aria-describedby={showParishError("name") ? "free-parish-error" : undefined}
+                  onBlur={() => touchParishField("name")}
                   onChange={(event) => {
                     setName(event.target.value);
                     if (!slugEdited) changeSlug(suggestSlug(event.target.value).slice(0, 64).replace(/-$/, ""));
@@ -877,7 +929,7 @@ export function FreeSignupPage() {
               </FormField>
 
               <div className="grid gap-x-3 min-[480px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <FormField id="free-state" label="Estado (UF)">
+                <FormField id="free-state" label="Estado (UF)" error={showParishError("state") || undefined}>
                   <SelectField
                     id="free-state"
                     name="state"
@@ -885,6 +937,7 @@ export function FreeSignupPage() {
                     onChange={(nextUf) => {
                       setParishState(nextUf);
                       setCity("");
+                      touchParishField("state");
                       if (error) setError("");
                     }}
                     options={stateOptions}
@@ -899,9 +952,10 @@ export function FreeSignupPage() {
                 <FormField
                   id="free-city"
                   label="Cidade"
+                  error={showParishError("city") || undefined}
                   hint={
                     citiesQuery.isError || cityManualMode
-                      ? "Não foi possível carregar a lista automaticamente. Digite o nome da cidade."
+                      ? "Digite o nome da cidade ou volte para a lista."
                       : undefined
                   }
                 >
@@ -918,21 +972,24 @@ export function FreeSignupPage() {
                         minLength={2}
                         maxLength={100}
                         value={city}
+                        aria-invalid={Boolean(showParishError("city")) || undefined}
+                        aria-describedby={showParishError("city") ? "free-city-error" : undefined}
+                        onBlur={() => touchParishField("city")}
                         onChange={(event) => {
                           setCity(event.target.value);
                           if (error) setError("");
                         }}
                       />
-                      {citiesQuery.isError ? (
+                      {citiesQuery.isError || (cityManualMode && (citiesQuery.data?.length ?? 0) > 0) ? (
                         <button
                           type="button"
                           onClick={() => {
                             setCityManualMode(false);
-                            void citiesQuery.refetch();
+                            if (citiesQuery.isError) void citiesQuery.refetch();
                           }}
                           className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
                         >
-                          Tentar carregar lista novamente
+                          {citiesQuery.isError ? "Tentar carregar lista novamente" : "Escolher da lista de cidades"}
                         </button>
                       ) : null}
                     </div>
@@ -943,6 +1000,7 @@ export function FreeSignupPage() {
                       value={city}
                       onChange={(nextCity) => {
                         setCity(nextCity);
+                        touchParishField("city");
                         if (error) setError("");
                       }}
                       options={cityOptions}
