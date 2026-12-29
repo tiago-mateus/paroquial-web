@@ -66,15 +66,15 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
   const price = plan && commercialPrice(plan, cycle);
   const planSummary = plan && price && (
     <>
-      <div className={inlinePlan ? "mb-3 rounded-xl border border-line bg-canvas/55 px-3.5" : "border-b border-line bg-canvas/55"}>
-        <div className={`flex items-center justify-between gap-3 py-2.5 ${inlinePlan ? "" : "px-4 sm:px-6"}`}>
+      <div className={inlinePlan ? "mb-5 rounded-xl bg-selection/70 px-3.5" : "mb-4 border-b border-line"}>
+        <div className="flex items-center justify-between gap-2 py-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${plan.id === "free" ? "bg-primary" : "bg-accent ring-2 ring-accent/35"}`} />
-            <div className="min-w-0">
-              <p className="m-0 text-sm font-bold leading-snug text-ink">{plan.name}</p>
-              <p className="m-0 text-xs leading-snug tabular-nums text-muted">
-                {plan.id === "free" ? "Grátis · sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? `${price.annualTotal}/ano` : "cobrança mensal"}`}
-              </p>
+            <Church size={20} aria-hidden="true" className="shrink-0 text-primary" />
+            <div className="flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
+              <strong className="font-bold text-primary">{plan.name}</strong>
+              <span className="text-xs font-medium tabular-nums text-muted">
+                {plan.id === "free" ? "Sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? `${price.annualTotal}/ano` : "cobrança mensal"}`}
+              </span>
             </div>
           </div>
           <button
@@ -129,54 +129,45 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
     </>
   );
   return (
-    <div className="landing-theme grid min-h-dvh content-start bg-surface text-ink lg:grid-cols-[42%_58%] lg:content-stretch lg:bg-canvas">
-      <aside className="relative isolate hidden overflow-clip bg-[var(--color-obsidian)] text-white lg:block">
-        <div className="sticky top-0 flex min-h-dvh flex-col justify-between gap-8 p-[4vw]">
-          <div className="absolute inset-0 -z-10 bg-linear-to-b from-[#0d1d17]/90 via-[#0d1d17]/45 to-[#0d1d17]/95" />
-          <Link to="/" className="inline-flex w-fit items-center gap-2 text-2xl font-extrabold"><Church className="text-accent" />paroquial.</Link>
-          <div className="grid max-w-md gap-5">
-            <div>
-              <p className="landing-kicker">Paroquial para sua comunidade</p>
-              <p className="m-0 break-words font-display text-[clamp(2.2rem,3.6vw,3.5rem)] leading-[1.06] text-balance">
-                {name || "Sua paróquia, mais perto dos fiéis."}
-              </p>
-              <p className="mb-0 mt-4 max-w-sm text-base leading-7 text-white/90">
-                {city || "Reúna horários de missa, avisos e contatos em um único endereço oficial."}
-              </p>
-            </div>
+    <div className="landing-theme grid min-h-dvh bg-surface text-ink lg:grid-cols-[44%_minmax(0,1fr)]">
+      <aside className="relative hidden bg-[var(--color-obsidian)] text-white lg:block">
+        <div className="sticky top-0 isolate flex min-h-dvh flex-col justify-between gap-12 overflow-hidden p-[4vw]">
+          <img src="/marketing/comunidade-paroquial.webp" alt="" className="absolute inset-0 -z-20 size-full object-cover object-[60%_center]" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(13,29,23,0.72),transparent_29%,rgba(13,29,23,0.06)_47%,rgba(8,26,20,0.96)_100%)]" />
+          <Link to="/" className="inline-flex w-fit items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
+            <Church className="text-[#ffdb86]" size={29} aria-hidden="true" />paroquial.
+          </Link>
+          <div className="max-w-lg">
+            <p className="m-0 wrap-anywhere font-display text-[clamp(2.5rem,3.9vw,4.25rem)] leading-[1.06] text-balance">
+              {name || <>Sua paróquia,<br /><em className="text-[#ffdb86]">mais perto</em> dos fiéis.</>}
+            </p>
+            <p className="mb-0 mt-5 max-w-sm text-base leading-7 wrap-anywhere text-white/95">
+              {city || "Compartilhe horários de missa, avisos e contatos em um só lugar."}
+            </p>
             {name && (
-              <div inert aria-label="Prévia ao vivo da capa" className="overflow-hidden rounded-2xl border border-white/15 bg-surface text-ink shadow-xl">
+              <div inert aria-label="Prévia ao vivo da capa" className="mt-5 overflow-hidden rounded-2xl border border-white/15 bg-surface text-ink shadow-xl">
                 <HomeHeader preview tenantName={name} cidade={city} linksHref="#" agendaHref="#" />
               </div>
             )}
           </div>
-          <p className="m-0 text-sm text-white/85">A comunidade acessa pelo celular, sem instalar aplicativo.</p>
         </div>
       </aside>
-      <div className="flex min-w-0 flex-col bg-surface lg:bg-canvas">
-        <header className="border-b border-line/80 bg-surface/95 backdrop-blur-xs lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none">
-          <div className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-2 pb-1 sm:px-6 lg:flex lg:min-h-14 lg:max-w-[36rem] lg:justify-end lg:py-0">
-            <span aria-hidden="true" className="lg:hidden" />
-            <div className="flex flex-col items-center text-center lg:hidden">
-              <Link to="/" className="inline-flex min-h-10 items-center gap-2 text-xl font-extrabold tracking-tight text-ink transition-opacity hover:opacity-80"><Church className="text-primary" size={22} aria-hidden="true" />paroquial.</Link>
-            </div>
-            <div className="flex justify-end">
-              {login && <Link to={login} className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus">Entrar</Link>}
-            </div>
-          </div>
-          {topBar ? (
-            <div className="mx-auto w-full max-w-[34rem] px-6 pb-3 pt-2.5 lg:max-w-[36rem] lg:px-14 lg:pt-0">
-              {topBar}
-            </div>
-          ) : null}
+      <div className="flex min-w-0 flex-col">
+        <header className="mx-auto flex w-full max-w-[33rem] items-center justify-between gap-2 px-5 py-2 sm:px-8 lg:max-w-none lg:justify-end lg:px-10 lg:pt-4">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-xl font-extrabold tracking-tight text-ink lg:hidden">
+            <Church className="text-primary" size={22} aria-hidden="true" />paroquial.
+          </Link>
+          {login && <div className="flex items-center gap-2 text-sm">
+            <span className="hidden text-muted sm:inline">Já tem conta?</span>
+            <Link to={login} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+              Entrar <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>}
         </header>
-        <main className="mx-auto w-full min-w-0 max-w-[34rem] px-6 pb-10 pt-5 lg:max-w-[36rem] lg:pt-6">
-          <div className="lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:shadow-xs">
-            {!inlinePlan ? planSummary : null}
-            <div className="lg:p-8">
-              {typeof children === "function" ? children(inlinePlan ? planSummary : null) : children}
-            </div>
-          </div>
+        <main className="mx-auto my-auto w-full min-w-0 max-w-[33rem] px-5 pt-3 pb-8 sm:px-8 lg:pb-12">
+          {topBar}
+          {!inlinePlan ? planSummary : null}
+          {typeof children === "function" ? children(inlinePlan ? planSummary : null) : children}
           {preview && name && (
             <details aria-label="Prévia da paróquia" className="group mt-4 rounded-2xl border border-line bg-surface">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm font-semibold text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
