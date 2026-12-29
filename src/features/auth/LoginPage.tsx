@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Church, Eye, EyeOff, LoaderCircle } from 'lucide-react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { login, type LoginSession } from './auth.api';
 import { useQueryClient } from '@tanstack/react-query';
 import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
@@ -10,6 +10,7 @@ import { readAccountDraft } from '../subscription/signupDraft';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const [params] = useSearchParams();
   const plan = params.get('plano');
@@ -18,7 +19,10 @@ export function LoginPage() {
     ? '?plano=' + plan + '&ciclo=' + (params.get('ciclo') === 'monthly' ? 'monthly' : 'annual') : '';
   const platformLogin = params.get('continuar') === 'gestao';
   const { freeSignup } = useCommercialCatalog();
-  const [email, setEmail] = useState(() => resumeSignup ? readAccountDraft()?.email ?? '' : '');
+  const stateEmail = typeof (location.state as { email?: unknown } | null)?.email === 'string'
+    ? (location.state as { email: string }).email
+    : '';
+  const [email, setEmail] = useState(() => stateEmail || (resumeSignup ? readAccountDraft()?.email ?? '' : ''));
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
@@ -33,8 +37,9 @@ export function LoginPage() {
   useEffect(() => {
     const previous = document.title;
     document.title = 'Entrar — Paroquial';
+    if (resumeSignup && email) passwordRef.current?.focus();
     return () => { document.title = previous; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (session) chooserRef.current?.focus(); }, [session]);
 
   if (localAdminAccess && !platformLogin) {

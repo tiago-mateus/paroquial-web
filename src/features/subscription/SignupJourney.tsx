@@ -8,6 +8,7 @@ import { BoletoPayment, PixPayment } from "./PaymentDocuments";
 import { UpgradeCheckoutForm } from "./UpgradeCheckoutForm";
 import { getSubscription, paymentDestination } from "./subscription.api";
 import { bigButtonClass, Failure, outlineClass } from "./SubscriptionShell";
+import { PublicDialog } from "../../shared/components/PublicDialog";
 import { trackProductEvent } from "../../shared/lib/productAnalytics";
 import "../marketing/landing.css";
 
@@ -64,61 +65,90 @@ export function SignupJourney({ children, topBar, login, plan, cycle, name, city
   const [editing, setEditing] = useState(false);
   const price = plan && commercialPrice(plan, cycle);
   const planSummary = plan && price && (
-    <div className={inlinePlan ? "mb-2 border-t border-line pt-1" : "border-b border-line bg-canvas/55"}>
-      <div className={`flex items-center justify-between gap-3 py-2.5 ${inlinePlan ? "" : "px-4 sm:px-6"}`}>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${plan.id === "free" ? "bg-primary" : "bg-accent ring-2 ring-accent/35"}`} />
-          <div className="min-w-0">
-            <p className="m-0 text-sm font-bold leading-snug text-ink">{plan.name}</p>
-            <p className="m-0 text-xs leading-snug tabular-nums text-muted">
-              {plan.id === "free" ? "Sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? "cobrança anual" : "cobrança mensal"}`}
-            </p>
+    <>
+      <div className={inlinePlan ? "mb-3 rounded-xl border border-line bg-canvas/55 px-3.5" : "border-b border-line bg-canvas/55"}>
+        <div className={`flex items-center justify-between gap-3 py-2.5 ${inlinePlan ? "" : "px-4 sm:px-6"}`}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${plan.id === "free" ? "bg-primary" : "bg-accent ring-2 ring-accent/35"}`} />
+            <div className="min-w-0">
+              <p className="m-0 text-sm font-bold leading-snug text-ink">{plan.name}</p>
+              <p className="m-0 text-xs leading-snug tabular-nums text-muted">
+                {plan.id === "free" ? "Grátis · sem cartão de crédito" : `${price.equivalent}/mês · ${cycle === "annual" ? `${price.annualTotal}/ano` : "cobrança mensal"}`}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            aria-expanded={editing}
+            onClick={() => setEditing(true)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+          >
+            Alterar
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-          {editing ? "Fechar" : "Alterar"}
-          <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${editing ? "rotate-180" : ""}`} />
-        </button>
       </div>
       {editing && (
-        <div className={`animate-signup-panel grid min-w-0 gap-3 border-t border-line bg-surface py-4 ${inlinePlan ? "" : "px-4 sm:px-6"}`}>
-          <BillingCycleToggle cycle={cycle} annualLabel="Anual · economize" onChange={(value) => changePlan(plan.id, value)} />
-          <div className="grid min-w-0 gap-2">
-            {offers.map(item => {
-              const quote = commercialPrice(item, cycle);
-              const selected = item.id === plan.id;
-              return (
-                <button key={item.id} type="button" aria-pressed={selected} onClick={() => { changePlan(item.id, cycle); setEditing(false); }} className={`flex min-h-12 w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${selected ? "border-primary bg-selection/40 ring-1 ring-primary/20" : "border-line bg-surface hover:border-primary/40"}`}>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <strong className="text-sm font-bold text-ink">{item.name}</strong>
-                      {selected ? <Check size={14} strokeWidth={2.5} className="shrink-0 text-primary" aria-hidden="true" /> : null}
+        <PublicDialog
+          open
+          onClose={() => setEditing(false)}
+          title="Escolher plano"
+          description="Você pode começar no Gratuito e mudar quando quiser, sem cobrança durante o cadastro."
+        >
+          <div className="grid gap-3 px-4 pb-5 pt-2 sm:px-5">
+            <BillingCycleToggle cycle={cycle} annualLabel="Anual · economize" onChange={(value) => changePlan(plan.id, value)} />
+            <div className="grid min-w-0 gap-2">
+              {offers.map(item => {
+                const quote = commercialPrice(item, cycle);
+                const selected = item.id === plan.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => { changePlan(item.id, cycle); setEditing(false); }}
+                    className={`flex min-h-14 w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${selected ? "border-primary bg-selection/40 ring-1 ring-primary/20" : "border-line bg-surface hover:border-primary/40"}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <strong className="text-sm font-bold text-ink">{item.name}</strong>
+                        {selected ? <Check size={14} strokeWidth={2.5} className="shrink-0 text-primary" aria-hidden="true" /> : null}
+                      </div>
+                      <span className="block text-xs leading-snug text-muted">{item.idealFor}</span>
                     </div>
-                    <span className="block text-xs leading-snug text-muted">{item.idealFor}</span>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap text-right text-xs font-bold text-ink tabular-nums">{item.id === "free" ? "R$ 0" : cycle === "annual" ? `${quote.annualTotal}/ano` : `${quote.equivalent}/mês`}</span>
-                </button>
-              );
-            })}
+                    <span className="shrink-0 whitespace-nowrap text-right text-xs font-bold text-ink tabular-nums">
+                      {item.id === "free" ? "R$ 0" : cycle === "annual" ? `${quote.annualTotal}/ano` : `${quote.equivalent}/mês`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </PublicDialog>
       )}
-    </div>
+    </>
   );
   return (
     <div className="landing-theme grid min-h-dvh content-start bg-surface text-ink lg:grid-cols-[42%_58%] lg:content-stretch lg:bg-canvas">
       <aside className="relative isolate hidden overflow-clip bg-[var(--color-obsidian)] text-white lg:block">
-        <div className="sticky top-0 flex min-h-dvh flex-col justify-between gap-10 p-[4vw]">
+        <div className="sticky top-0 flex min-h-dvh flex-col justify-between gap-8 p-[4vw]">
           <div className="absolute inset-0 -z-10 bg-linear-to-b from-[#0d1d17]/90 via-[#0d1d17]/45 to-[#0d1d17]/95" />
           <Link to="/" className="inline-flex w-fit items-center gap-2 text-2xl font-extrabold"><Church className="text-accent" />paroquial.</Link>
-          <div className="max-w-md">
-            <p className="landing-kicker">Paroquial para sua comunidade</p>
-            <p className="m-0 break-words font-display text-[clamp(2.5rem,4vw,4rem)] leading-[1.06] text-balance">
-              {name || "Sua paróquia, mais perto dos fiéis."}
-            </p>
-            <p className="mb-0 mt-5 max-w-sm text-lg leading-7 text-white/90">
-              {city || "Reúna horários de missa, avisos e contatos em um único endereço oficial."}
-            </p>
+          <div className="grid max-w-md gap-5">
+            <div>
+              <p className="landing-kicker">Paroquial para sua comunidade</p>
+              <p className="m-0 break-words font-display text-[clamp(2.2rem,3.6vw,3.5rem)] leading-[1.06] text-balance">
+                {name || "Sua paróquia, mais perto dos fiéis."}
+              </p>
+              <p className="mb-0 mt-4 max-w-sm text-base leading-7 text-white/90">
+                {city || "Reúna horários de missa, avisos e contatos em um único endereço oficial."}
+              </p>
+            </div>
+            {name && (
+              <div inert aria-label="Prévia ao vivo da capa" className="overflow-hidden rounded-2xl border border-white/15 bg-surface text-ink shadow-xl">
+                <HomeHeader preview tenantName={name} cidade={city} linksHref="#" agendaHref="#" />
+              </div>
+            )}
           </div>
           <p className="m-0 text-sm text-white/85">A comunidade acessa pelo celular, sem instalar aplicativo.</p>
         </div>
