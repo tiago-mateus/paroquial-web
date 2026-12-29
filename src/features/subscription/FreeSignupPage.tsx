@@ -484,13 +484,13 @@ export function FreeSignupPage() {
   ] : [];
 
   const welcome = createdParish && (
-    <div className="mt-1 grid gap-5">
+    <div className="mt-1 grid gap-6">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-selection text-primary ring-4 ring-selection/40">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-selection text-primary">
           <Check size={20} strokeWidth={2.5} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="m-0 break-words font-display text-2xl leading-tight text-ink">
+          <h2 className="m-0 break-words font-display text-2xl leading-tight tracking-tight text-ink">
             {createdParish.name}
           </h2>
           <p className="mb-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
@@ -503,43 +503,40 @@ export function FreeSignupPage() {
         </div>
       </div>
 
-      <section aria-labelledby="welcome-start-heading" className="grid gap-2.5">
-        <h3 id="welcome-start-heading" className="m-0 font-display text-xl font-medium text-ink">
+      <section aria-labelledby="welcome-start-heading" className="grid gap-1">
+        <h3 id="welcome-start-heading" className="m-0 pb-2 font-display text-xl font-medium tracking-tight text-ink">
           Quer começar por onde?
         </h3>
-        <div className="grid gap-2">
+        <ul className="m-0 list-none divide-y divide-line border-y border-line p-0">
           {welcomeActions.map(({ title, description, to, icon: Icon, featured }) => (
-            <Link
-              key={to}
-              to={to}
-              className={`group flex min-h-16 items-center gap-3.5 rounded-xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${
-                featured
-                  ? "border-primary/40 bg-selection/45 hover:border-primary hover:bg-selection/70"
-                  : "border-line bg-surface hover:border-primary/40 hover:bg-selection/25"
-              }`}
-            >
-              <span
-                className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
-                  featured ? "bg-primary text-white" : "bg-selection text-primary"
-                }`}
+            <li key={to}>
+              <Link
+                to={to}
+                className="group -mx-2 flex min-h-16 items-center gap-3.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-selection/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus motion-reduce:transition-none sm:-mx-3 sm:px-3"
               >
-                <Icon size={20} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <strong className="block text-sm font-bold leading-5 text-ink">{title}</strong>
-                <span className="block text-xs leading-4 text-muted">{description}</span>
-              </span>
-              <ChevronRight
-                size={18}
-                aria-hidden="true"
-                className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
-              />
-            </Link>
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
+                    featured ? "bg-primary text-white" : "bg-selection text-primary"
+                  }`}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong className="block text-sm font-bold leading-5 text-ink">{title}</strong>
+                  <span className="block text-xs leading-4 text-muted">{description}</span>
+                </span>
+                <ChevronRight
+                  size={18}
+                  aria-hidden="true"
+                  className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                />
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <div className="grid gap-2 border-t border-line pt-4">
+      <div className="grid gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-selection/60 focus-visible:outline-2 focus-visible:outline-focus"
@@ -569,12 +566,12 @@ export function FreeSignupPage() {
           ) : null}
         </div>
 
-        <details className="group rounded-xl border border-line bg-canvas/40">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-semibold text-muted hover:text-primary [&::-webkit-details-marker]:hidden">
+        <details className="group border-t border-line pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2 text-sm font-semibold text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
             Ver prévia do site privado
             <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
-          <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-b-xl border-t border-line bg-surface">
+          <div aria-label="Prévia do site da paróquia" inert className="mt-2 overflow-hidden rounded-xl border border-line bg-surface">
             <HomeHeader preview tenantName={createdParish.name} cidade={[createdParish.city, createdParish.state].filter(Boolean).join(" · ")} linksHref="#" agendaHref="#" />
             <div className="p-3"><DailyLiturgyCard reading={liturgyPreview.data} status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"} /></div>
           </div>
