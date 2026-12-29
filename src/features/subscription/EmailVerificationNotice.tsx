@@ -51,6 +51,7 @@ export function EmailVerificationNotice({
   const [newEmail, setNewEmail] = useState("");
   const [password, setPassword] = useState("");
   const [correctedEmail, setCorrectedEmail] = useState<string>();
+  const [errorCount, setErrorCount] = useState(0);
   const displayedEmail = correctedEmail ?? email;
   const codeInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -86,6 +87,7 @@ export function EmailVerificationNotice({
         setMessage("Aguarde antes de solicitar outro código. Se já recebeu um código válido, você pode digitá-lo abaixo.");
       } else {
         setStatus("failed");
+        setErrorCount((count) => count + 1);
         setMessage("Não foi possível enviar o código agora. Tente novamente em instantes.");
       }
     },
@@ -101,6 +103,7 @@ export function EmailVerificationNotice({
     },
     onError: () => {
       setStatus("expired");
+      setErrorCount((count) => count + 1);
       setMessage("Código inválido ou expirado. Confira os 6 dígitos ou solicite outro código.");
     },
   });
@@ -119,6 +122,7 @@ export function EmailVerificationNotice({
       setMessage("E-mail atualizado. Solicite um novo código para este endereço.");
     },
     onError: (error: unknown) => {
+      setErrorCount((count) => count + 1);
       setMessage(error && typeof error === "object" && "message" in error ? String(error.message) : "Não foi possível corrigir o e-mail. Tente novamente.");
     },
   });
@@ -126,6 +130,7 @@ export function EmailVerificationNotice({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!/^[0-9]{6}$/.test(code)) {
+      setErrorCount((count) => count + 1);
       setMessage("Digite os 6 números do código.");
       codeInput.current?.focus();
       return;
@@ -144,13 +149,13 @@ export function EmailVerificationNotice({
           : "bg-surface text-muted border border-line";
 
   return (
-    <aside id="confirmar-email" aria-label="Confirmação de e-mail" className="grid min-w-0 gap-4 rounded-xl border border-line bg-canvas p-4 text-sm sm:p-5">
+    <aside id="confirmar-email" aria-label="Confirmação de e-mail" className="grid min-w-0 animate-motion-field gap-4 rounded-xl border border-line bg-canvas p-4 text-sm sm:p-5 motion-reduce:animate-none">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-selection text-primary"><MailCheck size={21} aria-hidden="true" /></span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="m-0 font-semibold leading-5 text-ink">Confirme seu e-mail</p>
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeTone}`}>
+            <span key={status} className={`inline-flex animate-motion-pill items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold motion-reduce:animate-none ${badgeTone}`}>
               {status === "sending" ? <LoaderCircle size={11} className="animate-spin" aria-hidden="true" /> : null}
               {status === "failed" || status === "expired" ? <CircleAlert size={11} aria-hidden="true" /> : null}
               {statusLabel[status]}
@@ -164,7 +169,7 @@ export function EmailVerificationNotice({
         {send.isPending ? "Solicitando envio…" : status === "failed" ? "Tentar enviar novamente" : "Enviar código de confirmação"} <ArrowRight size={16} aria-hidden="true" />
       </button>}
       {open && !correcting ? (
-        <form onSubmit={submit} noValidate className="grid gap-3">
+        <form onSubmit={submit} noValidate className="grid animate-motion-field gap-3 motion-reduce:animate-none">
           <label className="grid gap-2 font-semibold" htmlFor="panel-verification-code">Código de confirmação
             <input
               id="panel-verification-code"
@@ -176,13 +181,22 @@ export function EmailVerificationNotice({
               value={code}
               disabled={verify.isPending}
               aria-describedby="panel-verification-hint"
-              onChange={(event) => { setMessage(""); setCode(event.target.value.replace(/\D/g, "").slice(0, 6)); }}
-              className={`${fieldClasses.lg} text-center font-mono text-2xl tracking-[0.35em] tabular-nums`}
+              onChange={(event) => {
+                setMessage("");
+                if (status === "expired") setStatus("accepted");
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+              }}
+              className={`${fieldClasses.lg} text-center font-mono text-2xl tracking-[0.35em] tabular-nums transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none ${errorCount > 0 && status === "expired" ? "animate-motion-shake motion-reduce:animate-none" : ""}`}
             />
           </label>
           <p id="panel-verification-hint" className="m-0 text-xs leading-5 text-muted">Digite os seis dígitos do e-mail. Confira também a caixa de spam.</p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" className={`${buttonClasses.primary.md} flex-1`} disabled={verify.isPending}>{verify.isPending ? "Confirmando…" : "Confirmar"}</button>
+            <button type="submit" className={`${buttonClasses.primary.md} relative flex-1 overflow-hidden`} disabled={verify.isPending}>
+              {code.length === 6 && !verify.isPending ? (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/35 to-transparent motion-reduce:hidden" />
+              ) : null}
+              <span className="relative z-10">{verify.isPending ? "Confirmando…" : "Confirmar"}</span>
+            </button>
             <button type="button" className={`${buttonClasses.ghost.md} flex-1`} disabled={send.isPending || cooldown > 0} onClick={() => send.mutate()}>{cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}</button>
           </div>
         </form>
@@ -192,7 +206,7 @@ export function EmailVerificationNotice({
         {allowCorrection && <button type="button" disabled={send.isPending || verify.isPending} className={`${buttonClasses.ghost.sm} min-h-11 px-2`} onClick={() => { setCorrecting(true); setNewEmail(displayedEmail ?? ""); setMessage(""); }}>Corrigir e-mail</button>}
       </div>}
       {allowCorrection && correcting && (
-        <form className="grid gap-4 border-t border-line pt-4" onSubmit={event => { event.preventDefault(); if (!correct.isPending) correct.mutate(); }}>
+        <form className="grid animate-motion-field gap-4 border-t border-line pt-4 motion-reduce:animate-none" onSubmit={event => { event.preventDefault(); if (!correct.isPending) correct.mutate(); }}>
           <p className="m-0 text-sm text-muted">Confirme sua senha para mudar o endereço de e-mail antes da publicação.</p>
           <label className="grid gap-2 font-semibold">Novo e-mail<input ref={emailInput} type="email" required autoComplete="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} className={fieldClasses.lg}/></label>
           <label className="grid gap-2 font-semibold">Sua senha atual<input type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className={fieldClasses.lg}/></label>
@@ -202,7 +216,7 @@ export function EmailVerificationNotice({
           </div>
         </form>
       )}
-      {message ? <p role="status" className="m-0 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs leading-5 text-muted">{message}</p> : null}
+      {message ? <p key={`${errorCount}:${message}`} role="status" className={`m-0 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs leading-5 text-muted ${status === "failed" || status === "expired" ? "animate-motion-shake border-danger/30 text-danger motion-reduce:animate-none" : "animate-fade-in motion-reduce:animate-none"}`}>{message}</p> : null}
     </aside>
   );
 }

@@ -4,8 +4,8 @@ import { buttonClasses, fieldClasses } from "../../../shared/styles/controls";
 
 const QUICK_TIMES = ["07:00", "08:00", "09:00", "10:00", "17:00", "18:00", "19:00", "19:30", "20:00"];
 const VALID_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const triggerClass = "mt-2 flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-control-border bg-surface px-3 text-left text-base font-medium text-ink hover:border-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:border-primary";
-const optionClass = "flex min-h-11 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-primary aria-pressed:bg-selection aria-pressed:text-primary border-line bg-surface text-ink hover:border-primary";
+const triggerClass = "mt-2 flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-control-border bg-surface px-3 text-left text-base font-medium text-ink transition-all duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:border-primary motion-reduce:transition-none";
+const optionClass = "flex min-h-11 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-semibold tabular-nums transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-primary aria-pressed:bg-selection aria-pressed:text-primary border-line bg-surface text-ink hover:border-primary motion-reduce:transition-none";
 
 export function SchedulePickers({ dayLabel, timeLabel, day, time, options, onDayChange, onTimeChange }: {
   dayLabel: string; timeLabel: string; day: number; time: string; options: readonly string[];
@@ -41,7 +41,7 @@ export function SchedulePickers({ dayLabel, timeLabel, day, time, options, onDay
         <span>Dia</span>
         <button ref={dayTrigger} type="button" aria-label={dayLabel} aria-expanded={open === "day"} aria-controls={open === "day" ? id : undefined} className={triggerClass} onClick={() => toggle("day")}>
           <span className="truncate">{options[day] ?? "Escolher"}</span>
-          <ChevronDown size={16} className="shrink-0 text-muted" aria-hidden="true" />
+          <ChevronDown size={16} className={`shrink-0 text-muted transition-transform duration-200 motion-reduce:transition-none ${open === "day" ? "rotate-180 text-primary" : ""}`} aria-hidden="true" />
         </button>
       </div>
       <div className="text-sm font-semibold text-ink">
@@ -51,7 +51,7 @@ export function SchedulePickers({ dayLabel, timeLabel, day, time, options, onDay
           <Clock3 size={16} className="shrink-0 text-muted" aria-hidden="true" />
         </button>
       </div>
-      {open && <div id={id} className="col-span-2 grid min-w-0 gap-3 border-t border-line pt-3" role="group" aria-label={open === "day" ? dayLabel : timeLabel}>
+      {open && <div id={id} className="col-span-2 grid min-w-0 animate-signup-panel gap-3 border-t border-line pt-3 motion-reduce:animate-none" role="group" aria-label={open === "day" ? dayLabel : timeLabel}>
         {open === "day" ? (
           <div className="grid grid-cols-3 gap-2">
             {options.map((option, index) => <button key={option} type="button" aria-pressed={day === index} className={optionClass} onClick={() => { onDayChange(index); close(); }}>

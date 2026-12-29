@@ -121,3 +121,36 @@ it("libera a ativação do plano pago no final do onboarding apenas após confir
   expect(await screen.findByLabelText("CPF ou CNPJ")).toBeVisible();
   expect(screen.getByRole("button", { name: "Publicar no Gratuito" })).toBeInTheDocument();
 });
+
+it("fecha o menu Ver etapas ao clicar fora ou pressionar Escape devolvendo o foco", () => {
+  show();
+  const summary = screen.getByText("Ver etapas").closest("summary")!;
+  const details = summary.closest("details")!;
+
+  fireEvent.click(summary);
+  expect(details.open).toBe(true);
+  fireEvent.mouseDown(document.body);
+  expect(details.open).toBe(false);
+
+  fireEvent.click(summary);
+  expect(details.open).toBe(true);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(details.open).toBe(false);
+  expect(summary).toHaveFocus();
+});
+
+it("não transfere o seletor aberto para outra linha ao remover a primeira missa", async () => {
+  show({ ...data, setup: { hasMatriz: true, hasEvent: false, hasChannel: false } });
+  await screen.findByRole("button", { name: "Horário da missa 1" });
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar outro horário" }));
+  fireEvent.click(screen.getByRole("button", { name: "Horário da missa 2" }));
+  fireEvent.click(screen.getByRole("button", { name: "19:00" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Horário da missa 1" }));
+  expect(screen.getByRole("button", { name: "Horário da missa 1" })).toHaveAttribute("aria-expanded", "true");
+
+  fireEvent.click(screen.getByRole("button", { name: "Remover horário 1" }));
+  const remaining = screen.getByRole("button", { name: "Horário da missa 1" });
+  expect(remaining).toHaveTextContent("19:00");
+  expect(remaining).toHaveAttribute("aria-expanded", "false");
+});

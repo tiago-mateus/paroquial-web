@@ -116,9 +116,13 @@ export function SelectField({
   }, [open]);
 
   useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  useEffect(() => {
     if (!open || activeIndex < 0) return;
     const activeEl = listRef.current?.children[activeIndex] as HTMLElement | undefined;
-    activeEl?.scrollIntoView({ block: "nearest" });
+    activeEl?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, open]);
 
   function selectValue(nextValue: string) {
@@ -138,8 +142,14 @@ export function SelectField({
       return;
     }
 
+    if (event.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       triggerRef.current?.focus();
       return;
@@ -175,6 +185,7 @@ export function SelectField({
 
     if (event.key === "Enter") {
       event.preventDefault();
+      event.stopPropagation();
       const option = filteredOptions[activeIndex];
       if (option) selectValue(option.value);
     }
@@ -186,7 +197,15 @@ export function SelectField({
       : undefined;
 
   return (
-    <div ref={containerRef} className={`relative min-w-0 ${className}`}>
+    <div
+      ref={containerRef}
+      className={`relative min-w-0 ${open ? "z-30" : ""} ${className}`}
+      onBlur={(event) => {
+        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       {name ? <input type="hidden" name={name} value={value} required={required} /> : null}
 
       <button
@@ -203,7 +222,7 @@ export function SelectField({
         aria-required={required || undefined}
         onClick={() => setOpen((current) => !current)}
         onKeyDown={handleKeyDown}
-        className={`${fieldClasses[size]} flex items-center justify-between gap-2 pr-3 text-left ${
+        className={`${fieldClasses[size]} flex items-center justify-between gap-2 pr-3 text-left transition-shadow duration-200 focus-visible:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none ${
           open ? "border-primary ring-2 ring-primary/20" : ""
         }`}
       >
@@ -223,7 +242,7 @@ export function SelectField({
 
       {open ? (
         <div
-          className="absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
+          className="absolute left-0 right-0 z-50 mt-1.5 origin-top animate-signup-panel overflow-hidden rounded-xl border border-line bg-surface shadow-lg motion-reduce:animate-none"
           onKeyDown={searchable ? handleKeyDown : undefined}
         >
           {searchable ? (

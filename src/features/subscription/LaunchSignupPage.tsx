@@ -95,6 +95,9 @@ export function LaunchSignupPage({ commercial = false }: { commercial?: boolean 
   const directMessage = `Olá! Tenho interesse no plano ${selection} do Paroquial e gostaria de conversar sobre a ativação para a minha paróquia.`;
   const directWhatsapp = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(directMessage)}`;
 
+  const focusGlowClass = "transition-shadow duration-200 focus:shadow-[0_0_0_4px_rgb(23_101_77/0.12)] motion-reduce:transition-none";
+  const formReady = draft.contact.trim().length >= 2 && draft.parishCity.trim().length >= 3;
+
   return (
     <SubscriptionShell compact signedIn>
       <h1
@@ -104,16 +107,16 @@ export function LaunchSignupPage({ commercial = false }: { commercial?: boolean 
           if (review) element?.focus();
         }}
         tabIndex={-1}
-        className="m-0 font-display text-3xl tracking-tight"
+        className="m-0 animate-motion-title font-display text-3xl tracking-tight motion-reduce:animate-none"
       >
         {review ? "Tudo pronto para enviar" : "Ative o Paroquial na sua paróquia"}
       </h1>
-      <p className="mb-2 mt-2 text-muted">
+      <p className="mb-2 mt-2 animate-motion-field text-muted [animation-delay:60ms] motion-reduce:animate-none">
         {review
           ? "Confira os dados abaixo. Ao continuar, o WhatsApp abrirá com a mensagem preenchida para nossa equipe agilizar sua ativação."
           : "Preencha apenas 3 informações rápidas para iniciar o atendimento no WhatsApp. Sem cobrança automática."}
       </p>
-      <div className="mb-5 flex flex-wrap gap-x-4 text-sm font-semibold text-primary">
+      <div className="mb-5 flex animate-motion-field flex-wrap gap-x-4 text-sm font-semibold text-primary [animation-delay:100ms] motion-reduce:animate-none">
         <Link to="/termos" className="inline-flex min-h-11 items-center underline">
           Termos
         </Link>
@@ -123,8 +126,8 @@ export function LaunchSignupPage({ commercial = false }: { commercial?: boolean 
       </div>
 
       {review ? (
-        <>
-          <dl className="m-0 divide-y divide-line rounded-xl border border-line bg-surface px-4">
+        <div key="review-panel" className="animate-signup-step motion-reduce:animate-none">
+          <dl className="m-0 animate-motion-card divide-y divide-line rounded-xl border border-line bg-surface px-4 motion-reduce:animate-none">
             {details.map(([label, value]) => (
               <div key={label} className="py-2.5">
                 <dt className="text-sm text-muted">{label}</dt>
@@ -136,10 +139,11 @@ export function LaunchSignupPage({ commercial = false }: { commercial?: boolean 
             href={reviewWhatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className={bigButtonClass + " mt-4 text-center"}
+            className={`${bigButtonClass} group relative mt-4 overflow-hidden text-center transition-transform active:scale-[0.985] motion-reduce:transition-none`}
           >
-            <MessageCircle size={20} aria-hidden="true" className="shrink-0" />
-            Abrir WhatsApp
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/30 to-transparent motion-reduce:hidden" />
+            <MessageCircle size={20} aria-hidden="true" className="relative z-10 shrink-0" />
+            <span className="relative z-10">Abrir WhatsApp</span>
             <span className="sr-only"> (em nova aba)</span>
           </a>
           <button
@@ -152,80 +156,89 @@ export function LaunchSignupPage({ commercial = false }: { commercial?: boolean 
           >
             Editar dados
           </button>
-        </>
+        </div>
       ) : (
-        <form noValidate onSubmit={submit}>
-          <FormField id="launch-plan" label="Plano de interesse">
-            <SignupSelect
-              id="launch-plan"
-              label="Plano de interesse"
-              value={draft.plan}
-              options={options}
-              onChange={(value) => change("plan", value)}
-            />
-          </FormField>
-          {commercial && <p className="mb-5 -mt-2 text-sm font-semibold text-primary">{selection}</p>}
+        <form key="form-panel" noValidate onSubmit={submit} className="animate-signup-step motion-reduce:animate-none">
+          <div className="animate-motion-field [animation-delay:80ms] motion-reduce:animate-none">
+            <FormField id="launch-plan" label="Plano de interesse">
+              <SignupSelect
+                id="launch-plan"
+                label="Plano de interesse"
+                value={draft.plan}
+                options={options}
+                onChange={(value) => change("plan", value)}
+              />
+            </FormField>
+            {commercial && <p className="mb-5 -mt-2 text-sm font-semibold text-primary">{selection}</p>}
+          </div>
 
-          <FormField id="launch-contact" label="Seu nome" error={errors.contact}>
-            <input
-              id="launch-contact"
-              name="contact"
-              className={fieldClass}
-              type="text"
-              autoComplete="name"
-              maxLength={120}
-              required
-              placeholder="Ex.: Pe. Carlos ou Maria (Secretaria)…"
-              value={draft.contact}
-              aria-invalid={Boolean(errors.contact)}
-              aria-describedby={errors.contact ? "launch-contact-error" : undefined}
-              onChange={(event) => change("contact", event.target.value)}
-            />
-          </FormField>
+          <div className="animate-motion-field [animation-delay:130ms] motion-reduce:animate-none">
+            <FormField id="launch-contact" label="Seu nome" error={errors.contact}>
+              <input
+                id="launch-contact"
+                name="contact"
+                className={`${fieldClass} ${focusGlowClass}`}
+                type="text"
+                autoComplete="name"
+                maxLength={120}
+                required
+                placeholder="Ex.: Pe. Carlos ou Maria (Secretaria)…"
+                value={draft.contact}
+                aria-invalid={Boolean(errors.contact)}
+                aria-describedby={errors.contact ? "launch-contact-error" : undefined}
+                onChange={(event) => change("contact", event.target.value)}
+              />
+            </FormField>
+          </div>
 
-          <FormField
-            id="launch-parishCity"
-            label="Paróquia e cidade"
-            error={errors.parishCity}
-            hint="Ex.: Paróquia Santo Antônio — Itaitinga, CE"
-          >
-            <input
+          <div className="animate-motion-field [animation-delay:180ms] motion-reduce:animate-none">
+            <FormField
               id="launch-parishCity"
-              name="parishCity"
-              className={fieldClass}
-              type="text"
-              autoComplete="organization"
-              maxLength={160}
-              required
-              placeholder="Ex.: Paróquia Santo Antônio — Itaitinga, CE…"
-              value={draft.parishCity}
-              aria-invalid={Boolean(errors.parishCity)}
-              aria-describedby={
-                [errors.parishCity && "launch-parishCity-error", "launch-parishCity-hint"]
-                  .filter(Boolean)
-                  .join(" ") || undefined
-              }
-              onChange={(event) => change("parishCity", event.target.value)}
-            />
-          </FormField>
-
-          <button type="submit" className={bigButtonClass}>
-            Continuar para o WhatsApp
-          </button>
-
-          <div className="mt-4 rounded-xl border border-line bg-canvas/70 p-4 text-center">
-            <p className="m-0 text-sm text-muted">Prefere conversar direto sem preencher?</p>
-            <a
-              href={directWhatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={outlineClass + " mt-2.5 w-full"}
+              label="Paróquia e cidade"
+              error={errors.parishCity}
+              hint="Ex.: Paróquia Santo Antônio — Itaitinga, CE"
             >
-              <MessageCircle size={18} aria-hidden="true" className="shrink-0" />
-              Falar direto no WhatsApp
-              <ExternalLink size={15} aria-hidden="true" className="shrink-0" />
-              <span className="sr-only"> (em nova aba)</span>
-            </a>
+              <input
+                id="launch-parishCity"
+                name="parishCity"
+                className={`${fieldClass} ${focusGlowClass}`}
+                type="text"
+                autoComplete="organization"
+                maxLength={160}
+                required
+                placeholder="Ex.: Paróquia Santo Antônio — Itaitinga, CE…"
+                value={draft.parishCity}
+                aria-invalid={Boolean(errors.parishCity)}
+                aria-describedby={
+                  [errors.parishCity && "launch-parishCity-error", "launch-parishCity-hint"]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
+                onChange={(event) => change("parishCity", event.target.value)}
+              />
+            </FormField>
+          </div>
+
+          <div className="animate-motion-field [animation-delay:230ms] motion-reduce:animate-none">
+            <button type="submit" className={`${bigButtonClass} relative overflow-hidden transition-transform active:scale-[0.985] motion-reduce:transition-none`}>
+              {formReady ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-motion-sheen bg-gradient-to-r from-transparent via-white/30 to-transparent motion-reduce:hidden" /> : null}
+              <span className="relative z-10">Continuar para o WhatsApp</span>
+            </button>
+
+            <div className="mt-4 rounded-xl border border-line bg-canvas/70 p-4 text-center">
+              <p className="m-0 text-sm text-muted">Prefere conversar direto sem preencher?</p>
+              <a
+                href={directWhatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={outlineClass + " mt-2.5 w-full"}
+              >
+                <MessageCircle size={18} aria-hidden="true" className="shrink-0" />
+                Falar direto no WhatsApp
+                <ExternalLink size={15} aria-hidden="true" className="shrink-0" />
+                <span className="sr-only"> (em nova aba)</span>
+              </a>
+            </div>
           </div>
         </form>
       )}

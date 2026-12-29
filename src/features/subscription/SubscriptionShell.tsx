@@ -1,6 +1,7 @@
-import { ArrowLeft, Check, Church, CircleAlert } from "lucide-react";
+import { ArrowLeft, Church, CircleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
+import { AnimatedCheck } from "../../shared/components/AnimatedCheck";
 import { demoMode } from "../../shared/launchMode";
 import { DemoResetButton } from "./DemoResetButton";
 import { buttonClasses, fieldClasses } from "../../shared/styles/controls";
@@ -31,8 +32,12 @@ function SignupStepper({ step, compact, stepLabels }: { step: number; compact: b
       const done = index < step;
       const current = index === step;
       return <li key={base} aria-current={current ? "step" : undefined} className={`relative flex items-center gap-1.5 text-center ${compact ? "flex-row justify-center sm:flex-col" : "flex-col"}`}>
-        {index > 0 ? <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${compact ? "hidden sm:block" : ""} ${index <= step ? "bg-primary" : "bg-line"}`} /> : null}
-        <span aria-hidden="true" className={`relative z-10 grid shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${compact ? "size-6 sm:size-8" : "size-8"} ${current || done ? "bg-primary text-white" : "bg-selection text-muted"}`}>{done ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
+        {index > 0 ? (
+          <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 overflow-hidden bg-line ${compact ? "hidden sm:block" : ""}`}>
+            <span className={`block h-full origin-left bg-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${index <= step ? "scale-x-100" : "scale-x-0"}`} />
+          </span>
+        ) : null}
+        <span aria-hidden="true" className={`relative z-10 grid shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums transition-colors duration-300 motion-reduce:transition-none ${compact ? "size-6 sm:size-8" : "size-8"} ${done ? "animate-check-pop bg-primary text-white motion-reduce:animate-none" : current ? "animate-motion-halo bg-primary text-white motion-reduce:animate-none" : "bg-selection text-muted"}`}>{done ? <AnimatedCheck size={15} strokeWidth={3} /> : index + 1}</span>
         <span className={`text-[13px] leading-5 ${current ? "font-bold text-primary" : done ? "font-semibold text-ink" : "font-medium text-muted"}`}>{label}{done ? <span className="sr-only"> (concluída)</span> : current ? <span className="sr-only"> (etapa atual)</span> : null}</span>
       </li>;
     })}
@@ -60,8 +65,8 @@ export function SubscriptionShell({ children, aside, step, stepLabels, compact =
   </div>;
 }
 export function FormField({ label, id, error, children, hint }: { label: string; id: string; error?: string; children: ReactNode; hint?: ReactNode }) {
-  return <div className="mb-4 min-w-0"><label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">{label}</label>{children}{hint ? <p id={`${id}-hint`} className="mb-0 mt-1.5 text-xs leading-5 text-muted">{hint}</p> : null}{error ? <p id={`${id}-error`} className="mb-0 mt-1.5 flex items-start gap-1.5 text-sm font-medium leading-5 text-danger"><CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p> : null}</div>;
+  return <div className="mb-4 min-w-0"><label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">{label}</label>{children}{hint ? <p id={`${id}-hint`} className="mb-0 mt-1.5 text-xs leading-5 text-muted">{hint}</p> : null}{error ? <p id={`${id}-error`} className="mb-0 mt-1.5 flex animate-motion-field items-start gap-1.5 text-sm font-medium leading-5 text-danger motion-reduce:animate-none"><CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p> : null}</div>;
 }
 export function Failure({ message }: { message: string }) {
-  return message ? <p role="alert" className="my-4 flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm leading-6 text-danger"><CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />{message}</p> : null;
+  return message ? <p role="alert" className="my-4 flex animate-motion-shake items-start gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm leading-6 text-danger motion-reduce:animate-none"><CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />{message}</p> : null;
 }

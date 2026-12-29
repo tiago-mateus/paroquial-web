@@ -1,11 +1,12 @@
 import { publicParishRootPath } from "../../shared/lib/publicParishRoutes";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Check, ChevronRight, Church, Clock3, ContactRound, Copy, Globe, Image as ImageIcon, MessageCircleMore, PartyPopper, RefreshCw, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Church, Clock3, ContactRound, Copy, Globe, Image as ImageIcon, MessageCircleMore, PartyPopper, RefreshCw, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getTenantChurches } from "../../shared/api/churches";
 import { getAdminTenantEvents } from "../../shared/api/events";
 import { getTenant } from "../../shared/api/tenants";
+import { AnimatedCheck } from "../../shared/components/AnimatedCheck";
 import { classNames } from "../../shared/lib/classNames";
 import { AdminPage, AdminPageContent } from "../admin/AdminPage";
 import { AdminPageHeader } from "../admin/AdminPageHeader";
@@ -124,10 +125,10 @@ export function WelcomePage() {
     <AdminPage header={<AdminPageHeader title="Primeiros passos" description={tenant?.name ?? "Seu espaço está pronto para começar."} />}>
       <AdminPageContent width="narrow">
       <div className="w-full">
-        <section aria-labelledby="welcome-progress-title" className="rounded-2xl bg-selection/60 p-5 sm:p-6">
+        <section aria-labelledby="welcome-progress-title" className="animate-motion-card rounded-2xl bg-selection/60 p-5 motion-reduce:animate-none sm:p-6">
           {allDone ? (
             <div className="flex items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface text-primary shadow-sm">
+              <span className="grid h-12 w-12 shrink-0 animate-check-pop place-items-center rounded-2xl bg-surface text-primary shadow-sm motion-reduce:animate-none">
                 <PartyPopper size={24} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -151,7 +152,7 @@ export function WelcomePage() {
               <span className="font-semibold" aria-live="polite">
                 {loading ? "Verificando seu progresso…" : `${doneCount} de ${steps.length} passos concluídos`}
               </span>
-              {!loading ? <span className="text-muted">{percent}%</span> : null}
+              {!loading ? <span className="text-muted tabular-nums">{percent}%</span> : null}
             </div>
             <div
               role="progressbar"
@@ -162,7 +163,7 @@ export function WelcomePage() {
               className="mt-2 h-2 overflow-hidden rounded-full bg-surface"
             >
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
                 style={{ width: loading ? "0%" : `${Math.max(percent, 4)}%` }}
               />
             </div>
@@ -170,7 +171,7 @@ export function WelcomePage() {
         </section>
 
         {failed ? (
-          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-3 text-sm text-muted">
+          <div role="alert" className="mt-4 flex animate-motion-shake flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-3 text-sm text-muted motion-reduce:animate-none">
             <span>Não foi possível verificar todos os passos.</span>
             <button type="button" onClick={retry} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-semibold text-primary hover:bg-selection">
               <RefreshCw size={15} aria-hidden="true" />
@@ -181,20 +182,21 @@ export function WelcomePage() {
 
         <ol className="m-0 mt-6 grid list-none gap-3 p-0" aria-label="Primeiros passos">
           {steps.map((step, index) => (
-            <StepItem key={step.id} step={step} number={index + 1} total={steps.length} current={current?.id === step.id} loading={loading} />
+            <StepItem key={step.id} step={step} number={index + 1} total={steps.length} current={current?.id === step.id} loading={loading} delay={60 + index * 45} />
           ))}
         </ol>
 
-        <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center">
+        <div className="mt-8 flex animate-motion-field flex-col gap-3 border-t border-line pt-6 [animation-delay:280ms] motion-reduce:animate-none sm:flex-row sm:items-center">
           <Link
             to={base}
             className={classNames(
               actionClass,
+              "group transition-transform active:scale-[0.985] motion-reduce:transition-none",
               allDone ? "bg-primary text-white hover:bg-primary-hover" : "border border-line bg-surface text-ink hover:bg-selection/50",
             )}
           >
             {allDone ? "Ir para o painel" : "Explorar o painel por conta própria"}
-            <ArrowRight size={18} aria-hidden="true" />
+            <ArrowRight size={18} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
           </Link>
           <Link to={`${base}/assinatura`} className={`${actionClass} px-3 text-primary hover:bg-selection/50`}>
             Minha assinatura
@@ -209,15 +211,15 @@ export function WelcomePage() {
   );
 }
 
-function StepItem({ step, number, total, current, loading }: { step: Step; number: number; total: number; current: boolean; loading: boolean }) {
+function StepItem({ step, number, total, current, loading, delay = 0 }: { step: Step; number: number; total: number; current: boolean; loading: boolean; delay?: number }) {
   const Icon = step.icon;
   const titleId = `welcome-step-${step.id}`;
 
   if (current) {
     return (
-      <li aria-current="step" aria-labelledby={titleId} className="rounded-2xl border-2 border-primary bg-surface p-5 shadow-[0_12px_32px_-20px_rgb(41_76_112/0.55)] sm:p-6">
+      <li aria-current="step" aria-labelledby={titleId} className="animate-motion-field rounded-2xl border-2 border-primary bg-surface p-5 shadow-[0_12px_32px_-20px_rgb(41_76_112/0.55)] motion-reduce:animate-none sm:p-6" style={delay ? { animationDelay: `${delay}ms` } : undefined}>
         <div className="flex items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-white">
+          <span className="grid h-12 w-12 shrink-0 animate-motion-halo place-items-center rounded-2xl bg-primary text-white motion-reduce:animate-none">
             <Icon size={22} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
@@ -231,9 +233,9 @@ function StepItem({ step, number, total, current, loading }: { step: Step; numbe
             <Clock3 size={15} aria-hidden="true" />
             Cerca de {step.minutes} {step.minutes === 1 ? "minuto" : "minutos"}
           </span>
-          <Link to={step.href} onClick={step.onOpen} className={`${actionClass} bg-primary text-white hover:bg-primary-hover`}>
+          <Link to={step.href} onClick={step.onOpen} className={`${actionClass} group bg-primary text-white transition-transform hover:bg-primary-hover active:scale-[0.985] motion-reduce:transition-none`}>
             {step.action}
-            <ArrowRight size={18} aria-hidden="true" />
+            <ArrowRight size={18} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
           </Link>
         </div>
       </li>
@@ -241,11 +243,11 @@ function StepItem({ step, number, total, current, loading }: { step: Step; numbe
   }
 
   return (
-    <li aria-labelledby={titleId}>
+    <li aria-labelledby={titleId} className="animate-motion-field motion-reduce:animate-none" style={delay ? { animationDelay: `${delay}ms` } : undefined}>
       <Link
         to={step.href}
         onClick={step.onOpen}
-        className="group flex min-h-18 items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-4 transition-colors hover:border-primary/40 hover:bg-selection/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none sm:px-5"
+        className="group flex min-h-18 items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-4 transition-all duration-200 hover:border-primary/40 hover:bg-selection/30 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none sm:px-5"
       >
         <StatusMarker done={step.done} number={number} loading={loading} />
         <span className="min-w-0 flex-1">
@@ -269,8 +271,8 @@ function StatusMarker({ done, number, loading }: { done?: boolean; number: numbe
   if (loading) return <span aria-hidden="true" className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-selection motion-reduce:animate-none" />;
   if (done) {
     return (
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success text-white">
-        <Check size={18} strokeWidth={3} aria-hidden="true" />
+      <span className="grid h-9 w-9 shrink-0 animate-check-pop place-items-center rounded-full bg-success text-white motion-reduce:animate-none">
+        <AnimatedCheck size={18} strokeWidth={3} />
         <span className="sr-only">Concluído:</span>
       </span>
     );
@@ -294,11 +296,11 @@ function ShareParishLink({ tenantSlug, tenantName }: { tenantSlug: string; tenan
   }
   return <div className="mt-4">
     <div className="flex flex-col gap-2 sm:flex-row">
-      <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className={`${actionClass} bg-primary text-white hover:bg-primary-hover`}>
+      <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className={`${actionClass} bg-primary text-white transition-transform hover:bg-primary-hover active:scale-[0.985] motion-reduce:transition-none`}>
         <MessageCircleMore size={18} aria-hidden="true" />Compartilhar no WhatsApp<span className="sr-only"> (abre em nova aba)</span>
       </a>
-      <button type="button" onClick={() => void copy()} className={`${actionClass} border border-line bg-surface text-ink hover:bg-selection/50`}>
-        {copied === "done" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}{copied === "done" ? "Link copiado" : "Copiar link"}
+      <button type="button" onClick={() => void copy()} className={`${actionClass} border border-line bg-surface text-ink transition-transform hover:bg-selection/50 active:scale-[0.985] motion-reduce:transition-none`}>
+        {copied === "done" ? <AnimatedCheck size={18} className="text-primary" /> : <Copy size={18} aria-hidden="true" />}{copied === "done" ? "Link copiado" : "Copiar link"}
       </button>
     </div>
     <p role="status" className="m-0 mt-2 break-all text-sm leading-6 text-muted">{copied === "failed" ? `Não foi possível copiar. O link é ${url}` : url}</p>
