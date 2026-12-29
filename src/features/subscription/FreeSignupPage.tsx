@@ -483,8 +483,8 @@ export function FreeSignupPage() {
   }
 
   const welcome = createdParish && (
-    <div className="mt-1 grid gap-7">
-      <header className="grid gap-4">
+    <div className="mt-1 grid min-w-0 gap-7">
+      <header className="grid min-w-0 gap-4">
         <div className="flex items-center gap-2.5 text-sm font-semibold text-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-selection text-primary">
             <Check size={15} strokeWidth={2.75} aria-hidden="true" />
@@ -496,12 +496,12 @@ export function FreeSignupPage() {
           {createdParish.name}
         </h2>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-selection/55 px-3.5 py-2.5">
-          <div className="min-w-0">
+        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-selection/55 px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
             <p className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
               <LockKeyhole size={11} aria-hidden="true" /> Site privado
             </p>
-            <p className="m-0 mt-0.5 truncate text-sm font-bold text-ink">
+            <p className="m-0 mt-0.5 wrap-anywhere text-[13px] font-bold leading-5 text-ink sm:text-sm">
               paroquial.app/{createdParish.slug}
             </p>
           </div>
@@ -517,7 +517,7 @@ export function FreeSignupPage() {
         </div>
       </header>
 
-      <section aria-labelledby="welcome-start-heading" className="grid gap-3">
+      <section aria-labelledby="welcome-start-heading" className="grid min-w-0 gap-3">
         <h3 id="welcome-start-heading" className="m-0 font-display text-lg font-medium tracking-tight text-ink sm:text-xl">
           Quer começar por onde?
         </h3>
