@@ -464,7 +464,6 @@ export function FreeSignupPage() {
   const showParishState = true;
   const showParishCity = true;
   const showParishAddress = true;
-  const showParishSubmit = true;
   const parishFormReady = parishNameReady && parishCityReady && !slugUnavailable && !parishFieldErrors.slug;
 
   async function requestWelcomeCode() {
@@ -1383,14 +1382,14 @@ export function FreeSignupPage() {
                 ) : null}
               </MotionReveal>
 
-              <MotionReveal open={showParishSubmit}>
-                <div className={`pt-1 ${showParishSubmit ? "animate-motion-field motion-reduce:animate-none" : ""}`}>
+              <div className="animate-motion-field pt-1 motion-reduce:animate-none">
                   <p className="mb-1 mt-1 flex items-start gap-2 text-sm leading-5 text-muted">
                     <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
                     <span>Seu site fica privado até você decidir publicá-lo.</span>
                   </p>
                   {error && errorCode !== "INVALID_CODE" ? <Failure message={error} /> : null}
-                  <div className="sticky bottom-0 z-10 -mx-5 bg-surface/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+              </div>
+              <div className="sticky bottom-0 z-10 -mx-5 bg-surface/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
                   <button
                     type="submit"
                     className={`${bigButtonClass} group relative mt-2 overflow-hidden transition-all duration-300 active:scale-[0.985] motion-reduce:transition-none ${
@@ -1418,9 +1417,7 @@ export function FreeSignupPage() {
                       ? "Nenhuma cobrança nesta etapa. Você só paga ao ativar o plano, após confirmar o e-mail."
                       : "Sem cartão de crédito."}
                   </p>
-                  </div>
-                </div>
-              </MotionReveal>
+              </div>
             </fieldset>
           </form>
         </>
