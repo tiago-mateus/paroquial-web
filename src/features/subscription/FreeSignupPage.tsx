@@ -10,10 +10,12 @@ import { apiFetch } from "../../shared/api/http";
 import { BRAZIL_STATES, useBrazilCities } from "../../shared/api/ibgeLocations";
 import { getLiturgyDateKey, getTodayLiturgy } from "../../shared/api/liturgy";
 import { SelectField } from "../../shared/components/SelectField";
+import { SectionHeading } from "../../shared/components/SectionHeading";
 import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
 import { DailyLiturgyCard } from "../home/DailyLiturgyCard";
 import { HomeHeader } from "../home/HomeHeader";
+import { TodayEventsList } from "../home/TodayEventsList";
 import { logout, type LoginSession } from "../auth/auth.api";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
@@ -632,7 +634,7 @@ export function FreeSignupPage() {
 
       {previewOpen && createPortal(
         <div
-          className="fixed inset-0 z-[70] flex bg-ink/60 p-2 backdrop-blur-xs sm:p-4"
+          className="fixed inset-0 z-[70] flex bg-ink/60 p-1 backdrop-blur-xs sm:p-1.5"
           onPointerDown={(event) => {
             if (event.target === event.currentTarget) setPreviewOpen(false);
           }}
@@ -641,7 +643,7 @@ export function FreeSignupPage() {
             role="dialog"
             aria-modal="true"
             aria-label={`Prévia do site de ${createdParish.name}`}
-            className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_80px_rgb(13_29_23/0.35)]"
+            className="public-home-theme relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-canvas shadow-[0_24px_80px_rgb(13_29_23/0.35)] sm:rounded-2xl"
           >
             <button
               ref={previewCloseRef}
@@ -653,7 +655,7 @@ export function FreeSignupPage() {
               <X size={20} aria-hidden="true" />
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas">
-              <div inert aria-label="Prévia do site da paróquia" className="min-h-full">
+              <div inert aria-label="Prévia do site da paróquia" className="min-h-full bg-canvas text-ink">
                 <HomeHeader
                   preview
                   tenantName={createdParish.name}
@@ -661,12 +663,35 @@ export function FreeSignupPage() {
                   linksHref="#"
                   agendaHref="#"
                 />
-                <div className="mx-auto max-w-2xl p-4 sm:p-6">
-                  <DailyLiturgyCard
-                    reading={liturgyPreview.data}
-                    status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"}
-                  />
-                </div>
+                <section className="mx-auto max-w-6xl px-5 sm:px-6">
+                  <div className="pb-10 pt-3.5 sm:pt-5">
+                    <div className="grid min-w-0 gap-5 sm:gap-6">
+                      <DailyLiturgyCard
+                        reading={liturgyPreview.data}
+                        status={liturgyPreview.isLoading ? "loading" : liturgyPreview.isError ? "error" : "ready"}
+                      />
+                      <section className="grid min-w-0 gap-3" aria-labelledby="preview-today-agenda-title">
+                        <SectionHeading
+                          id="preview-today-agenda-title"
+                          title="Agenda de hoje"
+                          description={
+                            <span className="font-medium leading-5">
+                              {new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).replace(".", "")}
+                            </span>
+                          }
+                          className="flex-wrap items-start gap-x-2 gap-y-1"
+                          action={
+                            <span className="-mr-2 inline-flex min-h-11 flex-none items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary">
+                              Ver agenda
+                              <ChevronRight aria-hidden="true" size={15} />
+                            </span>
+                          }
+                        />
+                        <TodayEventsList events={[]} agendaHref="#" onSelect={() => undefined} />
+                      </section>
+                    </div>
+                  </div>
+                </section>
               </div>
             </div>
           </section>
