@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, X } from "lucide-react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { SignupJourney } from "./SignupJourney";
 import { savePendingPlan } from "../admin/dashboard/onboardingDraft";
 import { commercialPlans, type CommercialCycle, type CommercialPlan } from "../marketing/commercialCatalog";
@@ -86,9 +86,26 @@ function SlugStatusMessage({
   );
 }
 
-const post = <T,>(path: string, data?: unknown) =>
-  apiFetch<T>(`/api/v1/${path}`, { method: "POST", body: data === undefined ? undefined : JSON.stringify(data), ...(path === "auth/register" ? { headers: { "X-Product-Visitor": getProductVisitorId() ?? "" } } : {}) });
+const post = <T,>(path: string, data?: unknown) => {
+  const visitor = getProductVisitorId();
+  const attachVisitor = path === "auth/register" || path === "freemium/parish";
+  return apiFetch<T>(`/api/v1/${path}`, {
+    method: "POST",
+    body: data === undefined ? undefined : JSON.stringify(data),
+    ...(attachVisitor && visitor ? { headers: { "X-Product-Visitor": visitor } } : {}),
+  });
+};
 const code = (error: unknown) => (typeof error === "object" && error !== null && "code" in error ? error.code : "");
+function errorCategoryFrom(error: unknown): string {
+  const errCode = String(code(error) ?? "");
+  if (errCode === "EMAIL_EXISTS") return "email_exists";
+  if (errCode === "SLUG_TAKEN") return "slug_taken";
+  if (errCode === "RATE_LIMITED") return "rate_limited";
+  if (errCode === "TERMS_CHANGED") return "terms_changed";
+  if (errCode === "SIGNUP_UNAVAILABLE" || errCode === "MAIL_UNAVAILABLE") return "unavailable";
+  if (error instanceof TypeError) return "network";
+  return errCode ? "server" : "unknown";
+}
 const message = (error: unknown) =>
   typeof error === "object" && error !== null && "message" in error
     ? String(error.message)
@@ -160,7 +177,9 @@ export function FreeSignupPage() {
   const createdParish = parish && newParish?.slug === parish.slug
     ? { name: parish.name, slug: parish.slug, city: newParish?.city ?? "", state: newParish?.state ?? "" }
     : null;
-  const trackedStartRef = useRef(false);
+  const trackedViewRef = useRef(false);
+  const trackedFormStartRef = useRef(false);
+  const [cityManualMode, setCityManualMode] = useState(false);
   const liturgyPreview = useQuery({
     queryKey: ["liturgy", getLiturgyDateKey()],
     queryFn: getTodayLiturgy,
@@ -169,6 +188,12 @@ export function FreeSignupPage() {
   });
 
   const citiesQuery = useBrazilCities(parishState);
+  useEffect(() => {
+    setCityManualMode(false);
+    if (!parishState || !citiesQuery.isLoading) return;
+    const timer = window.setTimeout(() => setCityManualMode(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [parishState, citiesQuery.isLoading]);
   const stateOptions = useMemo(
     () =>
       BRAZIL_STATES.map((state) => ({
@@ -192,6 +217,12 @@ export function FreeSignupPage() {
   const offers = commercialPlans.map(plan => ({ ...plan, ...catalog.data?.plans[plan.id] }));
   const selection = { plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null };
   const heading = useRef<HTMLHeadingElement>(null);
+
+  function markSignupFormStarted() {
+    if (trackedFormStartRef.current || account) return;
+    trackedFormStartRef.current = true;
+    trackProductEvent("signup_started", { trigger: "interaction", ...selection }, { onceKey: "account_form" });
+  }
 
   function changePlan(plan: CommercialPlan["id"], cycle: CommercialCycle) {
     setSearchParams(plan === "free" ? {} : { plano: plan, ciclo: cycle }, { replace: true });
@@ -221,9 +252,11 @@ export function FreeSignupPage() {
   }, [accountId, draftAccountId, activeStep, name, parishState, city, slug, slugEdited]);
 
   useEffect(() => {
-    if (trackedStartRef.current || account || !session.isSuccess) return;
-    trackedStartRef.current = true;
-    trackProductEvent("signup_started", { source: requestedPlan ? "paid_signup" : "free_signup", plan: requestedPlan ?? "free", cycle: requestedPlan ? requestedCycle : null });
+    if (trackedViewRef.current || account || !session.isSuccess) return;
+    trackedViewRef.current = true;
+    const plan = requestedPlan ?? "free";
+    const cycle = requestedPlan ? requestedCycle : null;
+    trackProductEvent("signup_page_viewed", { plan, cycle }, { onceKey: plan });
   }, [account, session.isSuccess, requestedCycle, requestedPlan]);
 
   useEffect(() => {
@@ -307,7 +340,7 @@ export function FreeSignupPage() {
   if (account?.linkedParishVerificationRequired || (account?.platformAdminEligible && !account.emailVerified)) return <SignupJourney preview={false} offers={offers} cycle={requestedCycle} changePlan={() => undefined} name="" city="">
     <h1 className="font-display text-3xl">Confirme seu e-mail</h1>
     <p className="text-sm leading-6 text-muted">{account.platformAdminEligible ? "Confirme o e-mail autorizado para acessar a gestão central." : "Sua conta já está vinculada a uma paróquia. Confirme o e-mail para acessar o painel."}</p>
-    <EmailVerificationNotice email={account.user.email} allowCorrection={false}/>
+    <EmailVerificationNotice email={account.user.email} allowCorrection={false} initialCodeSent={Boolean(account.emailCodeSent)}/>
   </SignupJourney>;
 
   const headings = [
@@ -332,6 +365,7 @@ export function FreeSignupPage() {
     } catch (failure) {
       setError(message(failure));
       setErrorCode(code(failure));
+      trackProductEvent("signup_api_failed", { errorCategory: errorCategoryFrom(failure), ...selection });
     } finally {
       actionInFlight.current = false;
       setBusy(false);
@@ -433,9 +467,9 @@ export function FreeSignupPage() {
         </Link>
       </div>
 
-      <details className="group rounded-xl border border-line bg-canvas/40">
+      <details open className="group rounded-xl border border-line bg-canvas/40">
         <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
-          Ver prévia do site
+          Prévia do seu site privado
           <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div aria-label="Prévia do site da paróquia" inert className="overflow-hidden rounded-b-xl border-t border-line bg-surface">
@@ -553,19 +587,23 @@ export function FreeSignupPage() {
         </div>
       ) : createdParish ? welcome : !account && terms ? (
         <>
-          <p className="mb-5 mt-1 text-sm text-muted">
+          <p className="mb-3 mt-1 text-sm text-muted">
             {requestedPlan
-              ? "Configure seu site primeiro e ative o plano após confirmar o e-mail."
-              : "Use o e-mail de quem vai administrar o site da paróquia."}
+              ? "Configure seu site primeiro e ative o plano somente após confirmar o e-mail. Sem cobrança agora."
+              : "Use o e-mail de quem vai administrar o site da paróquia. Gratuito para a Igreja Matriz, sem cartão."}
           </p>
+          {planSummary}
           <form
             key="account"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              markSignupFormStarted();
+              trackProductEvent("signup_submit_attempted", { step: "account", ...selection });
               setAccountSubmitted(true);
               const invalidField = (["name", "email", "password", "terms"] as const).find(field => accountErrors[field]);
               if (invalidField) {
+                trackProductEvent("signup_validation_failed", { errorCategory: `validation_${invalidField}`, ...selection });
                 document.getElementById(`free-${invalidField}`)?.focus();
                 return;
               }
@@ -582,7 +620,6 @@ export function FreeSignupPage() {
                 );
                 setPassword("");
                 clearSignupDraft(accountDraftKey);
-                trackProductEvent("account_created", { method: "email", ...selection });
               });
             }}
           >
@@ -604,7 +641,7 @@ export function FreeSignupPage() {
                   value={accountName}
                   aria-invalid={Boolean(showAccountError("name")) || undefined}
                   aria-describedby={showAccountError("name") ? "free-name-error" : undefined}
-                  onChange={(event) => setAccountName(event.target.value)}
+                  onChange={(event) => { markSignupFormStarted(); setAccountName(event.target.value); }}
                   onBlur={() => touchAccountField("name")}
                   className={fieldClass}
                 />
@@ -626,7 +663,7 @@ export function FreeSignupPage() {
                   value={accountEmail}
                   aria-invalid={Boolean(showAccountError("email")) || undefined}
                   aria-describedby={showAccountError("email") ? "free-email-error" : undefined}
-                  onChange={(event) => setAccountEmail(event.target.value)}
+                  onChange={(event) => { markSignupFormStarted(); setAccountEmail(event.target.value); }}
                   onBlur={() => touchAccountField("email")}
                   className={fieldClass}
                 />
@@ -651,7 +688,7 @@ export function FreeSignupPage() {
                     aria-describedby={
                       showAccountError("password") ? "free-password-rules free-password-error" : "free-password-rules"
                     }
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => { markSignupFormStarted(); setPassword(event.target.value); }}
                     onBlur={() => touchAccountField("password")}
                     className={fieldClass + " pr-12"}
                   />
@@ -711,6 +748,7 @@ export function FreeSignupPage() {
                     aria-invalid={Boolean(showAccountError("terms")) || undefined}
                     aria-describedby={showAccountError("terms") ? "free-terms-error" : undefined}
                     onChange={(event) => {
+                      markSignupFormStarted();
                       setAcceptedTerms(event.target.checked);
                       touchAccountField("terms");
                     }}
@@ -750,9 +788,8 @@ export function FreeSignupPage() {
                 </Link>
               ) : null}
 
-              {planSummary}
               <button className={`${bigButtonClass} group shadow-xs transition-all hover:shadow-sm active:scale-[0.985]`} type="submit">
-                <span>{busy ? "Criando conta…" : "Continuar para paróquia"}</span>
+                <span>{busy ? "Criando conta…" : "Criar conta e continuar"}</span>
                 {!busy ? <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" /> : null}
               </button>
               <p className="mb-0 mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
@@ -773,22 +810,26 @@ export function FreeSignupPage() {
             onSubmit={(event) => {
               event.preventDefault();
               if (name.trim().length < 3) {
+                trackProductEvent("signup_validation_failed", { errorCategory: "validation_parish", ...selection });
                 setError("Informe o nome da paróquia (mínimo de 3 caracteres).");
                 document.getElementById("free-parish")?.focus();
                 return;
               }
               if (!parishState) {
+                trackProductEvent("signup_validation_failed", { errorCategory: "validation_state", ...selection });
                 setError("Selecione o estado (UF) da paróquia.");
                 document.getElementById("free-state")?.focus();
                 return;
               }
               if (city.trim().length < 2) {
+                trackProductEvent("signup_validation_failed", { errorCategory: "validation_city", ...selection });
                 setError("Informe ou selecione a cidade da paróquia.");
                 document.getElementById("free-city")?.focus();
                 return;
               }
               const normalizedSlug = trimmedSlug;
               if (normalizedSlug.length < 3 || !SLUG_PATTERN.test(normalizedSlug)) {
+                trackProductEvent("signup_validation_failed", { errorCategory: "validation_slug", ...selection });
                 setSlugEditing(true);
                 setError("Escolha um endereço com pelo menos três caracteres.");
                 return;
@@ -813,7 +854,6 @@ export function FreeSignupPage() {
                 if (requestedPlan) savePendingPlan(saved.slug, { plan: requestedPlan, cycle: requestedCycle });
                 saveAccount(next);
                 if (accountId) clearSignupDraft(parishDraftKey(accountId));
-                trackProductEvent("parish_created", selection);
               });
             }}
           >
@@ -856,24 +896,46 @@ export function FreeSignupPage() {
                   />
                 </FormField>
 
-                <FormField id="free-city" label="Cidade">
-                  {citiesQuery.isError ? (
-                    <input
-                      id="free-city"
-                      name="city"
-                      type="text"
-                      autoComplete="address-level2"
-                      placeholder="Ex.: Itaitinga…"
-                      className={fieldClass}
-                      required
-                      minLength={2}
-                      maxLength={100}
-                      value={city}
-                      onChange={(event) => {
-                        setCity(event.target.value);
-                        if (error) setError("");
-                      }}
-                    />
+                <FormField
+                  id="free-city"
+                  label="Cidade"
+                  hint={
+                    citiesQuery.isError || cityManualMode
+                      ? "Não foi possível carregar a lista automaticamente. Digite o nome da cidade."
+                      : undefined
+                  }
+                >
+                  {citiesQuery.isError || cityManualMode ? (
+                    <div className="grid gap-1.5">
+                      <input
+                        id="free-city"
+                        name="city"
+                        type="text"
+                        autoComplete="address-level2"
+                        placeholder="Ex.: Itaitinga…"
+                        className={fieldClass}
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        value={city}
+                        onChange={(event) => {
+                          setCity(event.target.value);
+                          if (error) setError("");
+                        }}
+                      />
+                      {citiesQuery.isError ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCityManualMode(false);
+                            void citiesQuery.refetch();
+                          }}
+                          className="min-h-9 w-fit text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                        >
+                          Tentar carregar lista novamente
+                        </button>
+                      ) : null}
+                    </div>
                   ) : (
                     <SelectField
                       id="free-city"

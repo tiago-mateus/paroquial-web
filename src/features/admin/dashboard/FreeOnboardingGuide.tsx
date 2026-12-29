@@ -283,7 +283,7 @@ export function FreeOnboardingGuide({ slug, name = "Sua paróquia", data, email,
     open
     onClose={() => setEmailDialogOpen(false)}
     title="Confirme seu e-mail"
-    description="Enviamos um código para o seu e-mail. Confirme para liberar a publicação do site."
+    description="Solicite um código de confirmação para o seu e-mail e libere a publicação do site."
     closeLabel="Fazer depois"
   >
     <div className="px-4 pb-5 pt-2 sm:px-5">

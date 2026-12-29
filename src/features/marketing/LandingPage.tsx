@@ -5,10 +5,8 @@ import {
   CalendarDays,
   Check,
   Church,
-  ClipboardList,
   Clock3,
   ExternalLink,
-  HeartHandshake,
   Menu,
   MapPin,
   MessageCircle,
@@ -125,7 +123,7 @@ export function LandingPage() {
   useEffect(() => {
     if (!viewed.current) {
       viewed.current = true;
-      trackProductEvent("landing_viewed", { variant: "parish_site" });
+      trackProductEvent("landing_viewed", { variant: "parish_site" }, { onceKey: "landing" });
     }
     if (typeof IntersectionObserver === "undefined") return;
     const hero = heroRef.current;
@@ -142,7 +140,24 @@ export function LandingPage() {
     for (const element of [hero, pricing, contact]) {
       if (element) update.observe(element);
     }
-    return () => update.disconnect();
+    const sectionObserver = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const section = (entry.target as HTMLElement).dataset.trackSection;
+          if (section) {
+            trackProductEvent("landing_section_viewed", { section }, { onceKey: section });
+          }
+        }
+      },
+      { threshold: 0.2 },
+    );
+    const trackedSections = document.querySelectorAll<HTMLElement>("[data-track-section]");
+    trackedSections.forEach(node => sectionObserver.observe(node));
+    return () => {
+      update.disconnect();
+      sectionObserver.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -267,14 +282,14 @@ export function LandingPage() {
         tabIndex={-1}
         className="m-0 max-w-none p-0 focus:outline-none"
       >
-        <section ref={heroRef} aria-labelledby="apresentacao" className="landing-hero">
+        <section ref={heroRef} data-track-section="hero" aria-labelledby="apresentacao" className="landing-hero">
           <div className={`${LANDING_CONTAINER} landing-hero-layout`}>
             <div className="landing-hero-copy">
               <h1 id="apresentacao" className="landing-hero-title">
                 O site oficial da sua paróquia, <em>mais perto de cada fiel.</em>
               </h1>
-              <p className="mb-6 mt-4 max-w-[38ch] text-base leading-7 text-pretty text-muted md:text-lg md:leading-7">
-                Reúna horários de missas, confissões, igrejas, avisos e canais oficiais em um só lugar. Sua equipe atualiza, sua comunidade acompanha.
+              <p className="mb-5 mt-4 max-w-[40ch] text-base leading-7 text-pretty text-muted md:text-lg md:leading-7">
+                Para a secretaria e a PASCOM manterem missas, confissões, igrejas e avisos sempre atualizados em um único endereço oficial.
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <StartSite freeAvailable={freeAvailable} placement="hero" />
@@ -282,8 +297,8 @@ export function LandingPage() {
                   Ver uma paróquia funcionando <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
               </div>
-              <ul className="mt-4 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-sm text-muted">
-                {['Grátis para a Igreja Matriz', 'Sem cartão de crédito', 'Sem precisar saber programação'].map(text => <li key={text} className="flex items-center gap-1.5"><Check size={16} className="text-primary" aria-hidden="true" />{text}</li>)}
+              <ul className="mt-4 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-sm text-muted">
+                {['Grátis para a Igreja Matriz • sem cartão', 'Sem precisar saber programação'].map(text => <li key={text} className="flex items-center gap-1.5"><Check size={16} className="shrink-0 text-primary" aria-hidden="true" />{text}</li>)}
               </ul>
             </div>
             <div className="min-w-0">
@@ -292,39 +307,45 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section ref={proofRef} aria-label="Paróquia de demonstração" className="border-b border-line bg-selection py-5">
+        <section ref={proofRef} data-track-section="proof" aria-label="Paróquia de demonstração" className="border-b border-line bg-selection py-4">
           <div className={`${LANDING_CONTAINER} landing-reveal landing-hero-proof flex flex-wrap items-center justify-between gap-3`}>
             <div className="flex items-center gap-3">
-              <Church size={28} className="shrink-0 text-primary" aria-hidden="true" />
+              <Church size={26} className="shrink-0 text-primary" aria-hidden="true" />
               <div><p className="m-0 font-bold">Paróquia Santo Antônio de Pádua</p><p className="m-0 text-sm text-muted">Itaitinga, CE · {illustrativeDemo ? "Exemplo interativo com dados demonstrativos" : "Conheça o site em funcionamento"}</p></div>
             </div>
             <Link className="landing-story-link" to={itaitingaHome} onClick={() => trackProductEvent("landing_demo_opened", { placement: "proof" })}>{illustrativeDemo ? "Explorar demonstração" : "Visitar o site"} <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
 
-        <ParishRoutineSection />
-
-        <section ref={benefitsRef} aria-labelledby="beneficios" className="landing-section border-y border-line bg-[var(--color-canvas)]">
+        <section data-track-section="como_funciona" aria-labelledby="como-funciona" className="border-b border-line bg-surface py-8 md:py-12">
           <div className={LANDING_CONTAINER}>
-            <h2 id="beneficios" className={LANDING_TITLE}>Uma solução para toda a comunidade paroquial</h2>
-            <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-5">
-              {[
-                { kind: 'calendar', icon: CalendarDays, title: 'Para a secretaria', text: 'Organize missas, confissões e contatos em um só painel e facilite o atendimento aos fiéis.' },
-                { kind: 'community', icon: UsersRound, title: 'Para a PASCOM', text: 'Compartilhe avisos e canais oficiais. Nos planos pagos, divulgue festas e campanhas em destaque.' },
-                { kind: 'location', icon: MapPin, title: 'Para os fiéis', text: 'Encontre celebrações, locais e informações oficiais diretamente pelo celular, sem instalar aplicativo.' },
-              ].map(({ kind, icon: Icon, title, text }) => (
-                <article key={title} data-benefit={kind} className="landing-reveal landing-benefit rounded-2xl border border-line bg-surface p-5 transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm">
-                  <span className="landing-benefit-icon inline-flex size-12 items-center justify-center rounded-xl bg-selection text-primary"><Icon size={26} aria-hidden="true" /></span>
-                  <h3 className="mb-2 mt-3 font-display text-2xl text-ink">{title}</h3>
-                  <p className="m-0 text-sm leading-6 text-muted">{text}</p>
-                </article>
-              ))}
+            <div className="mb-5">
+              <p className="mb-1 text-xs font-extrabold uppercase text-primary">Como funciona</p>
+              <h2 id="como-funciona" className="m-0 font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
+                Sua paróquia no ar em 3 passos
+              </h2>
             </div>
+            <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-3 md:gap-5">
+              {[
+                ["01", "Crie sua conta", "Comece grátis com a Igreja Matriz, sem cartão de crédito."],
+                ["02", "Cadastre o essencial", "Adicione horários de missas, contato da secretaria e endereço."],
+                ["03", "Confirme e publique", "Verifique o e-mail e compartilhe o link no WhatsApp e Instagram."],
+              ].map(([num, title, text]) => (
+                <li key={num} className="flex items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 md:block md:p-4">
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums text-primary">{num}</span>
+                  <div>
+                    <h3 className="m-0 font-display text-lg font-medium text-ink md:mt-1.5 md:text-xl">{title}</h3>
+                    <p className="mb-0 mt-1 text-sm leading-5 text-muted md:leading-6">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
         <section
           id="demonstracao"
+          data-track-section="demonstracao"
           aria-labelledby="titulo-demonstracao"
           className="landing-section bg-surface"
         >
@@ -454,36 +475,32 @@ export function LandingPage() {
           </div>
         </section>
 
-        <div ref={pricingRef}><PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} /></div>
+        <div ref={pricingRef} data-track-section="planos"><PlanPricing plans={catalog.plans} freeAvailable={freeAvailable} institutionalHref={institutionalHref} /></div>
 
-        <section aria-labelledby="como-funciona" className="border-t border-line bg-surface py-10 md:py-14">
+        <section ref={benefitsRef} data-track-section="beneficios" aria-labelledby="beneficios" className="landing-section border-b border-line bg-[var(--color-canvas)]">
           <div className={LANDING_CONTAINER}>
-            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="mb-1 text-xs font-extrabold uppercase text-primary">Como funciona</p>
-                <h2 id="como-funciona" className="m-0 font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
-                  Sua paróquia no ar em 3 passos
-                </h2>
-              </div>
-            </div>
-            <ol className="m-0 grid list-none gap-4 p-0 md:grid-cols-3 md:gap-6">
+            <h2 id="beneficios" className={LANDING_TITLE}>Uma solução para toda a comunidade paroquial</h2>
+            <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-5">
               {[
-                ["01", "Crie sua conta", "Comece grátis com a Matriz ou escolha um plano para suas comunidades."],
-                ["02", "Personalize", "Adicione horários de missas, locais e contatos no painel."],
-                ["03", "Publique", "Confirme o e-mail e compartilhe o link no WhatsApp e Instagram."],
-              ].map(([num, title, text]) => (
-                <li key={num} className="rounded-xl border border-line bg-canvas/50 p-4">
-                  <span className="text-xs font-extrabold tabular-nums text-primary">{num}</span>
-                  <h3 className="mb-1 mt-1.5 font-display text-xl font-medium text-ink">{title}</h3>
+                { kind: 'calendar', icon: CalendarDays, title: 'Para a secretaria', text: 'Organize missas, confissões e contatos em um só painel e facilite o atendimento aos fiéis.' },
+                { kind: 'community', icon: UsersRound, title: 'Para a PASCOM', text: 'Compartilhe avisos e canais oficiais. Nos planos pagos, divulgue festas e campanhas em destaque.' },
+                { kind: 'location', icon: MapPin, title: 'Para os fiéis', text: 'Encontre celebrações, locais e informações oficiais diretamente pelo celular, sem instalar aplicativo.' },
+              ].map(({ kind, icon: Icon, title, text }) => (
+                <article key={title} data-benefit={kind} className="landing-reveal landing-benefit rounded-2xl border border-line bg-surface p-5 transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm">
+                  <span className="landing-benefit-icon inline-flex size-12 items-center justify-center rounded-xl bg-selection text-primary"><Icon size={26} aria-hidden="true" /></span>
+                  <h3 className="mb-2 mt-3 font-display text-2xl text-ink">{title}</h3>
                   <p className="m-0 text-sm leading-6 text-muted">{text}</p>
-                </li>
+                </article>
               ))}
-            </ol>
+            </div>
           </div>
         </section>
 
+        <div data-track-section="rotina"><ParishRoutineSection /></div>
+
         <section
           id="duvidas"
+          data-track-section="duvidas"
           aria-labelledby="titulo-duvidas"
           className="landing-section scroll-mt-8 bg-surface"
         >
@@ -525,6 +542,7 @@ export function LandingPage() {
         <section
           ref={contactRef}
           id="assinatura"
+          data-track-section="final"
           aria-labelledby="titulo-assinatura"
           className="landing-contact scroll-mt-8 py-16 md:py-24"
         >
@@ -631,12 +649,28 @@ export function LandingPage() {
 }
 
 function StartSite({ freeAvailable, placement, className = "" }: { freeAvailable: boolean; placement: string; className?: string }) {
-  const onClick = () => trackProductEvent("landing_cta_clicked", { placement, plan: "free", self_service: freeAvailable });
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          trackProductEvent("landing_cta_viewed", { placement, plan: "free" }, { onceKey: placement });
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [placement]);
+  const onClick = () => trackProductEvent("landing_cta_clicked", { placement, plan: "free" });
   const classes = `landing-hero-primary ${className}`;
   return freeAvailable ? (
-    <Link className={classes} to="/assinar/gratuito" onClick={onClick}>Criar site gratuito <ArrowUpRight size={17} aria-hidden="true" /></Link>
+    <Link ref={ref} className={classes} to="/assinar/gratuito" onClick={onClick}>Criar site oficial gratuito <ArrowUpRight size={17} aria-hidden="true" /></Link>
   ) : (
-    <a className={classes} href="#planos" onClick={onClick}>Ver planos e começar grátis <ArrowUpRight size={17} aria-hidden="true" /></a>
+    <a ref={ref} className={classes} href="#planos" onClick={onClick}>Ver planos e começar grátis <ArrowUpRight size={17} aria-hidden="true" /></a>
   );
 }
 

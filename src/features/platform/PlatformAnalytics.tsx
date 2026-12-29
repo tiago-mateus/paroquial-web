@@ -24,26 +24,54 @@ type TrendRow = {
   paid: number;
 };
 
+type ErrorRow = {
+  category: string;
+  event: string;
+  count: number;
+};
+
+type SectionRow = {
+  section: string;
+  visitors: number;
+  views: number;
+};
+
+type VerificationStats = {
+  requested: number;
+  accepted: number;
+  failed: number;
+  verified: number;
+  page_views: number;
+  legacy_openings: number;
+  form_interactions: number;
+  submit_attempts: number;
+};
+
 type Report = {
   days: number;
   funnel: Record<string, number | null>;
   totals: Record<string, number>;
   trend: TrendRow[];
+  errors?: ErrorRow[];
+  sections?: SectionRow[];
+  verification?: VerificationStats;
 };
 
 type TrendMetric = "visits" | "starts" | "accounts" | "published" | "paid";
 
 const trendMetrics: { key: TrendMetric; label: string; description: string }[] = [
   { key: "visits", label: "Visitas", description: "Acessos registrados por dia (inclui visitas repetidas)." },
-  { key: "starts", label: "Cadastros iniciados", description: "Vezes em que alguém começou a preencher o cadastro." },
-  { key: "accounts", label: "Contas criadas", description: "Novas contas concluídas naquele dia." },
-  { key: "published", label: "Sites publicados", description: "Paróquias que colocaram o site no ar naquele dia." },
-  { key: "paid", label: "Assinaturas", description: "Pagamentos que ativaram um plano pago naquele dia." },
+  { key: "starts", label: "Aberturas/inícios de cadastro", description: "Interações registradas na tela de cadastro (inclui aberturas históricas)." },
+  { key: "accounts", label: "Contas criadas", description: "Novas contas concluídas naquele dia (total geral no banco)." },
+  { key: "published", label: "Sites publicados", description: "Paróquias que colocaram o site no ar naquele dia (total geral)." },
+  { key: "paid", label: "Assinaturas", description: "Pagamentos que ativaram um plano pago naquele dia (total geral)." },
 ];
 
 const coreStages = [
   ["visitors", "Visitantes únicos"],
-  ["started", "Cadastro iniciado"],
+  ["signup_opened", "Cadastro acessado"],
+  ["signup_form_started", "Cadastro iniciado (preenchimento)"],
+  ["signup_submitted", "Envio tentado"],
   ["accounts", "Conta criada"],
   ["published", "Site publicado"],
   ["paid", "Assinatura confirmada"],
@@ -51,18 +79,56 @@ const coreStages = [
 
 const allStages = [
   ["visitors", "Visitantes únicos"],
-  ["clicked", "Interesse no cadastro"],
-  ["started", "Cadastro iniciado"],
+  ["clicked", "Interesse / CTA clicado"],
+  ["signup_opened", "Cadastro acessado"],
+  ["signup_form_started", "Cadastro iniciado (preenchimento)"],
+  ["signup_submitted", "Envio tentado"],
   ["accounts", "Conta criada"],
   ["parishes", "Paróquia criada"],
   ["churches", "Matriz cadastrada"],
   ["masses", "Missa cadastrada"],
   ["contacts", "Canal oficial cadastrado"],
+  ["verification_requested", "Código solicitado"],
   ["verified", "E-mail confirmado"],
   ["published", "Site publicado"],
   ["shared", "Compartilhamento iniciado"],
+  ["checkout_started", "Checkout iniciado"],
   ["paid", "Assinatura confirmada"],
 ] as const;
+
+const errorCategoryLabels: Record<string, string> = {
+  validation_name: "Nome inválido",
+  validation_email: "E-mail inválido",
+  validation_password: "Senha inválida",
+  validation_terms: "Termos não aceitos",
+  validation_parish: "Nome da paróquia inválido",
+  validation_state: "Estado não selecionado",
+  validation_city: "Cidade inválida",
+  validation_slug: "Endereço inválido",
+  email_exists: "E-mail já cadastrado",
+  slug_taken: "Endereço já em uso",
+  rate_limited: "Limite de tentativas",
+  network: "Falha de rede",
+  server: "Erro do servidor",
+  mail_unavailable: "Envio de e-mail indisponível",
+  invalid_code: "Código inválido",
+  code_expired: "Código expirado",
+  terms_changed: "Termos atualizados",
+  unavailable: "Cadastro indisponível",
+  unknown: "Erro não classificado",
+};
+
+const sectionLabels: Record<string, string> = {
+  hero: "Apresentação (Hero)",
+  proof: "Paróquia de exemplo",
+  rotina: "Situações da rotina",
+  beneficios: "Benefícios por equipe",
+  demonstracao: "Demonstração e vídeo",
+  planos: "Planos e preços",
+  como_funciona: "3 passos",
+  duvidas: "Dúvidas frequentes",
+  final: "Chamada final",
+};
 
 const number = new Intl.NumberFormat("pt-BR");
 const percent = (value: number, total: number) =>
@@ -300,7 +366,7 @@ export function PlatformAnalytics() {
                 <div>
                   <h3 className="m-0 font-display text-xl text-ink sm:text-2xl">Funil de conversão</h3>
                   <p className="mb-0 mt-1 text-xs text-muted sm:text-sm">
-                    {showAllStages ? "Todas as 12 etapas." : "5 etapas principais."}
+                    {showAllStages ? `Todas as ${allStages.length} etapas.` : `${coreStages.length} etapas principais.`}
                   </p>
                 </div>
                 <button
@@ -310,7 +376,7 @@ export function PlatformAnalytics() {
                   aria-expanded={showAllStages}
                 >
                   {showAllStages ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
-                  {showAllStages ? "Resumo" : "Ver 12"}
+                  {showAllStages ? "Resumo" : `Ver ${allStages.length}`}
                 </button>
               </div>
 
@@ -325,17 +391,22 @@ export function PlatformAnalytics() {
                 </span>
               </div>
 
+              <p className="mb-0 mt-3 rounded-xl border border-line bg-canvas px-3 py-2 text-[11px] leading-4 text-muted">
+                <strong>Nota histórica:</strong> registros anteriores à atualização de instrumentação usavam <code>signup_started</code> para aberturas da tela de cadastro. Eles permanecem contados como <strong>Cadastro acessado</strong>, sem preenchimentos retroativos.
+              </p>
+
               <div className="mt-4 grid gap-3.5">
                 {displayedStages.map(([key, label], index) => {
                   const value = data.funnel[key] ?? 0;
                   const prevKey = index > 0 ? displayedStages[index - 1][0] : null;
                   const prevValue = prevKey ? (data.funnel[prevKey] ?? 0) : 0;
                   const showStepRate = prevKey && prevKey !== "visitors" && prevValue > 0;
+                  const dropOff = prevKey && prevValue > value ? prevValue - value : 0;
                   return (
                     <div key={key} className="min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-1.5 text-sm">
                         <span className="font-semibold text-ink">{label}</span>
-                        <div className="flex items-center gap-1.5 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
                           <span className="text-xs font-bold text-ink">{number.format(value)}</span>
                           <span
                             title="Percentual sobre o total de visitantes únicos"
@@ -349,6 +420,14 @@ export function PlatformAnalytics() {
                               className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
                             >
                               {percent(value, prevValue)} da ant.
+                            </span>
+                          )}
+                          {dropOff > 0 && (
+                            <span
+                              title="Visitantes que não avançaram da etapa anterior"
+                              className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger"
+                            >
+                              −{number.format(dropOff)}
                             </span>
                           )}
                         </div>
@@ -366,20 +445,61 @@ export function PlatformAnalytics() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
-            {[
-              { label: "Contas criadas", value: number.format(data.totals.accounts), hint: "Total no período" },
-              { label: "Sites publicados", value: number.format(data.totals.published), hint: `${percent(data.totals.published, data.totals.accounts)} das contas` },
-              { label: "Assinaturas", value: number.format(data.totals.paid), hint: `${percent(data.totals.paid, data.totals.published)} dos publicados` },
-              { label: "Cadastro sem conta", value: number.format(data.funnel.abandoned_signup ?? 0), hint: "Em aberto na coorte" },
-              { label: "Em preparação", value: number.format(data.funnel.unpublished ?? 0), hint: "Ainda não publicadas" },
-            ].map(item => (
-              <div key={item.label} className="min-w-0 rounded-2xl border border-line bg-surface p-3.5 sm:p-4">
-                <p className="m-0 text-xs font-medium text-muted">{item.label}</p>
-                <p className="mb-0 mt-1.5 text-xl font-bold tabular-nums text-ink sm:text-2xl">{item.value}</p>
-                <p className="mb-0 mt-0.5 text-[11px] text-muted tabular-nums">{item.hint}</p>
-              </div>
-            ))}
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <section className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+              <h3 className="m-0 font-display text-lg text-ink sm:text-xl">Categorias de erro no cadastro</h3>
+              <p className="mb-0 mt-1 text-xs text-muted">Apenas categoria técnica agregada — sem dados digitados, e-mail, senha ou código.</p>
+              {data.errors && data.errors.length > 0 ? (
+                <ul className="mb-0 mt-3 grid list-none divide-y divide-line p-0 text-sm">
+                  {data.errors.map(row => (
+                    <li key={`${row.event}:${row.category}`} className="flex items-center justify-between gap-3 py-2">
+                      <span className="text-ink">{errorCategoryLabels[row.category] ?? row.category}</span>
+                      <span className="shrink-0 font-semibold tabular-nums text-danger">{number.format(row.count)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-0 mt-3 rounded-xl bg-canvas p-3 text-xs text-muted">Nenhum erro registrado no período selecionado.</p>
+              )}
+            </section>
+
+            <section className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+              <h3 className="m-0 font-display text-lg text-ink sm:text-xl">Seções visualizadas na landing</h3>
+              <p className="mb-0 mt-1 text-xs text-muted">Visitantes únicos que chegaram a cada bloco da página inicial.</p>
+              {data.sections && data.sections.length > 0 ? (
+                <ul className="mb-0 mt-3 grid list-none divide-y divide-line p-0 text-sm">
+                  {data.sections.map(row => (
+                    <li key={row.section} className="flex items-center justify-between gap-3 py-2">
+                      <span className="text-ink">{sectionLabels[row.section] ?? row.section}</span>
+                      <span className="shrink-0 tabular-nums text-muted">
+                        <strong className="text-ink">{number.format(row.visitors)}</strong> visit. · {number.format(row.views)} views
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-0 mt-3 rounded-xl bg-canvas p-3 text-xs text-muted">Aguardando novas visualizações de seção após esta atualização.</p>
+              )}
+            </section>
+          </div>
+
+          <div className="grid gap-2">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted">Totais gerais do negócio (banco)</p>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+              {[
+                { label: "Contas criadas", value: number.format(data.totals.accounts), hint: "Total no período" },
+                { label: "Sites publicados", value: number.format(data.totals.published), hint: `${percent(data.totals.published, data.totals.accounts)} das contas` },
+                { label: "Assinaturas", value: number.format(data.totals.paid), hint: `${percent(data.totals.paid, data.totals.published)} dos publicados` },
+                { label: "Cadastro sem conta", value: number.format(data.funnel.abandoned_signup ?? 0), hint: "Em aberto na coorte" },
+                { label: "Em preparação", value: number.format(data.funnel.unpublished ?? 0), hint: "Ainda não publicadas" },
+              ].map(item => (
+                <div key={item.label} className="min-w-0 rounded-2xl border border-line bg-surface p-3.5 sm:p-4">
+                  <p className="m-0 text-xs font-medium text-muted">{item.label}</p>
+                  <p className="mb-0 mt-1.5 text-xl font-bold tabular-nums text-ink sm:text-2xl">{item.value}</p>
+                  <p className="mb-0 mt-0.5 text-[11px] text-muted tabular-nums">{item.hint}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
