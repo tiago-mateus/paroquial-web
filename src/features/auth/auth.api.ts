@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiFetch } from '../../shared/api/http';
+import { getProductVisitorId } from '../../shared/lib/productAnalytics';
 
 import { freemiumEnabled, launchMode } from "../../shared/launchMode";
 
@@ -54,6 +55,24 @@ export async function login(email: string, password: string, options?: { platfor
       throw legacyError;
     }
   }
+}
+
+export const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+export const googleSignInEnabled = freemiumEnabled && Boolean(googleClientId);
+
+export type GoogleConsent = { termsVersion: string; privacyVersion: string; acceptedTerms: true };
+export async function startGoogleSignIn() {
+  return apiFetch<unknown>('/api/v1/auth/google/challenge', { method: 'POST' }).then(
+    z.object({ clientId: z.string(), nonce: z.string().regex(/^[\w-]{43}$/) }).parse,
+  );
+}
+export async function googleSignIn(credential: string, options: { consent?: GoogleConsent; password?: string } = {}) {
+  const visitor = getProductVisitorId();
+  return apiFetch<unknown>('/api/v1/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential, ...options }),
+    ...(visitor ? { headers: { 'X-Product-Visitor': visitor } } : {}),
+  }).then(sessionSchema.extend({ emailVerified: z.boolean() }).parse);
 }
 
 export function logout() {

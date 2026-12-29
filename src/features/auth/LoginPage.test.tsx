@@ -5,7 +5,7 @@ import { LoginPage } from './LoginPage';
 import { login, type LoginSession } from './auth.api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-vi.mock('./auth.api', () => ({ login: vi.fn() }));
+vi.mock('./auth.api', () => ({ login: vi.fn(), googleSignInEnabled: false }));
 const tenant = { id: '1', slug: 'sao-jose', name: 'São José', role: 'admin' };
 const session: LoginSession = { user: { id: '1', name: 'Admin', email: 'admin@example.com' }, adminTenants: [tenant] };
 function setup(path = '/login') {

@@ -13,7 +13,8 @@ import { useDocumentTitle } from "../../shared/hooks/useDocumentTitle";
 import { getProductVisitorId, trackProductEvent } from "../../shared/lib/productAnalytics";
 import { DailyLiturgyCard } from "../home/DailyLiturgyCard";
 import { HomeHeader } from "../home/HomeHeader";
-import { logout, type LoginSession } from "../auth/auth.api";
+import { googleSignInEnabled, logout, type LoginSession } from "../auth/auth.api";
+import { GoogleSignIn } from "../auth/GoogleSignIn";
 import { getCommercialCatalog } from "../marketing/catalog.api";
 import { suggestSlug } from "./subscription.api";
 import { bigButtonClass, Failure, fieldClass, FormField, outlineClass } from "./SubscriptionShell";
@@ -153,6 +154,7 @@ export function FreeSignupPage() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<unknown>();
   const [showPassword, setShowPassword] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
   const [accountName, setAccountName] = useState(() => readAccountDraft()?.name ?? "");
   const [accountEmail, setAccountEmail] = useState(() => readAccountDraft()?.email ?? "");
   const [password, setPassword] = useState("");
@@ -593,11 +595,25 @@ export function FreeSignupPage() {
               : "Use o e-mail de quem vai administrar o site da paróquia. Gratuito para a Igreja Matriz, sem cartão."}
           </p>
           {planSummary}
+          {googleSignInEnabled && <GoogleSignIn
+            terms={terms}
+            disabled={busy}
+            onBusyChange={setGooglePending}
+            onInteraction={markSignupFormStarted}
+            onAttempt={() => trackProductEvent("signup_submit_attempted", selection)}
+            onFailure={() => trackProductEvent("signup_api_failed", { errorCategory: "server", ...selection })}
+            onSuccess={async next => {
+              saveAccount(next);
+              setPassword("");
+              clearSignupDraft(accountDraftKey);
+            }}
+          />}
           <form
             key="account"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              if (googlePending) return;
               markSignupFormStarted();
               trackProductEvent("signup_submit_attempted", { step: "account", ...selection });
               setAccountSubmitted(true);
@@ -623,7 +639,7 @@ export function FreeSignupPage() {
               });
             }}
           >
-            <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
+            <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || googlePending}>
               <FormField
                 id="free-name"
                 label="Seu nome"

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Church, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { login, type LoginSession } from './auth.api';
+import { googleSignInEnabled, login, type LoginSession } from './auth.api';
+import { GoogleSignIn } from './GoogleSignIn';
 import { useQueryClient } from '@tanstack/react-query';
 import { freemiumEnabled, launchMode, localAdminAccess } from '../../shared/launchMode';
 import { buttonClasses } from '../../shared/styles/controls';
@@ -22,6 +23,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<{ email?: string; password?: string }>({});
   const [session, setSession] = useState<LoginSession>();
@@ -43,9 +45,40 @@ export function LoginPage() {
     return <Navigate to={`/${slug}/admin`} replace />;
   }
 
+  async function finishLogin(result: LoginSession) {
+    setPassword('');
+    client.setQueryData(['session'], result);
+    await client.invalidateQueries({ queryKey: ['onboarding'] });
+    if (platformLogin) {
+      if (!result.emailVerified) {
+        navigate('/assinar/gratuito', { replace: true });
+        return;
+      }
+      navigate('/gestao', { replace: true });
+      return;
+    }
+    if (resumeSignup && result.emailVerified !== undefined && (result.onboardingRequired || result.adminTenants.length === 1)) {
+      client.setQueryData(['free-session'], result);
+      navigate('/assinar/gratuito' + choice, { replace: true });
+      return;
+    }
+    if (result.platformAdmin && !params.has('tenant') && !params.has('continuar')) {
+      navigate('/gestao', { replace: true });
+      return;
+    }
+    if (result.onboardingRequired || (!launchMode && result.emailVerified === undefined && params.get('continuar') === 'assinatura')) {
+      navigate(result.emailVerified !== undefined && result.onboardingRequired ? '/assinar/gratuito' : '/assinar', { replace: true });
+      return;
+    }
+    const requestedTenant = result.adminTenants.find(tenant => tenant.slug === params.get('tenant'));
+    const tenant = requestedTenant || (result.adminTenants.length === 1 ? result.adminTenants[0] : undefined);
+    if (tenant) navigate(`/${tenant.slug}/admin`, { replace: true });
+    else setSession(result);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || googlePending) return;
     const invalid: typeof fields = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) invalid.email = 'Informe um e-mail válido.';
     if (!password) invalid.password = 'Informe sua senha.';
@@ -61,34 +94,7 @@ export function LoginPage() {
       const result = platformLogin
         ? await login(email.trim(), password, { platformOnly: true })
         : await login(email.trim(), password);
-      setPassword('');
-      client.setQueryData(['session'], result);
-      await client.invalidateQueries({ queryKey: ['onboarding'] });
-      if (platformLogin) {
-        if (!result.emailVerified) {
-          navigate('/assinar/gratuito', { replace: true });
-          return;
-        }
-        navigate('/gestao', { replace: true });
-        return;
-      }
-      if (resumeSignup && result.emailVerified !== undefined && (result.onboardingRequired || result.adminTenants.length === 1)) {
-        client.setQueryData(['free-session'], result);
-        navigate('/assinar/gratuito' + choice, { replace: true });
-        return;
-      }
-      if (result.platformAdmin && !params.has('tenant') && !params.has('continuar')) {
-        navigate('/gestao', { replace: true });
-        return;
-      }
-      if (result.onboardingRequired || (!launchMode && result.emailVerified === undefined && params.get('continuar') === 'assinatura')) {
-        navigate(result.emailVerified !== undefined && result.onboardingRequired ? '/assinar/gratuito' : '/assinar', { replace: true });
-        return;
-      }
-      const requestedTenant = result.adminTenants.find(tenant => tenant.slug === params.get('tenant'));
-      const tenant = requestedTenant || (result.adminTenants.length === 1 ? result.adminTenants[0] : undefined);
-      if (tenant) navigate(`/${tenant.slug}/admin`, { replace: true });
-      else setSession(result);
+      await finishLogin(result);
     } catch (failure) {
       const code = failure && typeof failure === 'object' && 'code' in failure ? String(failure.code).toLowerCase() : '';
       setError(/unauthorized|invalid_credentials|authentication_failed/.test(code)
@@ -112,11 +118,14 @@ export function LoginPage() {
           <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline underline-offset-4" to="/">Voltar à página inicial</Link>
         </> : <>
           <h1 id="login-title">{platformLogin ? "Gestão de paróquias" : "Bem-vindo de volta."}</h1><p className="mb-8 mt-0 text-base leading-7 text-muted">{platformLogin ? "Entre com a conta da equipe do Paroquial." : "Entre para cuidar da sua paróquia."}</p>
-          <form onSubmit={submit} noValidate aria-busy={pending}>
-            <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-email">E-mail</label><input ref={emailRef} id="login-email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required disabled={pending} value={email} onChange={event => { setEmail(event.target.value); setFields(previous => ({ ...previous, email: undefined })); }} placeholder="seu@email.com" aria-invalid={!!fields.email} aria-describedby={fields.email ? 'login-email-error' : undefined} />{fields.email && <p id="login-email-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.email}</p>}</div>
-            <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-password">Senha</label><div className="relative [&_input]:pr-14 [&_button]:absolute [&_button]:right-1 [&_button]:top-1 [&_button]:grid [&_button]:size-11 [&_button]:place-items-center [&_button]:rounded-md [&_button]:text-muted [&_button:hover]:bg-selection"><input ref={passwordRef} id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required disabled={pending} value={password} onChange={event => { setPassword(event.target.value); setFields(previous => ({ ...previous, password: undefined })); }} aria-invalid={!!fields.password} aria-describedby={fields.password ? 'login-password-error' : undefined} /><button type="button" disabled={pending} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} aria-controls="login-password" onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}>{showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}</button></div>{fields.password && <p id="login-password-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.password}</p>}</div>
+          {!platformLogin && googleSignInEnabled && <GoogleSignIn
+            onSuccess={finishLogin} onBusyChange={setGooglePending} disabled={pending}
+            signupUrl={"/assinar/gratuito" + choice} />}
+          <form onSubmit={submit} noValidate aria-busy={pending || googlePending}>
+            <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-email">E-mail</label><input ref={emailRef} id="login-email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required disabled={pending || googlePending} value={email} onChange={event => { setEmail(event.target.value); setFields(previous => ({ ...previous, email: undefined })); }} placeholder="seu@email.com" aria-invalid={!!fields.email} aria-describedby={fields.email ? 'login-email-error' : undefined} />{fields.email && <p id="login-email-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.email}</p>}</div>
+            <div className="mb-6 [&>label]:mb-2 [&>label]:block [&>label]:text-sm [&>label]:font-semibold [&_input]:block [&_input]:min-h-12 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-xl [&_input]:border [&_input]:border-control-border [&_input]:bg-surface [&_input]:px-4 [&_input]:py-2.5 [&_input]:text-base [&_input]:text-ink [&_input]:placeholder:text-muted [&_input[aria-invalid=true]]:border-[var(--admin-danger)] [&_input:disabled]:bg-canvas"><label htmlFor="login-password">Senha</label><div className="relative [&_input]:pr-14 [&_button]:absolute [&_button]:right-1 [&_button]:top-1 [&_button]:grid [&_button]:size-11 [&_button]:place-items-center [&_button]:rounded-md [&_button]:text-muted [&_button:hover]:bg-selection"><input ref={passwordRef} id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required disabled={pending || googlePending} value={password} onChange={event => { setPassword(event.target.value); setFields(previous => ({ ...previous, password: undefined })); }} aria-invalid={!!fields.password} aria-describedby={fields.password ? 'login-password-error' : undefined} /><button type="button" disabled={pending || googlePending} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} aria-controls="login-password" onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}>{showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}</button></div>{fields.password && <p id="login-password-error" className="mb-0 mt-2 text-sm leading-6 text-[var(--admin-danger)]">{fields.password}</p>}</div>
             {error && <p className="mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger" role="alert">{error}</p>}
-            <button className={`${buttonClasses.primary.lg} w-full gap-3 disabled:cursor-not-allowed disabled:opacity-65`} type="submit" disabled={pending}>{pending ? <><LoaderCircle className="animate-spin motion-reduce:animate-none" size={20} aria-hidden="true" />Entrando…</> : <>Entrar<ArrowRight size={19} aria-hidden="true" /></>}</button>
+            <button className={`${buttonClasses.primary.lg} w-full gap-3 disabled:cursor-not-allowed disabled:opacity-65`} type="submit" disabled={pending || googlePending}>{pending ? <><LoaderCircle className="animate-spin motion-reduce:animate-none" size={20} aria-hidden="true" />Entrando…</> : <>Entrar<ArrowRight size={19} aria-hidden="true" /></>}</button>
             <span className="sr-only" role="status">{pending ? 'Verificando seu acesso.' : ''}</span>
           </form>
           <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm font-semibold text-primary">

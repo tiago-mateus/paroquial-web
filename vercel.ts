@@ -35,8 +35,15 @@ if (freemiumEnabled) {
 }
 
 export const config = {
-  headers: ["/comunidade/:tenantSlug", "/:tenantSlug/comunidade", "/login", "/gestao", "/:tenantSlug/admin", "/:tenantSlug/admin/:path*"].map(source => ({
-    source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+  headers: ["/comunidade/:tenantSlug", "/:tenantSlug/comunidade", "/login", "/gestao", "/:tenantSlug/admin", "/:tenantSlug/admin/:path*", "/assinar/gratuito"].map(source => ({
+    source,
+    headers: [
+      ...(source === "/assinar/gratuito" ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
+      ...(["/login", "/assinar/gratuito"].includes(source) ? [
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ] : []),
+    ],
   })),
   rewrites: [...rewrites, ...(!freemiumEnabled && liturgyOrigin ? [{ source: "/api/v1/liturgy/today", destination: liturgyOrigin.origin + "/api/v1/liturgy/today" }] : []), { source: "/((?!api/|assets/|robots\\.txt$|sitemap\\.xml$|favicon\\.(?:svg|ico)$|favicon-\\d+x\\d+\\.png$|apple-touch-icon\\.png$).*)", destination: "/index.html" }],
 };
